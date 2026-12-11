@@ -18,6 +18,7 @@ export function placeLabels(
   halfWidth: number,
   width: number,
   height: number,
+  live?: ReadonlySet<string>,
 ) {
   const obstacles: Box[] = []
   for (const [x, y] of centers.values()) {
@@ -39,13 +40,16 @@ export function placeLabels(
 
   const labels = []
   for (const { edge, points } of routes) {
-    if (!edge.label) continue
-    const radius = Math.ceil(textWidth(edge.label, 12) / 2) + 4
+    const bound = live?.has(edge.id)
+    if (!edge.label && !bound) continue
+    // Keep a second line under the protocol for live values, even before the first sample.
+    const extra = bound && edge.label ? 8 : 0
+    const radius = Math.max(bound ? 36 : 0, Math.ceil(textWidth(edge.label ?? "", 12) / 2) + 4)
     let best: Box | undefined
     let fewest = Infinity
     const consider = (x: number, y: number) => {
       if (fewest === 0) return
-      const box = { left: x - radius, right: x + radius, top: y - 9, bottom: y + 9 }
+      const box = { left: x - radius, right: x + radius, top: y - 9 - extra, bottom: y + 9 + extra }
       if (box.left < 2 || box.right > width - 2 || box.top < 60 || box.bottom > height - 2) return
       let count = 0
       for (const other of obstacles) {
@@ -60,8 +64,8 @@ export function placeLabels(
       const [x, y] = points[i - 1]!
       const [u, v] = points[i]!
       if (y === v && Math.abs(x - u) >= radius * 2) {
-        consider((x + u) / 2, y - 15)
-        consider((x + u) / 2, y + 15)
+        consider((x + u) / 2, y - 15 - extra)
+        consider((x + u) / 2, y + 15 + extra)
       }
     }
     if (fewest > 0) {
@@ -76,7 +80,7 @@ export function placeLabels(
     }
     if (best) {
       const box: Box = best
-      labels.push({ text: edge.label, x: box.left + radius, y: box.top + 13 })
+      labels.push({ id: edge.id, text: edge.label ?? "", x: box.left + radius, y: box.top + 13 })
       obstacles.push(box)
     }
   }

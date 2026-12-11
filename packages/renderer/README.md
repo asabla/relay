@@ -11,12 +11,12 @@ const diagram = defineDiagram({
   title: "Image processing",
   nodes: [
     { id: "gateway", label: "Gateway", symbol: "server", at: [0, 0] },
-    { id: "decoder", label: "Decoder", symbol: "processor", at: [1, 0] },
+    { id: "decoder", label: "Decoder", symbol: "processor", at: [1, 0], detail: "frame-decoder" },
   ],
   edges: [{ id: "frames", from: "gateway", to: "decoder", label: "gRPC" }],
 })
 
-const display = renderSvg(diagram)
+const svg = renderSvg(diagram)
 const manual = renderSvg(diagram, { theme: "manual" })
 ```
 
@@ -28,7 +28,60 @@ The default theme is `mission-control`. Both themes use the same positions and c
 - Choose a symbol from `antenna`, `server`, `processor`, `storage`, `queue` and `monitor`. Other names use a generic module.
 - Use short labels and put additional information in the node description. The SVG contains a title and a description of the components and connections. Node descriptions also appear in the node titles.
 - A square marks the sender. An arrow points to the recipient. The renderer routes connections around intervening components. A crossing does not join two connections.
-- The output is static. A detail reference does not load another diagram or create an interactive link.
+- `renderSvg` produces a static image. A detail reference only enables navigation when the browser host supplies the matching diagram.
+
+## Mount a browser view
+
+Use the browser entry point with the same `diagram` and an element such as `<div id="map"></div>`.
+
+```ts
+import { mount } from "@relay/renderer/browser"
+
+const decoder = defineDiagram({
+  id: "frame-decoder",
+  title: "Frame decoder",
+  nodes: [
+    { id: "input", label: "Buffer", symbol: "queue", at: [0, 0] },
+    { id: "worker", label: "Worker", symbol: "processor", at: [1, 0] },
+  ],
+  edges: [{ id: "job", from: "input", to: "worker", label: "Frames" }],
+})
+
+const latency = {
+  key: "decode.p95", label: "P95 latency", unit: "ms",
+  warningAbove: 200, staleAfterMs: 30_000,
+}
+const display = mount(document.getElementById("map")!, diagram, {
+  bindings: [{ ...latency, target: "decoder" }],
+  details: [{ diagram: decoder, bindings: [{ ...latency, key: "worker.p95", target: "worker" }] }],
+  onSelect(target, diagramId) {
+    // Use both IDs to look up logs and traces for the selection.
+    console.log(diagramId, target)
+  },
+})
+
+const observedAt = Date.now()
+display.update({ key: "decode.p95", unit: "ms", value: 482, observedAt })
+display.update({ key: "worker.p95", unit: "ms", value: 475, observedAt })
+```
+
+A corner arrow marks a service with a detail diagram. Click it or press Enter or Space to open it. Use the path above the diagram to return to any parent. Relay restores the selection, horizontal scroll position and keyboard focus. Escape clears a selection on a focused component or connection. Otherwise it returns one level.
+
+- `display.diagramId` and `display.selected` identify the active view and selection. `onNavigate(diagramId)` runs after a view change.
+- `select(id)` inspects a node or edge in place. Use `select(null)` to clear it. An unknown ID throws a `RangeError`.
+- `open(nodeId)` follows a detail reference. It returns false for a missing reference or a cycle. `back()` returns false at the root. Diagram IDs must be unique. Node and edge IDs are local to each diagram.
+- `pulse(edgeId)` highlights one connection in the direction of flow. It returns false for an unknown connection. Reduced motion disables zoom and uses a stationary highlight.
+- `destroy()` stops timers, removes the view and unsubscribes. Mounting a replacement in the same element also releases the previous display.
+
+## Bind measurements
+
+Bind a numeric key to a node or edge. The first binding appears on the map. The selection panel shows all bindings. The state starts as unknown. A fresh value is nominal unless it exceeds `warningAbove`. At `staleAfterMs`, Relay marks the last value as stale and shows its age.
+
+Use `update(sample)` or pass a `source` to `mount`. Relay calls `source.subscribe(emit)` once for all bound diagrams, including hidden views. Return a function that stops the feed. The manual theme ignores telemetry.
+
+Use Unix milliseconds for `observedAt`. Relay rejects future, duplicate and older timestamps for each key. It also rejects unknown keys, non-finite values and incorrect units. `update` returns true if a binding accepted the sample.
+
+The [example](examples/interactive.mjs) supplies simulated measurements and uses the selection to show a matching request span and log. The host controls playback order and trace and log queries.
 
 ## Layout limits
 

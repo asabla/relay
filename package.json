@@ -1,10 +1,14 @@
 {
   "name": "relay",
   "private": true,
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "build": "npm run build --workspaces",
-    "test": "npm test --workspaces"
+    "test": "npm test --workspaces",
+    "demo": "npm run build && node packages/renderer/examples/server.mjs",
+    "test:browser": "npm run build && npm run test:browser --workspace=@relay/renderer"
   },
   "devDependencies": {
     "typescript": "5.9.3"

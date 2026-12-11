@@ -1,8 +1,8 @@
-# Relay design proposal
+# Relay design
 
 Relay should let an author draw a system once and use that drawing with or without telemetry. Operators need to see where a problem occurs. Readers of a manual need to understand what each component does. Both need the same names, connections and flow direction.
 
-The [core package](../packages/core) implements the diagram model and validation. The [renderer](../packages/renderer) exports static SVGs. Mounting and telemetry are proposals. The [ground station prototype](ground-station.html) uses local sample data and has no framework dependency.
+The [core package](../packages/core) implements the diagram model and validation. The [renderer](../packages/renderer) exports static SVGs and mounts interactive diagrams. The [browser example](../packages/renderer/examples/interactive.mjs) supplies simulated measurements, spans and log records. The [ground station prototype](ground-station.html) uses local sample data and has no framework dependency.
 
 ## One model, three views
 
@@ -14,7 +14,7 @@ The [core package](../packages/core) implements the diagram model and validation
 
 A node can reference a separate detail diagram by ID. The decoder diagram can also open directly. It does not need a parent, a telemetry provider or the rest of the network.
 
-## Proposed TypeScript API
+## TypeScript API
 
 Use plain data for the diagram. This lets a build process generate a manual without a browser or an active connection. The following example isolates the image path.
 
@@ -48,10 +48,18 @@ const manual = renderSvg(imagePath, { theme: "manual" })
 
 `at` gives the column and row on a logical grid. An arrow points from the sender to the recipient. Each node and edge has a unique ID within the diagram. A label can change without breaking a binding. Reject duplicate IDs, missing endpoints and invalid positions before rendering. Report the diagram ID and the offending field.
 
-The proposed browser API would mount the same diagram in a host element. The application supplies the element and the telemetry source.
+The browser entry point mounts the same diagram. The application supplies the host element, the source and a diagram with the ID `frame-decoder`.
 
 ```ts
+import { mount, type Source } from "@relay/renderer/browser"
+
+declare const host: HTMLElement
+declare const source: Source
+declare const decoder: import("@relay/core").Diagram
+
 const display = mount(host, imagePath, {
+  source,
+  details: [{ diagram: decoder }],
   theme: "mission-control",
   bindings: [
     {
@@ -65,15 +73,18 @@ const display = mount(host, imagePath, {
   ],
 })
 
-const unsubscribe = source.subscribe(sample => display.update(sample))
-
 function dispose() {
-  unsubscribe()
   display.destroy()
 }
 ```
 
 The example binds one value to one node. An edge ID can also be a target. For example, queue depth can appear on the connection that carries frames. A component with several measurements can show one primary value and expose the rest on selection.
+
+## Navigate the system
+
+A service can contain another service. The host supplies a flat list of detail diagrams. Relay resolves each node’s `detail` by diagram ID. A user can open a service directly from its symbol and return through the path above the display. Each level keeps its own selection and scroll position. A missing reference or a reference to an ancestor cannot open another level.
+
+Keep the instrument panel, symbols and signal colors consistent across levels. Zoom starts at the selected service. Users who prefer reduced motion get an immediate view change. The host can highlight connections one at a time with `pulse`. Diagram order alone cannot determine the order of events in a distributed trace.
 
 ## How data reaches the diagram
 
@@ -133,14 +144,18 @@ Use spacecraft instruments as the main reference. Reserve the terminal style for
 - Use a light background and dark line work for manuals. Include an SVG title and description. Keep labels as text and escape all author input.
 - Support keyboard selection. Keep the same information available without hover, motion or color.
 
-## First implementation milestone
+## Planned GitHub Pages showcase
 
-Start with a framework-independent TypeScript core and an SVG renderer. Keep the API small until the three views work together. Package names and integration libraries remain open.
+Use the same NASA-inspired instrument design and component IDs across three modes.
 
-1. Define the image path above and render a deterministic, self-contained SVG without network access.
-2. Mount it in a browser. Feed the decoder 38 ms, then 482 ms. Verify that only the bound state changes.
-3. Stop the source. Advance the clock by 30 seconds. Verify the stale state, then send a fresh sample to recover.
-4. Open the decoder as a standalone diagram and from the network. Confirm that selection and disposal work in both cases.
-5. Connect one real OpenTelemetry backend through an adapter. Use the same diagram for the manual and compare the node IDs, labels and connections.
+| Mode | Purpose |
+| --- | --- |
+| Documentation image | Export a standalone SVG with readable labels and direction arrows. It must work without JavaScript. |
+| Interactive map | Open a service from the overview, follow a flow step by step and return to the same point. Allow direct entry into a single service. |
+| Simulated system | Follow requests across a larger set of internal services, queues, workers, data stores and external APIs. Show normal operation, delays, retries and recovery. |
 
-The first backend and the rules for aggregating worker health into service health need an operational use case. Until then, the network view uses service measurements directly.
+The local example uses fixed requests and a small network. For the larger simulation, derive metrics, spans and logs from the same sequence of events. Use timestamps and parent span IDs for ordering and parallel work. Use trace and span IDs to connect log records to a request. Label external calls and show only the observations available to the caller.
+
+## Next integration
+
+Connect an OpenTelemetry backend through an application adapter. Keep resource identity and the time range consistent across metric, trace and log queries. Use service measurements directly until an operational use case defines how to combine worker health. The backend and the GitHub Pages deployment are still open.
