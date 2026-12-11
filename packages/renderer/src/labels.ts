@@ -1,0 +1,84 @@
+import { textWidth, type Point, type Route } from "./layout.js"
+
+interface Box {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+function overlaps(a: Box, b: Box): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+}
+
+// Try both sides of each segment. Keep text clear of symbols, wires and earlier labels.
+export function placeLabels(
+  routes: Route[],
+  centers: Map<string, Point>,
+  halfWidth: number,
+  width: number,
+  height: number,
+) {
+  const obstacles: Box[] = []
+  for (const [x, y] of centers.values()) {
+    obstacles.push({ left: x - 54, right: x + 54, top: y - 54, bottom: y + 48 })
+    obstacles.push({ left: x - halfWidth, right: x + halfWidth, top: y + 48, bottom: y + 96 })
+  }
+  for (const { points } of routes) {
+    for (let i = 1; i < points.length; i++) {
+      const [x, y] = points[i - 1]!
+      const [u, v] = points[i]!
+      obstacles.push({
+        left: Math.min(x, u) - 2,
+        right: Math.max(x, u) + 2,
+        top: Math.min(y, v) - 2,
+        bottom: Math.max(y, v) + 2,
+      })
+    }
+  }
+
+  const labels = []
+  for (const { edge, points } of routes) {
+    if (!edge.label) continue
+    const radius = Math.ceil(textWidth(edge.label, 12) / 2) + 4
+    let best: Box | undefined
+    let fewest = Infinity
+    const consider = (x: number, y: number) => {
+      if (fewest === 0) return
+      const box = { left: x - radius, right: x + radius, top: y - 9, bottom: y + 9 }
+      if (box.left < 2 || box.right > width - 2 || box.top < 60 || box.bottom > height - 2) return
+      let count = 0
+      for (const other of obstacles) {
+        if (overlaps(box, other)) count++
+        if (count >= fewest) return
+      }
+      best = box
+      fewest = count
+    }
+    // Prefer the receiving end so labels on a branching path stay separated.
+    for (let i = points.length - 1; i > 0; i--) {
+      const [x, y] = points[i - 1]!
+      const [u, v] = points[i]!
+      if (y === v && Math.abs(x - u) >= radius * 2) {
+        consider((x + u) / 2, y - 15)
+        consider((x + u) / 2, y + 15)
+      }
+    }
+    if (fewest > 0) {
+      for (let i = 1; i < points.length; i++) {
+        const [x, y] = points[i - 1]!
+        const [u, v] = points[i]!
+        if (x === u) {
+          consider(x + radius + 7, (y + v) / 2)
+          consider(x - radius - 7, (y + v) / 2)
+        }
+      }
+    }
+    if (best) {
+      const box: Box = best
+      labels.push({ text: edge.label, x: box.left + radius, y: box.top + 13 })
+      obstacles.push(box)
+    }
+  }
+  return labels
+}
