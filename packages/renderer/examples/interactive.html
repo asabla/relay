@@ -25,7 +25,8 @@
     #step { padding:0 8px; color:#424642 }
     #evidence { background:#101b1e; color:#d3dcd4; padding:10px 20px; font:13px/1.6 monospace; overflow-wrap:anywhere }
     #evidence span { color:#79daca }
-    #evidence b { color:#ff905a }
+    #live select { font:13px monospace; color:inherit; border:1px solid #93938b; border-radius:3px; background:#f6f3eb; min-height:36px; padding:0 10px }
+    #live { font:12px monospace }
     @media(pointer:coarse) { button { min-height:44px } }
   </style>
 </head>
@@ -38,6 +39,9 @@
         <button data-view="decoder">Decoder</button>
         <button data-view="manual">Manual</button>
       </nav>
+      <label id="live" hidden>Inspect request
+        <select id="request"><option value="">Latest trace</option></select>
+      </label>
       <div id="transport">
         <span id="step"></span>
         <button id="play">Play flow</button>

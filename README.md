@@ -4,7 +4,7 @@ Relay is a TypeScript framework for synoptic diagrams. A diagram shows how compo
 
 Start with a system map. Open a service to see its internal components, or use that service diagram on its own. Export the same definitions as images for technical documentation.
 
-The [core package](packages/core) defines and validates diagrams. The [renderer](packages/renderer) generates standalone SVGs and interactive browser views. The example uses simulated metrics, traces and logs. A real OpenTelemetry adapter is still planned. No package has been published.
+The [core package](packages/core) defines and validates diagrams. The [renderer](packages/renderer) generates standalone SVGs and interactive browser views. The [OTLP adapter](packages/otlp) connects gauge measurements, trace spans and log records to the map. No package has been published.
 
 ## Run locally
 
@@ -28,6 +28,18 @@ Run `npm run demo` and open [the local ground station](http://127.0.0.1:8080/).
 5. The **Decoder** tab opens the same service on its own. **Manual** hides telemetry.
 
 The [browser example](packages/renderer/examples/interactive.mjs) runs locally. To run its Chromium tests, set `CHROMIUM_PATH` to an installed executable or run `npx playwright-core install chromium`. Then run `npm run test:browser`.
+
+## Follow an OpenTelemetry request
+
+Run `npm run demo:otel` instead of `npm run demo`. Open [the local OTLP view](http://127.0.0.1:8080/otel). In a second terminal, run the following command.
+
+```sh
+npm run send:otel -- --slow
+```
+
+The OpenTelemetry SDK measures a simulated request through the gateway and decoder. Select the trace ID under **Inspect request** and click **Decoder**. Check Worker B’s span and retry log. Run `npm run send:otel` to send a normal request. The map shows the latest durations while the inspector stays on the selected trace. Select **Latest trace** to follow new requests.
+
+The local receiver keeps up to 60 seconds of data in memory. Gauges become stale after 30 seconds. Only the instrumented operations show values. The [adapter guide](packages/otlp) describes the supported JSON exports and how to map a different service.
 
 ## Render the ground station
 
