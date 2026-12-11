@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6
         with:
@@ -20,7 +20,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npx playwright-core install --with-deps chromium
+      - run: npx playwright-core install --with-deps --only-shell chromium
       - run: npm run test:browser
       - run: npm run test:pages
       - uses: actions/upload-pages-artifact@v4
