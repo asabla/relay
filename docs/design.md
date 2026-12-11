@@ -156,6 +156,12 @@ Use the same NASA-inspired instrument design and component IDs across three mode
 
 The local example uses fixed requests and a small network. For the larger simulation, derive metrics, spans and logs from the same sequence of events. Use timestamps and parent span IDs for ordering and parallel work. Use trace and span IDs to connect log records to a request. Label external calls and show only the observations available to the caller.
 
+## Local OpenTelemetry integration
+
+The [OTLP adapter](../packages/otlp) receives JSON exports from an application. The local example uses the OpenTelemetry SDK to measure one request across two service resources. The gateway records the external policy call from the caller’s perspective. The decoder records the two parallel worker spans. Their shared parent identifies the request that started both operations.
+
+A route matches service attributes, an operation and a gauge. The map shows the latest gauge for each key. The inspector can keep an earlier trace selected during navigation. A missing span or log leaves the measurement visible. The example keeps a bounded 60-second window in memory. It uses individual durations, while the separate simulated view demonstrates P95 latency.
+
 ## Next integration
 
-Connect an OpenTelemetry backend through an application adapter. Keep resource identity and the time range consistent across metric, trace and log queries. Use service measurements directly until an operational use case defines how to combine worker health. The backend and the GitHub Pages deployment are still open.
+Connect a persistent backend through the same application boundary when a deployment requires historical queries. Keep resource identity and the time range consistent across metric, trace and log queries. Use service measurements directly until an operational use case defines how to combine worker health. The persistent backend and GitHub Pages deployment remain open.

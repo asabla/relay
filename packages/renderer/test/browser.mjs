@@ -16,7 +16,7 @@ after(async () => {
   server?.close()
 })
 
-async function open(t, view = "network") {
+async function open(t, view = "network", base = url + "/") {
   const page = await browser.newPage()
   const errors = []
   page.on("pageerror", (error) => errors.push(error.message))
@@ -25,7 +25,7 @@ async function open(t, view = "network") {
     assert.deepEqual(errors, [])
   })
   page.setDefaultTimeout(4000)
-  await page.goto(url + "/#" + view)
+  await page.goto(base + "#" + view)
   await page.locator("#host svg").waitFor()
   return page
 }
@@ -317,5 +317,36 @@ test("failed mounts keep the existing manual intact", async (t) => {
   assert.equal(errors[2], "offline")
   await page.locator('[data-node="GW-01"]').click()
   assert.match(await page.locator('[aria-label="Selection"]').innerText(), /Gateway/)
+  assert.equal(await page.locator("[data-state]").count(), 0)
+})
+
+test("OTLP keeps a request selected across drill-down and fresh gauges", async (t) => {
+  const live = exampleServer({ otel: true }).listen(0, "127.0.0.1")
+  await once(live, "listening")
+  t.after(() => live.close())
+  const endpoint = "http://127.0.0.1:" + live.address().port
+  const { sendRequest } = await import("../examples/send.mjs")
+  const page = await open(t, "network", endpoint + "/otel")
+  await page.getByText(/Waiting for data/).waitFor()
+  const service = page.locator('[data-node="DC-01"]')
+  assert.equal(await service.getAttribute("data-state"), "unknown")
+  assert.equal(await page.locator("#scenarios").isVisible(), false)
+  const slow = await sendRequest(endpoint, true)
+  await page.getByText(slow, { exact: true }).waitFor()
+  await page.selectOption("#request", slow)
+  assert.equal(await service.getAttribute("data-state"), "warning")
+  await service.click()
+  await page.getByText(/Second tile decoded after retry/).waitFor()
+  const normal = await sendRequest(endpoint)
+  await page.locator('[data-node="DC-B"][data-state="nominal"]').waitFor()
+  assert.equal(await page.locator("#trace").textContent(), slow)
+  assert.match(await page.locator("#log").textContent(), /WARN/)
+  await page.selectOption("#request", "")
+  assert.equal(await page.locator("#trace").textContent(), normal)
+  assert.match(await page.locator("#log").textContent(), /INFO/)
+  await page.locator('[data-view="manual"]').click()
+  await page.locator('[data-node="DC-01"]').waitFor()
+  assert.equal(await page.locator("#request").isVisible(), false)
+  assert.equal(await page.locator("#evidence").isVisible(), false)
   assert.equal(await page.locator("[data-state]").count(), 0)
 })

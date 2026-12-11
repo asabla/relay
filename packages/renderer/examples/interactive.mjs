@@ -1,3 +1,4 @@
+import { liveFeed } from "./live.mjs"
 import { mount } from "@relay/renderer/browser"
 import { decoder, gateway, station } from "./station.mjs"
 
@@ -8,6 +9,7 @@ const play = document.querySelector("#play")
 const evidence = document.querySelector("#evidence")
 const mode = document.querySelector("#mode")
 const scenarios = document.querySelector("#scenarios")
+const live = location.pathname === "/otel" ? liveFeed(mode) : null
 const views = { network: station, manual: station, decoder }
 const readings = [
   // Target, key, label, unit, nominal value, slow value, optional upper limit
@@ -58,6 +60,10 @@ let advancing = false
 
 function inspect(id) {
   const target = current.edges.find((edge) => edge.id === id)?.to ?? id
+  if (live) {
+    if (location.hash !== "#manual") live.inspect(target)
+    return
+  }
   const i = spans.findIndex(([node]) => node === target)
   evidence.hidden = i < 0 || location.hash === "#manual"
   if (evidence.hidden) return
@@ -104,6 +110,7 @@ function setScenario(next) {
 }
 
 function bindings(diagram) {
+  if (live) return live.bindings(diagram)
   const targets = new Set([...diagram.nodes, ...diagram.edges].map((item) => item.id))
   return readings
     .filter(([target]) => targets.has(target))
@@ -147,10 +154,11 @@ function show() {
   const diagram = views[view]
   current = diagram
   const manual = view === "manual"
-  scenarios.style.display = transport.style.display = manual ? "none" : "flex"
+  scenarios.style.display = transport.style.display = manual || live ? "none" : "flex"
   for (const button of document.querySelectorAll("[data-view]")) {
     button.setAttribute("aria-pressed", button.dataset.view === view)
   }
+  live?.controls(manual)
   display = mount(host, diagram, {
     theme: manual ? "manual" : "mission-control",
     bindings: bindings(diagram),
@@ -158,7 +166,7 @@ function show() {
       view === "network"
         ? [gateway, decoder].map((d) => ({ diagram: d, bindings: bindings(d) }))
         : [],
-    source,
+    source: live ?? source,
     onSelect(id) {
       if (!advancing) pause()
       inspect(id)
@@ -167,7 +175,7 @@ function show() {
   })
   navigate(diagram.id)
   if (manual) mode.textContent = "Manual · no telemetry"
-  else setScenario(scenario)
+  else if (!live) setScenario(scenario)
 }
 
 for (const button of document.querySelectorAll("[data-view]")) {
