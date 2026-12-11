@@ -144,7 +144,7 @@ Use spacecraft instruments as the main reference. Reserve the terminal style for
 - Use a light background and dark line work for manuals. Include an SVG title and description. Keep labels as text and escape all author input.
 - Support keyboard selection. Keep the same information available without hover, motion or color.
 
-## Planned GitHub Pages showcase
+## GitHub Pages showcase
 
 Use the same NASA-inspired instrument design and component IDs across three modes.
 
@@ -154,7 +154,7 @@ Use the same NASA-inspired instrument design and component IDs across three mode
 | Interactive map | Open a service from the overview, follow a flow step by step and return to the same point. Allow direct entry into a single service. |
 | Simulated system | Follow requests across a larger set of internal services, queues, workers, data stores and external APIs. Show normal operation, delays, retries and recovery. |
 
-The three modes run locally. Publication on GitHub Pages remains open.
+The [static showcase](../site) builds all three modes from the same diagram definitions as the local examples. The map uses simulated samples and the simulator processes synthetic OTLP JSON in the browser. The static site excludes the local receiver and SDK sender. Readers can open the exported SVGs without JavaScript.
 
 ## Distributed simulation
 
@@ -174,4 +174,4 @@ A route matches service attributes, an operation and a gauge. The map shows the 
 
 ## Next integration
 
-Connect a persistent backend through the same application boundary when a deployment requires historical queries. Keep resource identity and the time range consistent across metric, trace and log queries. Use service measurements directly until an operational use case defines how to combine worker health. The persistent backend and GitHub Pages deployment remain open.
+Connect a persistent backend through the same application boundary when a deployment requires historical queries. Keep resource identity and the time range consistent across metric, trace and log queries. Use service measurements directly until an operational use case defines how to combine worker health. The choice of persistent backend remains open.

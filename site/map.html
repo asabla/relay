@@ -1,0 +1,48 @@
+<main>
+  <div class="heading">
+    <div>
+      <h1>Interactive system map</h1>
+      <p>Trace a frame through the ground station with simulated OpenTelemetry data.</p>
+    </div>
+    <div class="switches" id="scenarios" role="group" aria-label="Sample data">
+      <button data-scenario="nominal">Nominal</button>
+      <button data-scenario="slow">Slow decode</button>
+      <button data-scenario="paused">Pause feed</button>
+    </div>
+  </div>
+
+  <div class="housing">
+    <div class="console">
+      <div id="host"></div>
+      <div class="controls">
+        <div class="views" role="group" aria-label="View">
+          <button data-view="network">Network</button>
+          <button data-view="decoder">Decoder</button>
+          <button data-view="manual">Manual</button>
+        </div>
+        <div id="transport">
+          <button id="play">Play flow</button>
+          <button id="next">Next step</button>
+        </div>
+      </div>
+      <div class="inspector">
+        <div id="evidence" hidden>
+          <div><span>Trace ID</span><code id="trace"></code></div>
+          <div><span>Span</span><code id="span"></code></div>
+          <div><span>Log</span><code id="log"></code></div>
+        </div>
+        <p class="empty">Select a component or connection to inspect its telemetry.</p>
+        <p class="manual-note">Telemetry is off in the manual. <a href="./exports.html">Download an SVG</a></p>
+      </div>
+    </div>
+    <div class="readout"><span id="mode"></span><span id="step"></span></div>
+  </div>
+  <noscript>Enable JavaScript for the interactive map, or <a href="./exports.html">open the SVG diagrams</a>.</noscript>
+</main>
+<script type="importmap">
+  {"imports":{"@relay/core":"./core/index.js","@relay/renderer/browser":"./renderer/browser.js"}}
+</script>
+<script type="module">
+  import {startStation} from "./interactive.mjs"
+  startStation()
+</script>

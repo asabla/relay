@@ -1,0 +1,35 @@
+<main>
+  <div class="heading">
+    <div>
+      <h1>SVG exports</h1>
+      <p>Use a standalone diagram in a README, runbook or design document. No scripts required.</p>
+    </div>
+    <a class="download" href="./svg/ground-station-manual.svg" download>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+      Download SVG
+    </a>
+  </div>
+  <div class="housing">
+    <div class="file-controls">
+      <label>Diagram<select id="diagram"><!-- diagrams --></select></label>
+      <div class="switches" role="group" aria-label="Theme">
+        <button data-theme="manual" aria-pressed="true">Manual</button>
+        <button data-theme="mission-control" aria-pressed="false">Mission control</button>
+      </div>
+    </div>
+    <a class="paper" href="./svg/ground-station-manual.svg" aria-label="Open full-size SVG">
+      <img src="./svg/ground-station-manual.svg" alt="Ground station network">
+    </a>
+    <div class="readout">
+      <span id="file">ground-station-manual.svg</span>
+      <a id="open" href="./svg/ground-station-manual.svg">Open full size</a>
+    </div>
+  </div>
+  <noscript><div class="static-list"><!-- static-links --></div></noscript>
+  <div class="snippet">
+    <label for="markdown">Markdown</label>
+    <input id="markdown" readonly>
+    <button id="copy">Copy Markdown</button>
+  </div>
+</main>
+<script type="module" src="./exports.mjs"></script>

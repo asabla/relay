@@ -17,6 +17,16 @@ npm test
 
 The test command builds the workspace, checks the public TypeScript declarations and runs the unit tests. Use `npm run build` to build without running tests.
 
+## Preview the GitHub Pages showcase
+
+Run `npm run preview:pages` and open [the local showcase](http://127.0.0.1:8080/relay/). It uses the same project path as GitHub Pages. Stop any other Relay demo on port 8080 first.
+
+- **System map** lets you follow connections and open a service to inspect its components.
+- **Simulation** replays a slow worker or an API outage with synthetic metrics, spans and logs.
+- **SVG exports** offers six diagrams in two themes. Download an image or copy its Markdown link. The preview copies a local URL. Use the published site for links that other readers can open.
+
+Use `npm run build:pages` to generate the static site in `dist/pages`. Use `npm run test:pages` to test the generated pages with Chromium. See the [publishing guide](site/README.md) for deployment instructions.
+
 ## Explore the network
 
 Run `npm run demo` and open [the local ground station](http://127.0.0.1:8080/).
