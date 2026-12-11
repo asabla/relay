@@ -10,7 +10,10 @@
     "demo": "npm run build && node packages/renderer/examples/server.mjs",
     "test:browser": "npm run build && npm run test:browser --workspace=@relay/renderer",
     "demo:otel": "npm run build && node packages/renderer/examples/server.mjs --otel",
-    "send:otel": "node packages/renderer/examples/send.mjs"
+    "send:otel": "node packages/renderer/examples/send.mjs",
+    "build:pages": "npm run build && node site/build.mjs",
+    "preview:pages": "npm run build:pages && node site/preview.mjs",
+    "test:pages": "npm run build:pages && node --test site/test.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3"

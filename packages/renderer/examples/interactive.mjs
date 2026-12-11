@@ -1,4 +1,3 @@
-import { liveFeed } from "./live.mjs"
 import { mount } from "@relay/renderer/browser"
 import { decoder, gateway, station } from "./station.mjs"
 
@@ -9,7 +8,7 @@ const play = document.querySelector("#play")
 const evidence = document.querySelector("#evidence")
 const mode = document.querySelector("#mode")
 const scenarios = document.querySelector("#scenarios")
-const live = location.pathname === "/otel" ? liveFeed(mode) : null
+let live
 const views = { network: station, manual: station, decoder }
 const readings = [
   // Target, key, label, unit, nominal value, slow value, optional upper limit
@@ -178,24 +177,27 @@ function show() {
   else if (!live) setScenario(scenario)
 }
 
-for (const button of document.querySelectorAll("[data-view]")) {
-  button.onclick = () => {
-    if (location.hash === "#" + button.dataset.view) display.back()
-    else location.hash = button.dataset.view
+export function startStation(createFeed) {
+  live = createFeed?.(mode)
+  for (const button of document.querySelectorAll("[data-view]")) {
+    button.onclick = () => {
+      if (location.hash === "#" + button.dataset.view) display.back()
+      else location.hash = button.dataset.view
+    }
   }
+  for (const button of scenarios.querySelectorAll("button")) {
+    button.onclick = () => setScenario(button.dataset.scenario)
+  }
+  play.onclick = () => {
+    if (timer) return pause()
+    play.textContent = "Pause flow"
+    timer = setInterval(advance, 1400)
+    advance()
+  }
+  document.querySelector("#next").onclick = () => {
+    pause()
+    advance()
+  }
+  window.addEventListener("hashchange", show)
+  show()
 }
-for (const button of scenarios.querySelectorAll("button")) {
-  button.onclick = () => setScenario(button.dataset.scenario)
-}
-play.onclick = () => {
-  if (timer) return pause()
-  play.textContent = "Pause flow"
-  timer = setInterval(advance, 1400)
-  advance()
-}
-document.querySelector("#next").onclick = () => {
-  pause()
-  advance()
-}
-window.addEventListener("hashchange", show)
-show()

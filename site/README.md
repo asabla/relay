@@ -1,0 +1,26 @@
+# Relay showcase
+
+Run these commands from the repository root with Node.js 24.
+
+```sh
+npm ci
+npm run preview:pages
+```
+
+Open [the showcase](http://127.0.0.1:8080/relay/). The preview serves only the generated site. The three views use relative URLs so the same files work at the project path on GitHub Pages. The simulator generates its data locally. Use `npm run demo:otel` separately to test an OpenTelemetry sender.
+
+## Build and test
+
+`npm run build:pages` replaces `dist/pages` with the browser modules, HTML, styles and standalone SVGs. Make changes to the source templates or example definitions. Keep generated files out of Git.
+
+Run `npx playwright-core install chromium` or set `CHROMIUM_PATH` to a Chromium executable. Run `npm run test:pages` to rebuild and test the artifact. The tests cover navigation, drill-down, replay, mobile layouts, image downloads, Markdown and access without JavaScript.
+
+## Publish from main
+
+The [Relay showcase workflow](../.github/workflows/pages.yml) runs checks on pull requests. Publication requires a manual run from `main`.
+
+1. In the repository's [Pages settings](https://github.com/asabla/relay/settings/pages), set **Build and deployment** → **Source** to **GitHub Actions**.
+2. After the changes reach `main`, open [Actions → Relay showcase](https://github.com/asabla/relay/actions/workflows/pages.yml). Select **Run workflow**, choose `main` and run it.
+3. Open the URL in the deployment result. The expected project URL is [asabla.github.io/relay/](https://asabla.github.io/relay/).
+
+Only the deploy job gets Pages write and identity token permissions. The build uploads `dist/pages` directly as the Pages artifact. There is no publishing branch. See [GitHub's Pages workflow guide](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages).

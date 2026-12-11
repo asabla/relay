@@ -1,0 +1,145 @@
+import assert from "node:assert/strict"
+import { once } from "node:events"
+import { readdir, readFile } from "node:fs/promises"
+import { before, after, test } from "node:test"
+import { chromium } from "playwright-core"
+import { renderSvg } from "@relay/renderer"
+import { station } from "../packages/renderer/examples/station.mjs"
+import { preview } from "./preview.mjs"
+
+let server, browser, base
+before(async () => {
+  server = preview().listen(0, "127.0.0.1")
+  await once(server, "listening")
+  base = "http://127.0.0.1:" + server.address().port + "/relay/"
+  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+})
+after(async () => {
+  await browser?.close()
+  server?.close()
+})
+
+async function open(t, path = "", options = {}) {
+  const page = await browser.newPage(options)
+  page.setDefaultTimeout(5000)
+  const problems = []
+  page.on("pageerror", (error) => problems.push(error.message))
+  page.on("response", (response) => {
+    if (!response.ok()) problems.push(response.url())
+  })
+  page.on("request", (request) => {
+    if (!request.url().startsWith(base) || request.method() !== "GET") problems.push(request.url())
+  })
+  t.after(async () => {
+    await page.close()
+    assert.deepEqual(problems, [])
+  })
+  await page.goto(base + path)
+  return page
+}
+
+test("the artifact only contains browser assets and standalone exports", async () => {
+  const files = await readdir(new URL("../dist/pages/", import.meta.url), { recursive: true })
+  assert.equal(files.filter((name) => name.endsWith(".svg")).length, 12)
+  assert.ok(
+    !files.some((name) => /live|receiver|server|send|node_modules|\.d\.ts|\.env|\.png/.test(name)),
+  )
+  for (const path of [
+    "snapshot",
+    "v1/logs",
+    "v1/traces",
+    "v1/metrics",
+    "otel",
+    "server.mjs",
+    "../index.html",
+  ]) {
+    assert.equal((await fetch(base + path)).status, 404)
+  }
+  for (const theme of ["manual", "mission-control"]) {
+    const response = await fetch(base + "svg/ground-station-" + theme + ".svg")
+    assert.equal(await response.text(), renderSvg(station, { theme }))
+  }
+})
+
+test("map navigation, service details and replay work under the project prefix", async (t) => {
+  const page = await open(t)
+  const map = page.locator("#host svg")
+  await map.waitFor()
+  await page.locator('[data-scenario="slow"]').click()
+  assert.match(await page.locator("#log").textContent(), /WARN/)
+  await page.locator('[data-node="DC-01"]').press("Enter")
+  await page.locator('[data-node="DC-B"][data-state="warning"]').waitFor()
+  assert.match(await page.locator("#span").innerText(), /475 ms/)
+  await page.getByRole("button", { name: /Ground station network/ }).click()
+  await page.locator("#next").click()
+  assert.match(await page.locator("#step").innerText(), /1\/5/)
+  await page.locator('[data-view="manual"]').click()
+  await page.locator(".manual-note").waitFor()
+  assert.equal(await page.locator("#evidence").isVisible(), false)
+  await page.getByRole("link", { name: "Simulation" }).click()
+  await page.locator("#phase", { hasText: "API outage" }).waitFor()
+  await page.locator("#end").click()
+  assert.equal(await page.locator("#count").innerText(), "07 / 07")
+  await page.getByRole("link", { name: "System map" }).click()
+  await map.waitFor()
+  assert.equal(page.url(), base)
+})
+
+test("SVG selection, share links and the download use the same rendered image", async (t) => {
+  const page = await open(t, "exports.html")
+  const slugs = await page
+    .locator("#diagram option")
+    .evaluateAll((options) => options.map((o) => o.value))
+  assert.equal(slugs.length, 6)
+  for (const slug of slugs) {
+    await page.selectOption("#diagram", slug)
+    for (const theme of ["manual", "mission-control"]) {
+      await page.locator(`[data-theme="${theme}"]`).click()
+      const name = slug + "-" + theme + ".svg"
+      const src = base + "svg/" + name
+      await page.waitForFunction((url) => document.querySelector("img").src === url, src)
+      await page.locator("img").evaluate((img) => img.decode())
+      assert.equal(await page.locator(".download").getAttribute("href"), src)
+      assert.equal(await page.locator("#open").getAttribute("href"), src)
+      assert.ok((await page.locator("#markdown").inputValue()).endsWith("(" + src + ")"))
+    }
+  }
+  await page.reload()
+  const download = page.waitForEvent("download")
+  await page.locator(".download").click()
+  const saved = await download
+  assert.equal(saved.suggestedFilename(), "processor-mission-control.svg")
+  const image = await readFile(await saved.path(), "utf8")
+  assert.equal(image, await (await fetch(base + "svg/processor-mission-control.svg")).text())
+  assert.match(image, /Image processor/)
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await page.locator("#copy").click()
+  await page.getByText("Copied", { exact: true }).waitFor()
+  assert.equal(
+    await page.evaluate(() => navigator.clipboard.readText()),
+    await page.locator("#markdown").inputValue(),
+  )
+})
+
+test("all twelve images are available without JavaScript", async (t) => {
+  const page = await open(t, "exports.html", { javaScriptEnabled: false })
+  const links = page.locator(".static-list a")
+  assert.equal(await links.count(), 12)
+  assert.ok(await links.first().isVisible())
+  await links.last().click()
+  assert.equal(page.url(), base + "svg/processor-mission-control.svg")
+  assert.equal(await page.locator("svg").getAttribute("data-diagram"), "PR 02")
+})
+
+test("mobile navigation keeps overflow inside the diagrams", async (t) => {
+  const page = await open(t, "", { viewport: { width: 390, height: 844 }, reducedMotion: "reduce" })
+  for (const section of ["Simulation", "SVG exports", "System map"]) {
+    await page.getByRole("link", { name: section }).click()
+    await page.locator(section === "SVG exports" ? ".paper img" : "#host svg").waitFor()
+    assert.equal(
+      await page.locator('nav[aria-label="Showcase"] [aria-current]').textContent(),
+      section,
+    )
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+})

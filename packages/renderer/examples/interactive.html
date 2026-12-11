@@ -7,8 +7,8 @@
   <script type="importmap">
     {
       "imports": {
-        "@relay/core": "/core/index.js",
-        "@relay/renderer/browser": "/renderer/browser.js"
+        "@relay/core": "./core/index.js",
+        "@relay/renderer/browser": "./renderer/browser.js"
       }
     }
   </script>
@@ -67,6 +67,10 @@
       </nav>
     </footer>
   </main>
-  <script type="module" src="/interactive.mjs"></script>
+  <script type="module">
+    import { startStation } from "./interactive.mjs"
+    import { liveFeed } from "./live.mjs"
+    startStation(location.pathname === "/otel" ? liveFeed : undefined)
+  </script>
 </body>
 </html>
