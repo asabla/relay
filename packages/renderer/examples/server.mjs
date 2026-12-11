@@ -3,6 +3,17 @@ import { createServer } from "node:http"
 import { readFile } from "node:fs/promises"
 import { pathToFileURL } from "node:url"
 
+const assets = new Set([
+  "/interactive.mjs",
+  "/live.mjs",
+  "/signals.mjs",
+  "/station.mjs",
+  "/simulation.css",
+  "/console.mjs",
+  "/mission.mjs",
+  "/simulation.mjs",
+])
+
 // Serve only the example and compiled workspace modules on the loopback interface.
 export function exampleServer({ otel = false } = {}) {
   const receive = otel && receiver()
@@ -20,14 +31,9 @@ export function exampleServer({ otel = false } = {}) {
     }
     let file
     if (path === "/" || (receive && path === "/otel")) file = "interactive.html"
-    else if (
-      path === "/live.mjs" ||
-      path === "/signals.mjs" ||
-      path === "/station.mjs" ||
-      path === "/interactive.mjs"
-    )
-      file = path.slice(1)
-    else if (/^\/(core|renderer)\/[a-z]+\.js$/.test(path)) {
+    else if (path === "/simulation") file = "simulation.html"
+    else if (assets.has(path)) file = path.slice(1)
+    else if (/^\/(core|renderer|otlp)\/[a-z]+\.js$/.test(path)) {
       const [, pkg, name] = path.split("/")
       file = `../../${pkg}/dist/${name}`
     }
@@ -36,10 +42,8 @@ export function exampleServer({ otel = false } = {}) {
       response.writeHead(404).end("Not found")
       return
     }
-    response.setHeader(
-      "Content-Type",
-      file === "interactive.html" ? "text/html; charset=utf-8" : "text/javascript; charset=utf-8",
-    )
+    const type = file.endsWith(".html") ? "html" : file.endsWith(".css") ? "css" : "javascript"
+    response.setHeader("Content-Type", "text/" + type + "; charset=utf-8")
     response.end(body)
   })
 }

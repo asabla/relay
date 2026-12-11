@@ -18,6 +18,7 @@
     header, footer, nav, #transport { display:flex; flex-wrap:wrap; align-items:center; gap:8px }
     header, footer { padding:13px 6px; justify-content:space-between }
     strong.brand { font:bold italic 24px Arial; letter-spacing:-1px; margin-right:12px }
+    nav a { color:inherit; font:bold 12px Arial; padding:9px 5px; text-underline-offset:3px }
     button { font:600 12px Arial; color:inherit; border:1px solid #93938b; border-radius:3px; background:#f6f3eb; min-height:36px; padding:0 13px; cursor:pointer }
     button[aria-pressed=true] { color:#fff9ed; background:#263130; border-color:#263130; box-shadow:inset 0 -3px #e75a29 }
     #panel { border:4px solid #202626; border-radius:5px; overflow:hidden }
@@ -38,6 +39,7 @@
         <button data-view="network">Network</button>
         <button data-view="decoder">Decoder</button>
         <button data-view="manual">Manual</button>
+        <a href="./simulation">Simulation</a>
       </nav>
       <label id="live" hidden>Inspect request
         <select id="request"><option value="">Latest trace</option></select>

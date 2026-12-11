@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relay | Earth observation simulation</title>
+  <link rel="stylesheet" href="./simulation.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "@relay/core": "./core/index.js",
+        "@relay/renderer/browser": "./renderer/browser.js",
+        "@relay/otlp": "./otlp/index.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><strong>RELAY</strong><span>Mission simulator</span></div>
+      <div class="switches" role="group" aria-label="Scenario">
+        <button data-scenario="nominal">Nominal</button>
+        <button data-scenario="slow">Slow worker</button>
+        <button data-scenario="outage">API outage</button>
+      </div>
+      <a href="./">Ground station</a>
+    </header>
+    <div class="screen">
+      <section id="instruments" aria-label="Mission readings">
+        <div><small>System state</small><strong id="phase"></strong></div>
+        <div><small>Job queue</small><strong id="depth"></strong></div>
+        <div><small>Orbit retries</small><strong id="retries"></strong></div>
+        <div><small>Indexed frames</small><strong id="count"></strong></div>
+      </section>
+      <div class="transport">
+        <button id="restart" title="Return to the first completed frame" aria-label="Restart">↺︎</button>
+        <button id="play">Play</button>
+        <button id="step">Step</button>
+        <output id="clock" for="seek"></output>
+        <input type="range" id="seek" min="0" aria-label="Simulation time in milliseconds">
+        <button id="cue">Incident</button>
+        <button id="end">End</button>
+      </div>
+      <div class="panels">
+        <div class="map">
+          <div id="host"></div>
+          <div class="legend"><span>↗︎ Service detail</span><span>EXT &nbsp;External API</span><span>Dashed outline &nbsp;In progress</span></div>
+        </div>
+        <aside>
+          <div class="title">
+            <h1>Trace</h1>
+            <select id="frame" aria-label="Inspect frame"></select>
+          </div>
+          <div id="trace"></div>
+          <div class="scale"><span>Operation</span><span id="scale"></span><span>ms</span></div>
+          <div id="rows"></div>
+          <section id="evidence" aria-label="Span details">
+            <strong id="operation"></strong>
+            <div id="span"></div>
+            <button id="parent" title="Inspect parent span"></button>
+            <div id="log"></div>
+          </section>
+        </aside>
+      </div>
+    </div>
+    <footer><span id="narrative"></span><span>SIM &nbsp;/&nbsp; OTLP JSON</span></footer>
+  </main>
+  <script type="module" src="./console.mjs"></script>
+</body>
+</html>
