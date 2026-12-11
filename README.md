@@ -4,7 +4,7 @@ Relay is a TypeScript framework for synoptic diagrams. A diagram shows how compo
 
 The goal is to use the same diagram for a network of systems, the internals of one service, and technical documentation. OpenTelemetry data can show the operating state of each component and connection.
 
-The [core package](packages/core) defines and validates diagrams. It has no runtime dependencies. The SVG renderer and telemetry adapters are still planned. No package has been published.
+The [core package](packages/core) defines and validates diagrams. The [renderer](packages/renderer) generates standalone SVGs in two themes. Telemetry adapters are still planned. No package has been published.
 
 ## Run locally
 
@@ -16,6 +16,16 @@ npm test
 ```
 
 The test command builds the workspace, checks the public TypeScript declarations and runs the unit tests. Use `npm run build` to build without running tests.
+
+## Render the ground station
+
+After the build, run the example from the repository root.
+
+```sh
+node packages/renderer/examples/ground-station.mjs
+```
+
+Open `ground-station-mission-control.svg` and `ground-station-manual.svg` in a browser. Both use the same [diagram definition](packages/renderer/examples/ground-station.mjs). You can also embed them in documentation without running JavaScript.
 
 ## Explore the design
 

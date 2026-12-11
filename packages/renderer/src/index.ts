@@ -1,0 +1,98 @@
+import { defineDiagram, type Diagram, type DiagramNode } from "@relay/core"
+import { layout, type Point, type Route } from "./layout.js"
+import { placeLabels } from "./labels.js"
+import { drawSymbol } from "./symbols.js"
+import { themes, type Palette, type Theme } from "./themes.js"
+
+export type { Theme } from "./themes.js"
+
+export interface RenderOptions {
+  readonly theme?: Theme
+}
+
+function xml(value: string): string {
+  return value
+    .replace(/[^\u0009\u000a\u000d\u0020-\ud7ff\ue000-\ufffd\u{10000}-\u{10ffff}]/gu, "\ufffd")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;")
+    .replaceAll("\r", "&#13;")
+    .replaceAll("\n", "&#10;")
+    .replaceAll("\t", "&#9;")
+}
+
+function nodeMarkup(node: DiagramNode, [x, y]: Point, color: Palette): string {
+  const name = xml(node.label)
+  const id = xml(node.id)
+  return `<g data-node="${id}" transform="translate(${x} ${y})">
+    <title>${name}${node.description ? " — " + xml(node.description) : ""}</title>
+    <g transform="translate(-60 -48)" fill="none" stroke="${color.ink}" stroke-width="1.8" stroke-linejoin="round">
+      ${drawSymbol(node.symbol, color)}
+    </g>
+    <text y="66" font-size="16" font-weight="bold">${name}</text>
+    <text y="86" fill="${color.muted}" font-size="12" font-family="monospace">${id}</text>
+  </g>`
+}
+
+function edgeMarkup({ edge, points }: Route, color: Palette): string {
+  const [x, y] = points[0]!
+  const [endX, endY] = points.at(-1)!
+  const [prevX, prevY] = points.at(-2)!
+  const angle = endY === prevY ? (endX > prevX ? 0 : 180) : endY > prevY ? 90 : -90
+  const path = "M" + points.map((p) => p.join(" ")).join(" L")
+  return `<g data-edge="${xml(edge.id)}" fill="${color.trace}">
+    <title>${xml(edge.from)} → ${xml(edge.to)}</title>
+    <path d="${path}" fill="none" stroke="${color.background}" stroke-width="7"/>
+    <path d="${path}" fill="none" stroke="${color.trace}" stroke-width="1.75" stroke-linejoin="round"/>
+    <rect x="${x - 2.5}" y="${y - 2.5}" width="5" height="5" fill="${color.background}" stroke="${color.trace}" stroke-width="1.5"/>
+    <path d="M0 0L-9 -4.5V4.5Z" transform="translate(${endX} ${endY}) rotate(${angle})"/>
+  </g>`
+}
+
+function grid(width: number, height: number, color: Palette) {
+  // Bound the SVG size even for diagrams with very sparse grids.
+  const step = Math.max(24, Math.ceil(Math.max(width, height) / 200))
+  const lines = []
+  for (let x = (width / 2) % step; x < width; x += step) lines.push(`M${x} 56V${height}`)
+  for (let y = 56 + step; y < height; y += step) lines.push(`M0 ${y}H${width}`)
+  return `<path d="${lines.join("")}" stroke="${color.grid}" stroke-opacity=".28"/>
+    <path d="M16 76h10m-5 -5v10M${width - 26} 76h10m-5 -5v10M16 ${height - 20}h10m-5 -5v10M${width - 26} ${height - 20}h10m-5 -5v10" stroke="${color.muted}" stroke-opacity=".55"/>`
+}
+
+/** Produce a self-contained SVG without accessing the DOM or a telemetry source. */
+export function renderSvg(
+  input: Diagram,
+  { theme = "mission-control" }: RenderOptions = {},
+): string {
+  if (theme !== "manual" && theme !== "mission-control") {
+    throw new TypeError("Expected a manual or mission-control theme")
+  }
+  const diagram = defineDiagram(input)
+  const color = themes[theme]
+  const { width, height, centers, routes, halfWidth } = layout(diagram)
+  const labels = placeLabels(routes, centers, halfWidth, width, height)
+  const title = xml(diagram.title)
+  const id = xml(diagram.id)
+  const description = [
+    ...diagram.nodes.map((n) => `${n.id}: ${n.label}${n.description ? " — " + n.description : ""}`),
+    ...diagram.edges.map((e) => `${e.from} → ${e.to}${e.label ? " (" + e.label + ")" : ""}`),
+  ].join(". ")
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${title}" data-diagram="${id}" font-family="Arial, sans-serif" fill="${color.text}">
+  <title>${title}</title>
+  <desc>${xml(description || diagram.id)}</desc>
+  <rect width="100%" height="100%" fill="${color.background}"/>
+  ${grid(width, height, color)}
+  <rect width="100%" height="56" fill="${color.header}"/>
+  <path d="M0 56H${width}" stroke="${color.grid}"/>
+  <path d="M22 37l7 -18h6l-7 18Zm9 0 7 -18h6l-7 18Zm9 0 7 -18h6l-7 18Z" fill="${color.accent}"/>
+  <text x="66" y="35" font-size="20" font-weight="bold">${title}</text>
+  <text x="${width - 22}" y="33" font-family="monospace" font-size="13" fill="${color.muted}" text-anchor="end">${id}</text>
+  <g text-anchor="middle">
+    ${routes.map((r) => edgeMarkup(r, color)).join("\n    ")}
+    ${diagram.nodes.map((n) => nodeMarkup(n, centers.get(n.id)!, color)).join("\n    ")}
+    ${labels.map(({ x, y, text }) => `<text x="${x}" y="${y}" font-size="12" font-family="monospace" fill="${color.muted}" stroke="${color.background}" stroke-width="5" paint-order="stroke">${xml(text)}</text>`).join("\n    ")}
+  </g>
+</svg>`
+}

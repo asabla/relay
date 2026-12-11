@@ -2,7 +2,7 @@
 
 Relay should let an author draw a system once and use that drawing with or without telemetry. Operators need to see where a problem occurs. Readers of a manual need to understand what each component does. Both need the same names, connections and flow direction.
 
-The [core package](../packages/core) implements the diagram model and validation. Rendering, mounting and telemetry are proposals. The [ground station prototype](ground-station.html) uses local sample data and has no framework dependency.
+The [core package](../packages/core) implements the diagram model and validation. The [renderer](../packages/renderer) exports static SVGs. Mounting and telemetry are proposals. The [ground station prototype](ground-station.html) uses local sample data and has no framework dependency.
 
 ## One model, three views
 
@@ -20,6 +20,7 @@ Use plain data for the diagram. This lets a build process generate a manual with
 
 ```ts
 import { defineDiagram } from "@relay/core"
+import { renderSvg } from "@relay/renderer"
 
 const imagePath = defineDiagram({
   id: "image-path",
@@ -41,15 +42,15 @@ const imagePath = defineDiagram({
     { id: "tiles", from: "decoder", to: "archive", label: "S3" },
   ],
 })
+
+const manual = renderSvg(imagePath, { theme: "manual" })
 ```
 
 `at` gives the column and row on a logical grid. An arrow points from the sender to the recipient. Each node and edge has a unique ID within the diagram. A label can change without breaking a binding. Reject duplicate IDs, missing endpoints and invalid positions before rendering. Report the diagram ID and the offending field.
 
-The proposed renderer can export a manual or mount the same diagram in a browser. The application supplies the host element and the telemetry source.
+The proposed browser API would mount the same diagram in a host element. The application supplies the element and the telemetry source.
 
 ```ts
-const manual = renderSvg(imagePath, { theme: "manual" })
-
 const display = mount(host, imagePath, {
   theme: "mission-control",
   bindings: [

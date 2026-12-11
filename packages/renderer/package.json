@@ -1,0 +1,21 @@
+{
+  "name": "@relay/renderer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Standalone SVG diagrams for Relay",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist"],
+  "dependencies": {
+    "@relay/core": "0.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && tsc -p test/tsconfig.json && node --test test/*.test.mjs"
+  }
+}
