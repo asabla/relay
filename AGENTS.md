@@ -14,4 +14,8 @@ Explain why the change is needed in the description. Start with the reason direc
 
 Always put supporting material in pull request comments. This includes screenshots, detailed explanations, research findings and other context beyond the reason for the change.
 
-For every change that affects visual output, post **Before** and **After** screenshots in a pull request comment. Capture the same view at the same size with the same input data on the base branch and the proposed branch. Label each screenshot so reviewers can compare the two states.
+For every change that affects visual output, upload **Before** and **After** screenshots directly as GitHub attachments to a pull request comment. Capture the same view at the same size with the same input data on the base branch and the proposed branch. Label each screenshot so reviewers can compare the two states.
+
+Never commit review screenshots or other review images to any branch. Never create a branch to store or host them. Do not substitute links to repository files or external image hosts for direct attachments.
+
+If direct upload is unavailable, tell the user which attachments are missing and why. Leave the images out of Git and do not claim that the comparison was posted.
