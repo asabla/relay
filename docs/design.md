@@ -154,7 +154,17 @@ Use the same NASA-inspired instrument design and component IDs across three mode
 | Interactive map | Open a service from the overview, follow a flow step by step and return to the same point. Allow direct entry into a single service. |
 | Simulated system | Follow requests across a larger set of internal services, queues, workers, data stores and external APIs. Show normal operation, delays, retries and recovery. |
 
-The local example uses fixed requests and a small network. For the larger simulation, derive metrics, spans and logs from the same sequence of events. Use timestamps and parent span IDs for ordering and parallel work. Use trace and span IDs to connect log records to a request. Label external calls and show only the observations available to the caller.
+The three modes run locally. Publication on GitHub Pages remains open.
+
+## Distributed simulation
+
+The [Earth observation model](../packages/renderer/examples/mission.mjs) contains 13 components in the overview and seven inside Intake and Processor. The [simulation](../packages/renderer/examples/simulation.mjs) schedules seven frames at 180 ms intervals. It builds synthetic OTLP JSON in the browser and passes the exports through the same adapter as the local receiver. It makes no calls to the external APIs.
+
+The raw store publishes a receipt on the event bus. The notifier can deliver it while the image waits in the job queue. A single processor handles jobs in arrival order. Two workers run in parallel within a job. The merger waits for both workers before the next job can start.
+
+The first frame establishes normal readings. Both faults affect the second frame. A slow worker takes 660 ms. In the outage scenario the orbit provider returns HTTP 503 twice. The resolver waits 220 ms and then 440 ms before retrying. Each attempt has a distinct span ID and the same parent span ID. The third call succeeds.
+
+The replay starts at the first completed frame or at the selected incident. Queue depth counts jobs that have arrived and have yet to start. The timeline uses simulated milliseconds and plays at one tenth of the original speed. A trace row shows a completion log only after the operation ends. Selecting a row pins its frame and opens the relevant diagram. The map continues to show system readings at the chosen time.
 
 ## Local OpenTelemetry integration
 

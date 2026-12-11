@@ -29,6 +29,17 @@ Run `npm run demo` and open [the local ground station](http://127.0.0.1:8080/).
 
 The [browser example](packages/renderer/examples/interactive.mjs) runs locally. To run its Chromium tests, set `CHROMIUM_PATH` to an installed executable or run `npx playwright-core install chromium`. Then run `npm run test:browser`.
 
+## Replay a distributed system
+
+Run `npm run demo` and select **Simulation**, or open [the local simulator](http://127.0.0.1:8080/simulation). The browser generates OTLP JSON for seven image frames. No receiver or external service is required.
+
+1. **API outage** opens during a retry delay. Select either failed **Orbit EXT** call in the trace to pin frame 02. Select its parent span to inspect the resolver.
+2. Select **Play** to watch the next attempt succeed and the queue drain. The map follows the system clock. The pinned trace stays on frame 02. Select **Follow** to track the processor again.
+3. Select **Slow worker** and open **Processor**. Compare Worker A with Worker B. The merger must wait for both tiles.
+4. Select **Nominal** for a healthy replay. Use **Step** to advance to the next start or completion. Drag the time slider to inspect an earlier point. **Incident** returns to the fault and **End** shows the final state.
+
+A dashed outline marks work in progress. Durations show elapsed time during a call and the last duration after completion. **EXT** marks external dependencies. The status code comes from the caller.
+
 ## Follow an OpenTelemetry request
 
 Run `npm run demo:otel` instead of `npm run demo`. Open [the local OTLP view](http://127.0.0.1:8080/otel). In a second terminal, run the following command.
