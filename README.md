@@ -1,10 +1,21 @@
 # Relay
 
-Relay is a proposed TypeScript framework for synoptic diagrams. A diagram shows how components connect and how data moves through them.
+Relay is a TypeScript framework for synoptic diagrams. A diagram shows how components connect and how data moves through them.
 
 The goal is to use the same diagram for a network of systems, the internals of one service, and technical documentation. OpenTelemetry data can show the operating state of each component and connection.
 
-Relay is in the design phase. There is no published package yet.
+The [core package](packages/core) defines and validates diagrams. It has no runtime dependencies. The SVG renderer and telemetry adapters are still planned. No package has been published.
+
+## Run locally
+
+Use Node.js 24 and npm. Run these commands from the repository root.
+
+```sh
+npm ci
+npm test
+```
+
+The test command builds the workspace, checks the public TypeScript declarations and runs the unit tests. Use `npm run build` to build without running tests.
 
 ## Explore the design
 
