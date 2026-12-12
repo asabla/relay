@@ -1,3 +1,4 @@
+import { actions } from "./edit.mjs"
 import { templateNames } from "./templates.mjs"
 import { Problem } from "./project.mjs"
 
@@ -12,12 +13,33 @@ export const invocation =
       : "relay"
 
 export const commands = {
+  mcp: {
+    options: ["output-dir"],
+    usage: "mcp [file] [--output-dir directory]",
+    description: "Serve Relay tools to an MCP client over standard input and output.",
+    notes: [
+      "Supply an existing --output-dir to enable new JSON, SVG and HTML files.",
+      "Use a separate process for each project. Close stdin to stop.",
+    ],
+    example: "mcp",
+  },
   init: {
-    options: ["template", "title", "theme", "output", "interactive"],
+    options: [
+      "template",
+      "title",
+      "theme",
+      "output",
+      "interactive",
+      "id",
+      "node",
+      "label",
+      "symbol",
+    ],
     usage: "init [--template name] [--title text] [--theme theme] [-o file] [--interactive]",
     description: "Create an editable JSON project.",
     notes: [
       "Choose " + templateNames.join(", ") + ". The default is simple.",
+      "For a single component use init --id orders --title Orders --node API --label Entry --symbol api.",
       "Use --interactive for guided setup in a terminal.",
       "Use -o or --output to change architecture.relay.json. Existing projects are protected.",
       "Choose mission-control (default) or manual as the theme.",
@@ -25,27 +47,66 @@ export const commands = {
     example: "init --template microservices -o checkout.relay.json",
   },
   render: {
-    options: ["output", "force", "theme", "format"],
-    usage: "render <file> [-o file] [--format svg|html] [--theme mission-control|manual]",
+    options: ["output", "force", "theme", "format", "view"],
+    usage:
+      "render <file> [-o file] [--view id] [--format svg|html] [--theme mission-control|manual]",
     description: "Export a documentation SVG or interactive offline HTML.",
     notes: [
       input,
       write,
       "The .svg or .html extension sets the format. Without an output path, stdout defaults to SVG.",
-      "HTML includes service details. SVG contains the root view. --theme overrides the project theme.",
+      "Use --view to start at a detail diagram. SVG contains only this view. --theme overrides the project theme.",
     ],
     example: "render architecture.relay.json -o architecture.html",
   },
+  edit: {
+    options: [
+      ...new Set([
+        "output",
+        "force",
+        "view",
+        ...Object.values(actions).flatMap((a) => [...a.required, ...a.optional]),
+      ]),
+    ],
+    usage: "edit <file> <action> [--view id] [options] [-o file]",
+    description: "Make one validated change to a project.",
+    notes: [
+      input,
+      write,
+      "Use --at column,row for a fixed position, starting at zero.",
+      "Without -o the new project goes to stdout. The input file stays unchanged.",
+      ...Object.entries(actions).map(([name, a]) =>
+        [
+          name,
+          ...a.required.map((k) => "--" + k),
+          ...a.optional.map((k) => "[--" + k + "]"),
+          a.description,
+        ].join(" "),
+      ),
+    ],
+    example:
+      "edit architecture.relay.json add --id PAY --symbol api --label Payments -o payments.relay.json",
+  },
+  describe: {
+    options: ["view"],
+    usage: "describe <file> [--view id]",
+    description: "List views, components and connections.",
+    notes: [input, "Use --view to inspect one diagram. Automatic edge IDs are included."],
+    example: "describe architecture.relay.json --json",
+  },
   validate: {
-    options: [],
-    usage: "validate <file>",
+    options: ["strict"],
+    usage: "validate <file> [--strict]",
     description: "Check project fields, IDs, symbols and detail links.",
-    notes: [input, "Fix the reported field and run again. Warnings do not change the exit code."],
+    notes: [
+      input,
+      "Fix the reported field and run again. Use --strict to fail on layout warnings.",
+    ],
     example: "validate architecture.relay.json --json",
   },
   inspect: {
-    options: [],
-    usage: "inspect <file>",
+    options: ["view"],
+    usage: "inspect <file> [--view id]",
     description: "Locate crossing edges and crowded labels.",
     notes: [
       input,
@@ -65,8 +126,8 @@ export const commands = {
     example: "layout architecture.relay.json -o positioned.relay.json",
   },
   symbols: {
-    options: [],
-    usage: "symbols [search <terms>]",
+    options: ["limit"],
+    usage: "symbols [search <terms>] [--limit count]",
     description: "Browse symbols or search by name, ID, category or keyword.",
     notes: ["Use the first column as the symbol ID in your project."],
     example: 'symbols search "message broker"',
@@ -109,7 +170,9 @@ export function help(command, json) {
     "  relay " + item.usage,
     "",
     ...item.notes,
-    "Use --json for structured results and errors.",
+    command === "mcp"
+      ? "Use node directly to keep stdout clear for protocol messages."
+      : "Use --json for structured results and errors.",
     "",
     "Example",
     `  ${invocation} ${item.example}`,

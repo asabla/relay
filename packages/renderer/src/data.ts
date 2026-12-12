@@ -95,22 +95,19 @@ export const data = {
     disc(77, 62, 20, "side") +
     trace("M77 49V62L88 69") +
     lamp(77, 62),
-  lake: ({ side, top, line, trace }) =>
-    side("M14 41L60 17L106 41V59L60 83L14 59Z") +
-    top("M14 41L60 17L106 41L60 65Z") +
-    line("M60 65V83M14 50L60 74L106 50") +
-    trace(
-      "M34 41Q41 35 48 41T62 41T76 41T90 41M46 49Q53 43 60 49T74 49M48 33Q55 27 62 33T76 33",
-      2,
-    ),
+  lake: ({ side, oval, trace, board }) =>
+    side("M15 34V67Q60 96 105 67V34Z") +
+    oval(60, 34, 45, 15) +
+    trace("M18 50Q28 43 39 50T60 50T81 50T102 50M18 62Q28 55 39 62T60 62T81 62T102 62", 2.5) +
+    board("M38 12H53V32H38ZM64 19H82V39H64Z") +
+    trace("M42 20H49M69 27H77M69 32H74", 2),
   stream: ({ trace, line, node }) =>
-    trace(
-      "M12 30H35C53 30 62 66 81 66H107L99 58M107 66L99 74M12 48H34C54 48 62 30 81 30H107L99 22M107 30L99 38",
-    ) +
-    line("M12 66H32Q46 66 56 56M71 44Q77 48 86 48H105") +
-    node(31, 30, 6) +
-    node(74, 31, 6) +
-    node(91, 66, 6),
+    trace("M13 24H57Q65 24 70 32L81 48H107M98 39L107 48L98 57", 3) +
+    line("M13 48H44Q52 48 58 56L69 72H100M91 63L100 72L91 81") +
+    node(19, 24, 6) +
+    node(41, 24, 6) +
+    node(27, 48, 6) +
+    node(67, 69, 6),
   index: ({ side, top, detail, trace, disc }) =>
     side("M21 14H69V81H21Z") +
     top("M69 14H79V28H69ZM69 31H79V45H69ZM69 48H79V62H69Z") +
@@ -145,13 +142,14 @@ export const data = {
     lamp(27, 66) +
     lamp(47, 66) +
     lamp(67, 66),
-  cache: ({ base, board, top, side, trace }) =>
-    base() +
-    board("M28 56L60 42L92 56V64L60 78L28 64Z") +
-    top("M28 56L60 42L92 56L60 70Z") +
-    side("M28 39L60 25L92 39V48L60 62L28 48Z") +
-    top("M28 39L60 25L92 39L60 53Z") +
-    side("M28 22L60 8L92 22V31L60 45L28 31Z") +
-    top("M28 22L60 8L92 22L60 36Z") +
-    trace("M44 22L66 15L59 21L76 22L52 29L60 23ZM67 37L82 30M67 54L82 47M67 70L82 63", 2),
+  cache: ({ side, oval, line, detail, lamp, board, trace }) =>
+    side("M22 22V72A32 11 0 0 0 86 72V22Z") +
+    oval(54, 22, 32, 11) +
+    line("M22 38Q38 49 65 46M22 55Q36 65 57 63") +
+    detail("M35 21Q50 14 72 22") +
+    lamp(31, 31, 2.5) +
+    lamp(31, 48, 2.5) +
+    lamp(31, 65, 2.5) +
+    board("M77 27H96L83 47H102L69 86L75 58H56Z") +
+    trace("M82 34L68 52H87L77 66", 3.5),
 } satisfies Drawings

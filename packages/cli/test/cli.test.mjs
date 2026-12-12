@@ -261,15 +261,7 @@ test("the README walkthrough renders the edited project in both formats", (t) =>
   const steps = [...readme.matchAll(/^npm run relay -- (.+)$/gm)]
   assert.ok(steps.length >= 5)
   for (const [, step] of steps) {
-    const args = step.split(" ")
-    if (args[0] === "validate") {
-      const file = join(dir, "architecture.relay.json")
-      const project = JSON.parse(readFileSync(file, "utf8"))
-      const db = project.nodes.find((n) => n.id === "DB")
-      assert.equal(db.label, "PostgreSQL")
-      db.label = "Orders DB"
-      writeFileSync(file, JSON.stringify(project))
-    }
+    const args = step.match(/"[^"]*"|[^\s"]+/g).map((word) => word.replace(/^"|"$/g, ""))
     run(args, "", 0, dir)
   }
   for (const ext of ["svg", "html"]) {
@@ -308,4 +300,87 @@ test("the TypeScript quickstart writes an SVG with both components", (t) => {
   const svg = readFileSync(join(dir, "ingest.svg"), "utf8")
   assert.match(svg, /data-node="app"/)
   assert.match(svg, /data-node="collector"/)
+})
+test("the CLI guide builds a project one change at a time", (t) => {
+  const dir = temp(t)
+  const guide = readFileSync(new URL("../README.md", import.meta.url), "utf8")
+  const section = guide.split("## Edit a diagram")[1].split("\n## ")[0]
+  for (const [, args] of section.matchAll(/^node relay\.mjs (.+)$/gm))
+    run(args.split(" "), "", 0, dir)
+  const read = (name) => readFileSync(join(dir, name), "utf8")
+  const project = JSON.parse(read("orders.relay.json"))
+  assert.equal(project.nodes.length, 2)
+  assert.equal(project.edges[0].to, "DB")
+  assert.equal(project.nodes[0].detail, "inside")
+  assert.ok(!project.nodes[0].at)
+  assert.match(read("inside.svg"), /data-node="JOB"/)
+  assert.doesNotMatch(read("inside.svg"), /data-node="DB"/)
+  assert.match(read("orders.html"), /data-node="DB"/)
+  assert.equal(JSON.parse(read("start.relay.json")).nodes.length, 1)
+  assert.match(
+    run(
+      ["edit", "orders.relay.json", "remove", "--id", "DB", "-o", "orders.relay.json", "--force"],
+      "",
+      1,
+      dir,
+    ),
+    /overwrite/,
+  )
+})
+
+test("edits preserve automatic positions, detail references and stable edge IDs", () => {
+  const change = (args, input = fixture) => run(["edit", "-", ...args.split(" ")], input)
+  const updated = JSON.parse(change("update --id ORD --label Orders"))
+  assert.equal(updated.nodes[2].detail, "order-internals")
+  assert.deepEqual(updated.edges, JSON.parse(fixture).edges)
+  const pinned = change("update --view order-internals --id API --at 2,1")
+  assert.deepEqual(JSON.parse(pinned).details[0].nodes[0].at, [2, 1])
+  assert.deepEqual(
+    JSON.parse(change("unpin --view order-internals --id API", pinned)),
+    JSON.parse(fixture),
+  )
+  const next = change("remove --id edge-1")
+  assert.equal(JSON.parse(next).edges[0].id, "edge-2")
+  assert.equal(JSON.parse(change("remove --id WEB", next)).nodes.length, 4)
+  assert.equal(JSON.parse(change("layout --direction vertical")).layout.direction, "vertical")
+  const fail = (args) =>
+    JSON.parse(run(["edit", "-", ...args.split(" "), "--json"], fixture, 1)).errors[0]
+  assert.equal(fail("remove --id DB").code, "CONNECTED")
+  assert.equal(
+    fail("detail --parent ORD --diagram X --title X --id N --label N --symbol api").code,
+    "HAS_DETAIL",
+  )
+  assert.equal(fail("add --id edge-1 --label S --symbol api").code, "DUPLICATE_ID")
+  assert.equal(fail("update --id WEB --symbol gateawy").suggestions[0], "gateway")
+  assert.equal(fail("connect --from GW --to BUS --symbol api").path, "symbol")
+  assert.equal(fail("update --id DB --at -2,5").code, "USAGE")
+})
+
+test("detail exports contain only reachable views and diagnostics", () => {
+  const project = JSON.parse(fixture)
+  project.edges = Array.from({ length: 10 }, (_, i) => ({
+    from: "WEB",
+    to: "GW",
+    label: "Request " + i,
+  }))
+  const input = JSON.stringify(project)
+  assert.equal(
+    JSON.parse(run(["validate", "-", "--json", "--strict"], input, 1)).errors[0].code,
+    "LAYOUT",
+  )
+  const view = ["--view", "order-internals"]
+  assert.equal(JSON.parse(run(["inspect", "-", ...view], input)).diagrams, 1)
+  const html = JSON.parse(run(["render", "-", ...view, "--format", "html", "--json"], input))
+  assert.deepEqual(html.issues, [])
+  assert.match(html.content, /<noscript><svg/)
+  assert.doesNotMatch(html.content, /PostgreSQL/)
+  const info = JSON.parse(run(["describe", "-", ...view, "--json"]))
+  assert.equal(info.views.length, 2)
+  assert.equal(info.edges[0].id, "edge-1")
+  assert.equal(
+    JSON.parse(run(["symbols", "search", "otel", "--limit", "3", "--json"])).results.length,
+    3,
+  )
+  assert.match(run(["describe", "-", "--view", "absent"], fixture, 1), /order-internals/)
+  assert.match(run(["describe", "-"], " ", 1), /empty/)
 })

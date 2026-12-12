@@ -2,6 +2,7 @@ import { createInterface } from "node:readline/promises"
 import checkout from "../skill/assets/checkout.relay.json" with { type: "json" }
 import { telemetry } from "../../renderer/examples/telemetry.mjs"
 import { Problem } from "./project.mjs"
+import { single } from "./edit.mjs"
 import { schema } from "./schema.mjs"
 
 const templates = {
@@ -33,6 +34,18 @@ function getTemplate(name) {
 
 export async function starter(options) {
   let { template = "simple", theme, title, output = "architecture.relay.json" } = options
+  if (["id", "node", "symbol", "label"].some((key) => options[key] !== undefined)) {
+    if (options.template || options.interactive)
+      throw new Problem("USAGE", "Use a template, interactive setup or a single component.")
+    for (const key of ["id", "title", "node", "symbol", "label"])
+      if (options[key] === undefined)
+        throw new Problem("USAGE", "Supply --" + key + " to create a single component.", key)
+    return {
+      source: { ...single(options), ...(theme ? { theme } : {}) },
+      output,
+      template: "single",
+    }
+  }
   if (options.interactive) {
     if (options.json || !process.stdin.isTTY || !process.stderr.isTTY)
       throw new Problem("USAGE", "Use --template instead of --interactive for automation.")

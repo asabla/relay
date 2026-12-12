@@ -1,29 +1,31 @@
+import { serve } from "./mcp.mjs"
+import { edit } from "./edit.mjs"
 import { parseArgs } from "node:util"
-import { renderSvg } from "@relay/renderer"
+import { render } from "./export.mjs"
 import { search } from "./catalog.mjs"
 import { schema } from "./schema.mjs"
-import { Problem, readProject } from "./project.mjs"
+import { Problem, readProject, findView, describe } from "./project.mjs"
 import { help, commands, invocation } from "./help.mjs"
 import { starter } from "./templates.mjs"
 import { readSource, outputFormat, protectSource, save } from "./files.mjs"
 
-function html(project) {
-  // Keep data inert even if a label contains a closing script tag.
-  const { $schema, ...diagram } = project
-  const data = JSON.stringify(diagram).replaceAll("<", "\\u003c")
-  return `<!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Relay</title><style>
-body{margin:0;background:${project.theme === "manual" ? "#f5f2e7" : "#101b1e"}}
-main{max-width:1600px;margin:auto}
-</style></head>
-<body><main></main><script type="application/json" id="project">${data}</script>
-<script>${RELAY_BROWSER}</script></body></html>`
-}
-
 const json = (value) => JSON.stringify(value, null, 2)
 const options = {
+  "output-dir": { type: "string" },
+  direction: { type: "string" },
+  at: { type: "string" },
+  parent: { type: "string" },
+  diagram: { type: "string" },
+  from: { type: "string" },
+  to: { type: "string" },
+  id: { type: "string" },
+  node: { type: "string" },
+  symbol: { type: "string" },
+  label: { type: "string" },
+  description: { type: "string" },
+  strict: { type: "boolean" },
+  view: { type: "string" },
+  limit: { type: "string" },
   json: { type: "boolean" },
   help: { type: "boolean", short: "h" },
   output: { type: "string", short: "o" },
@@ -58,9 +60,14 @@ function argumentsForCommand() {
       fail(`Unexpected option --${key}.`)
   }
   if (values.force && !values.output) fail("--force requires --output.")
-  if (command === "symbols") {
+  if (command === "mcp") {
+    if (input === "" || input === "-" || terms.length)
+      fail("Supply one local project file or omit the path.")
+  } else if (command === "symbols") {
     if (input !== undefined && (input !== "search" || !terms.join(" ").trim()))
       fail("Expected symbols search <terms>.")
+  } else if (command === "edit") {
+    if (!input || terms.length !== 1) fail("Supply a project and one action.")
   } else if (command === "init" || command === "schema") {
     if (input !== undefined) fail("Use -o to specify the output file.")
   } else if (!input || terms.length) fail("Supply one project file or - for stdin.")
@@ -72,8 +79,14 @@ function argumentsForCommand() {
 async function execute() {
   const { usage, command, input, terms, values } = argumentsForCommand()
   if (usage) return usage
+  if (command === "mcp") return serve(input ? readSource(input) : undefined, values["output-dir"])
   if (command === "symbols") {
-    const results = search(terms.join(" "))
+    if (values.limit !== undefined && !/^[1-9]\d*$/.test(values.limit))
+      throw new Problem("USAGE", "Use a positive integer.", "--limit")
+    const results = search(terms.join(" ")).slice(
+      0,
+      values.limit === undefined ? undefined : Number(values.limit),
+    )
     if (values.json) return json({ results })
     if (!results.length)
       return "No matching symbols. Try a role such as broker or run relay symbols."
@@ -99,15 +112,55 @@ async function execute() {
   protectSource(input, values)
   const format = command === "render" ? outputFormat(values) : "json"
   const { project, issues } = readProject(source)
+  if (command === "edit") {
+    const { json: machine, output, force, ...fields } = values
+    if (fields.at !== undefined) {
+      if (!/^\d+,\d+$/.test(fields.at)) throw new Problem("USAGE", "Use --at column,row.", "at")
+      fields.at = fields.at.split(",").map(Number)
+    }
+    const result = edit(source, terms[0], fields, project)
+    if (output === undefined) return json(result.source)
+    save(output, json(result.source), { force })
+    return machine ? json({ output, issues: result.issues }) : output
+  }
+  if (command === "describe") {
+    const info = describe(project, values.view)
+    if (values.json) return json(info)
+    return [
+      ...info.views.map((v) =>
+        [v.id === info.id ? "*" : " ", v.id, v.title, v.nodes + " nodes", v.edges + " links"].join(
+          "  ",
+        ),
+      ),
+      ...info.nodes.map((n) =>
+        [n.id, n.label, n.symbol, n.detail && "opens " + n.detail].filter(Boolean).join("\t"),
+      ),
+      ...info.edges.map((e) => [e.id, e.from + " → " + e.to, e.label].filter(Boolean).join("\t")),
+    ].join("\n")
+  }
   if (command === "validate" || command === "inspect") {
-    const report = { valid: true, diagrams: 1 + project.details.length, issues }
+    if (values.strict && issues.length)
+      throw new Problem(
+        "LAYOUT",
+        issues.length +
+          " layout warning" +
+          (issues.length === 1 ? "" : "s") +
+          ". Run relay inspect for details.",
+      )
+    const scoped = values.view === undefined ? undefined : findView(project, values.view)
+    const report = {
+      valid: true,
+      diagrams: scoped ? 1 : 1 + project.details.length,
+      issues: scoped ? issues.filter((issue) => issue.diagram === scoped.id) : issues,
+    }
     if (values.json || (command === "inspect" && !process.stdout.isTTY)) return json(report)
-    const summary = `Valid project. ${report.diagrams} diagram${report.diagrams === 1 ? "" : "s"}, ${issues.length} warning${issues.length === 1 ? "" : "s"}.`
-    if (!issues.length) return summary
+    const warnings = report.issues
+    const summary = `Valid project. ${report.diagrams} diagram${report.diagrams === 1 ? "" : "s"}, ${warnings.length} warning${warnings.length === 1 ? "" : "s"}.`
+    if (!warnings.length) return summary
     if (command === "validate") return summary + " Use relay inspect for details."
     return [
       summary,
-      ...issues.map(({ diagram, edges, code }) => {
+      ...warnings.map(({ diagram, edges, code }) => {
         const hint =
           code === "LABEL_COLLISION"
             ? "Shorten the label or move a node."
@@ -116,23 +169,21 @@ async function execute() {
       }),
     ].join("\n")
   }
-  const theme = values.theme ?? project.theme
-  const content =
+  const { content, issues: relevant } =
     format === "json"
-      ? json(project)
-      : format === "html"
-        ? html({ ...project, theme })
-        : renderSvg(project, { theme })
+      ? { content: json(project), issues }
+      : render({ project, issues }, format, values)
   if (values.output === undefined) {
-    if (command === "render" && values.json) return json({ format, content, issues })
+    if (command === "render" && values.json) return json({ format, content, issues: relevant })
     return content
   }
   save(values.output, content, values)
-  return values.json ? json({ format, output: values.output, issues }) : values.output
+  return values.json ? json({ format, output: values.output, issues: relevant }) : values.output
 }
 
 try {
-  console.log(await execute())
+  const result = await execute()
+  if (result !== undefined) console.log(result)
 } catch (error) {
   const issue =
     error instanceof Problem

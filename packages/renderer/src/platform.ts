@@ -125,10 +125,14 @@ export const platform = {
     box(80, 26, 31, 43, "board", 2) +
     trace("M32 31H47M32 39H47M32 47H41M88 39H103M88 47H103M88 55H97", 2.5) +
     trace("M58 47H74L67 40M74 47L67 54"),
-  partition: ({ side, board, trace }) =>
-    side("M14 22H106V74H14Z") +
-    board("M20 28H46V68H20ZM52 28H70V68H52ZM76 28H100V68H76Z") +
-    trace("M26 37H40M26 48H40M26 59H40M59 37H63M59 48H63M83 37H93M83 48H93M83 59H93"),
+  partition: ({ box, line, trace, lamp }) =>
+    box(13, 39, 18, 18, "top", 3) +
+    line("M31 48H62M45 48V23H62M45 48V73H62") +
+    box(62, 13, 42, 20, "side", 2) +
+    box(62, 38, 42, 20, "side", 2) +
+    box(62, 63, 42, 20, "side", 2) +
+    trace("M69 23H89M69 48H76M69 73H97", 4) +
+    lamp(22, 48, 4),
   quorum: ({ line, disc, trace, detail }) =>
     line("M27 27L60 16L93 27L81 73H39ZM27 27L81 73M93 27L39 73") +
     disc(27, 31, 15, "side") +

@@ -1,14 +1,12 @@
 import type { Drawings } from "./drawing.js"
 
 export const delivery = {
-  git: ({ side, board, trace, node }) =>
-    side("M27 12H91V84H27Z") +
-    board("M36 12H91V84H36Z") +
-    trace("M52 25V70M52 58L75 42V25") +
-    node(52, 25, 6) +
-    node(52, 46, 6) +
-    node(52, 70, 6) +
-    node(75, 25, 6),
+  git: ({ side, trace, node }) =>
+    side("M60 14L100 48L60 82L20 48Z") +
+    trace("M45 26L76 55M59 40V67", 3) +
+    node(59, 40, 6) +
+    node(59, 67, 6) +
+    node(76, 55, 6),
   branch: ({ base, side, trace, node }) =>
     base() +
     side("M31 17H40V68H31Z") +
@@ -29,25 +27,25 @@ export const delivery = {
     line("M50 20H70M62 28H70M62 35H70") +
     trace("M49 64L57 71L70 57") +
     lamp(56, 40, 2),
-  deploy: ({ base, side, top, line, trace }) =>
-    base() +
-    side("M31 39L60 26L89 39V61L60 74L31 61Z") +
-    top("M31 39L60 26L89 39L60 52Z") +
-    line("M60 52V74") +
-    trace("M60 39V8L47 21M60 8L73 21M69 58L80 53"),
+  deploy: ({ side, board, disc, lamp, trace }) =>
+    side("M44 47L31 57V71L48 64ZM76 47L89 57V71L72 64Z") +
+    board("M47 64Q40 31 60 15Q80 31 73 64Z") +
+    disc(60, 38, 7, "top") +
+    lamp(60, 38, 3) +
+    trace("M54 70V77M60 70V84M66 70V77", 3),
   package: ({ side, top, line, board, trace }) =>
     side("M21 29L60 10L99 29V68L60 87L21 68Z") +
     top("M21 29L60 10L99 29L60 48Z") +
     line("M60 48V87") +
     board("M37 21L47 16L86 35V50L76 55V40Z") +
     trace("M30 48L47 56M30 56L40 61"),
-  registry: ({ side, top, board, line, trace, detail }) =>
-    side("M18 14H92L102 25V83H18Z") +
-    top("M18 14H92V83H18Z") +
-    board("M25 21H85V47H25ZM25 53H85V76H25Z") +
-    line("M55 21V47M55 53V76") +
-    trace("M35 29H45M65 29H75M35 61H45M65 61H75") +
-    detail("M32 38H48M62 38H78M32 69H48M62 69H78"),
+  registry: ({ box, trace, lamp }) =>
+    box(20, 15, 80, 66, "side", 4) +
+    box(28, 23, 64, 24, "board", 2) +
+    box(28, 52, 64, 21, "board", 2) +
+    trace("M36 31H63M36 39H49M36 60H63M36 67H49", 3) +
+    lamp(82, 35, 4) +
+    lamp(82, 63, 4),
   config: ({ box, line, node }) =>
     box(22, 12, 76, 72, "side", 6) +
     box(28, 18, 64, 60, "board") +

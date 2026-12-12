@@ -200,7 +200,8 @@ button,select { cursor:pointer; font:600 14px Arial,sans-serif }
 .showcase.map [aria-label="Selection"]::before { content:"Selection"; color:var(--muted); margin-bottom:7px }
 .showcase.map [aria-label="Selection"] strong { font-size:21px; letter-spacing:-.4px }
 .showcase.map [aria-label="Selection"] strong+div { margin:4px 0 7px }
-.showcase.map [aria-label="Selection"] div:last-child { gap:0 !important }
+body.map [data-source] { grid-column:1/-1; text-transform:none; letter-spacing:0 }
+body.map [data-related] button { flex:auto }
 body.map [data-reading] {
   display:grid;
   grid-template-columns:1fr auto;

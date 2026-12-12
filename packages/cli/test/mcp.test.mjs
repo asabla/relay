@@ -1,0 +1,145 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath } from "node:url"
+
+const cli = fileURLToPath(new URL("../../../dist/skill/relay/scripts/relay.mjs", import.meta.url))
+const example = fileURLToPath(new URL("../skill/assets/checkout.relay.json", import.meta.url))
+const rpc = (method, id, params) => ({ jsonrpc: "2.0", method, id, params })
+const init = rpc("initialize", 0, {
+  protocolVersion: "2025-11-25",
+  capabilities: {},
+  clientInfo: { name: "test", version: "1" },
+})
+const ready = rpc("notifications/initialized")
+const list = rpc("tools/list", 1)
+function exchange(flags, requests) {
+  const input =
+    requests.map((r) => (typeof r === "string" ? r : JSON.stringify(r))).join("\n") + "\n"
+  const result = spawnSync(process.execPath, [cli, "mcp", ...flags], {
+    input,
+    encoding: "utf8",
+    timeout: 10000,
+  })
+  assert.equal(result.status, 0, result.stderr)
+  assert.equal(result.stderr, "")
+  return result.stdout
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line))
+}
+
+function session(flags, ...tools) {
+  const calls = tools.map(([name, args], i) =>
+    rpc("tools/call", i + 1, { name: "relay_" + name, arguments: args }),
+  )
+  const messages = exchange(flags, [init, ready, ...calls]).slice(1)
+  assert.equal(messages.length, calls.length)
+  return messages.map(({ id, result }, i) => {
+    assert.equal(id, i + 1)
+    const value = JSON.parse(result.content[0].text)
+    assert.deepEqual(result.structuredContent, value)
+    assert.equal(result.isError, Boolean(value.error))
+    return value
+  })
+}
+
+test("stdio recovers from malformed messages, negotiates once and omits disabled writes", () => {
+  const messages = exchange(
+    [],
+    [
+      "{",
+      null,
+      list,
+      init,
+      ready,
+      rpc("ping", "ping"),
+      list,
+      rpc("tools/call", 3, { name: "relay_export" }),
+    ],
+  )
+  assert.deepEqual(
+    messages.map((x) => x.error?.code),
+    [-32700, -32600, -32002, undefined, undefined, undefined, -32602],
+  )
+  assert.equal(messages[3].result.protocolVersion, "2025-11-25")
+  assert.equal(messages[4].id, "ping")
+  const tools = messages[5].result.tools
+  assert.ok(tools.every((t) => t.inputSchema.additionalProperties === false))
+  assert.ok(tools.some((t) => t.name === "relay_add"))
+  assert.ok(!tools.some((t) => t.name === "relay_export"))
+})
+
+test("only successful edits change a session, including after a conflict or undo", () => {
+  const results = session(
+    [],
+    ["symbols", { query: "message broker", limit: 1 }],
+    ["start", { id: "orders", title: "Orders", node: "API", symbol: "api", label: "Entry" }],
+    ["add", { id: "DB", symbol: "database", label: "Orders", revision: 1 }],
+    ["connect", { from: "API", to: "DB", label: "SQL", revision: 2 }],
+    ["update", { id: "API", label: "Outdated", revision: 1 }],
+    ["update", { id: "API", symbol: "gateawy" }],
+    ["remove", { id: "DB" }],
+    ["update", { id: "API", at: [-1, 2] }],
+    ["describe", { path: "unexpected" }],
+    ["describe"],
+    ["undo", { revision: 3 }],
+    ["project"],
+    ["undo"],
+  )
+  assert.equal(results[0].results[0].id, "broker")
+  assert.equal(results[3].id, "edge-1")
+  assert.deepEqual(
+    results.slice(4, 9).map((r) => r.error.code),
+    ["CONFLICT", "UNKNOWN_SYMBOL", "CONNECTED", "ARGUMENT", "ARGUMENT"],
+  )
+  assert.equal(results[9].revision, 3)
+  assert.equal(results[9].edges[0].to, "DB")
+  assert.equal(results[11].revision, 4)
+  assert.deepEqual(results[11].project.edges, [])
+  assert.equal(results[12].error.code, "NO_UNDO")
+  assert.equal(session([], ["describe"])[0].error.code, "NO_PROJECT")
+})
+
+test("exports stay in the selected directory and preserve editable source", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "relay-mcp-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const save = (format, fields = {}) => ["export", { format, name: "orders", ...fields }]
+  const results = session(
+    [example, "--output-dir", dir],
+    [
+      "detail",
+      {
+        parent: "DB",
+        diagram: "inside",
+        title: "Storage",
+        id: "R",
+        label: "Replica",
+        symbol: "database",
+      },
+    ],
+    ["describe", { view: "inside" }],
+    ["inspect", { view: "inside" }],
+    save("json"),
+    save("html"),
+    save("svg", { theme: "manual", view: "inside" }),
+    save("json"),
+    save("svg", { name: "../outside" }),
+    save("json", { view: "inside" }),
+  )
+  assert.equal(results[1].nodes[0].id, "R")
+  assert.deepEqual(results[2].issues, [])
+  const read = (index) => readFileSync(join(dir, results[index].file), "utf8")
+  assert.equal(JSON.parse(read(3)).details[1].id, "inside")
+  assert.match(read(4), /<!doctype html>/)
+  assert.match(read(5), /data-diagram="inside"/)
+  assert.doesNotMatch(read(5), /PostgreSQL/)
+  assert.deepEqual(
+    results.slice(6).map((r) => r.error.code),
+    ["EEXIST", "NAME", "ARGUMENT"],
+  )
+  assert.equal(JSON.parse(readFileSync(example, "utf8")).details.length, 1)
+})

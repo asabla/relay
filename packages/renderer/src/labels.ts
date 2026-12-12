@@ -45,12 +45,18 @@ export function placeLabels(
     if (!edge.label && !bound) continue
     // Keep a second line under the protocol for live values, even before the first sample.
     const extra = bound && edge.label ? 8 : 0
-    const radius = Math.max(bound ? 36 : 0, Math.ceil(textWidth(edge.label ?? "", 12) / 2) + 4)
+    const halfHeight = live ? 12 : 9
+    const radius = Math.max(live ? 36 : 0, Math.ceil(textWidth(edge.label ?? "", 12) / 2) + 4)
     let best: Box | undefined
     let fewest = Infinity
     const consider = (x: number, y: number) => {
       if (fewest === 0) return
-      const box = { left: x - radius, right: x + radius, top: y - 9 - extra, bottom: y + 9 + extra }
+      const box = {
+        left: x - radius,
+        right: x + radius,
+        top: y - halfHeight - extra,
+        bottom: y + halfHeight + extra,
+      }
       if (box.left < 2 || box.right > width - 2 || box.top < 60 || box.bottom > height - 2) return
       let count = 0
       for (const other of obstacles) {
@@ -88,7 +94,12 @@ export function placeLabels(
     if (fewest > 0) onCollision?.(edge.id)
     if (best) {
       const box: Box = best
-      labels.push({ id: edge.id, text: edge.label ?? "", x: box.left + radius, y: box.top + 13 })
+      labels.push({
+        id: edge.id,
+        text: edge.label ?? "",
+        x: box.left + radius,
+        y: box.top + halfHeight + 4,
+      })
       obstacles.push(box)
     }
   }

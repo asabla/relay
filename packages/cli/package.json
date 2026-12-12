@@ -13,7 +13,7 @@
   ],
   "scripts": {
     "build": "node build.mjs",
-    "test": "npm run build && node pack.mjs && node --test test/cli.test.mjs",
+    "test": "npm run build && node pack.mjs && node --test test/*.test.mjs",
     "test:browser": "node --test test/browser.mjs"
   },
   "devDependencies": {

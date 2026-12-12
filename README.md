@@ -26,15 +26,17 @@ Open `architecture.html` in a browser. Select **Order service** to see how a req
 
 ### Modify the map and export an image
 
-Open `architecture.relay.json` in your editor. Change the **label** of the `DB` node from `PostgreSQL` to `Orders DB`. Keep its ID so the SQL connection still ends at the same node.
+Find the database ID. Use it to change the label in a new project. The SQL connection still points to the same component.
 
 ```sh
-npm run relay -- validate architecture.relay.json
-npm run relay -- render architecture.relay.json -o architecture.html --force
-npm run relay -- render architecture.relay.json -o architecture.svg --theme manual
+npm run relay -- describe architecture.relay.json
+npm run relay -- edit architecture.relay.json update --id DB --label "Orders DB" -o orders.relay.json
+npm run relay -- validate orders.relay.json
+npm run relay -- render orders.relay.json -o architecture.html --force
+npm run relay -- render orders.relay.json -o architecture.svg --theme manual
 ```
 
-Refresh the HTML file to see **Orders DB**. The SVG contains the overview. Embed it with `![Checkout platform](architecture.svg)` in Markdown. Keep the JSON for later edits. Use `--force` only when replacing an existing export.
+Refresh the HTML file to see **Orders DB**. The SVG contains the overview. Embed it with `![Checkout platform](architecture.svg)` in Markdown. Keep `orders.relay.json` for later edits. To export a single service, add `--view order-internals` to the render command. Use `--force` only when replacing an existing export.
 
 For a new project, run `npm run relay -- init --interactive` and choose a different file name. Use [the CLI guide](packages/cli) for templates, editor completion and troubleshooting.
 
@@ -42,6 +44,8 @@ For a new project, run `npm run relay -- init --interactive` and choose a differ
 
 | Goal | Start here |
 | --- | --- |
+| Build a diagram one component at a time | [Edit a diagram](packages/cli#edit-a-diagram) |
+| Give a harness tools to inspect and edit diagrams | [Connect an MCP client](packages/cli#connect-an-mcp-client) |
 | Draw a diagram in another repository | [Use the standalone CLI](packages/cli#run-in-another-repository) |
 | Ask an agent to map a codebase | [Install the agent skill](packages/cli#install-in-a-harness) |
 | Write an SVG from TypeScript | [Run the SDK example](docs/typescript.md) |

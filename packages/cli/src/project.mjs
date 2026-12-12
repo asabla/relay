@@ -1,7 +1,7 @@
 import { arrangeDiagram, DiagramError } from "@relay/core"
 import { inspectDiagram } from "@relay/renderer"
 import validate from "../dist/validate.mjs"
-import { search } from "./catalog.mjs"
+import { suggest } from "./catalog.mjs"
 
 export class Problem extends Error {
   constructor(code, message, path = "$", suggestions = []) {
@@ -21,7 +21,7 @@ function checkSchema(input) {
     const symbol = parts.reduce((value, key) => value[key], input)
     const suggestions =
       typeof symbol === "string" && symbol.trim()
-        ? search(symbol)
+        ? suggest(symbol)
             .slice(0, 5)
             .map((s) => s.id)
         : []
@@ -109,6 +109,30 @@ function checkLinks(views) {
       views[index].prefix + "id",
     )
   }
+}
+
+export function describe(project, id) {
+  const view = findView(project, id)
+  const views = [project, ...project.details].map(({ id, title, nodes, edges }) => ({
+    id,
+    title,
+    nodes: nodes.length,
+    edges: edges.length,
+  }))
+  return { views, id: view.id, nodes: view.nodes.map(({ at, ...node }) => node), edges: view.edges }
+}
+
+export function findView(project, id = project.id) {
+  const views = [project, ...(project.details ?? [])]
+  const view = views.find((view) => view.id === id)
+  if (!view)
+    throw new Problem(
+      "UNKNOWN_VIEW",
+      "Unknown diagram " + JSON.stringify(id) + ".",
+      "view",
+      views.map((v) => v.id),
+    )
+  return view
 }
 
 export function readProject(input) {

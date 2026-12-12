@@ -1,5 +1,5 @@
 import { defineDiagram, DiagramError, type Diagram } from "@relay/core"
-import { diagramCounts, type RenderOptions } from "./svg.js"
+import { renderSvg, diagramCounts, type RenderOptions } from "./svg.js"
 import type { Binding, Sample, Source } from "./telemetry.js"
 import { themes } from "./themes.js"
 import { createView, type View } from "./view.js"
@@ -26,6 +26,8 @@ export interface Display {
   /** Diagram IDs in order from the root to the current view. */
   readonly path: readonly string[]
   readonly selected: string | null
+  /** Static SVG for the current view, without selection, animations or measurements. */
+  exportSvg(options?: RenderOptions): string
   /** Scroll the current view horizontally to a node or edge. Defaults to the selection. */
   center(target?: string): boolean
   /** Cancel connection highlights without cancelling navigation. */
@@ -103,10 +105,13 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     background:${palette.header};color:${palette.text};border-bottom:1px solid ${palette.grid};
     font:13px monospace;overflow-wrap:anywhere;container-type:inline-size
   `
+  nav.style.setProperty("--relay-focus", palette.accent)
   const mark = doc.createElement("i")
   mark.style.cssText = `width:22px;height:16px;transform:skewX(-23deg);background:repeating-linear-gradient(90deg,${palette.accent} 0 5px,transparent 5px 8px)`
   const title = doc.createElement("strong")
-  title.style.cssText = "font:700 17px Arial,sans-serif;margin-right:auto"
+  title.setAttribute("aria-current", "page")
+  title.style.cssText =
+    "font:700 17px Arial,sans-serif;margin-right:auto;min-width:0;max-width:100%"
   const counts = doc.createElement("span")
   counts.dataset.counts = ""
   counts.style.cssText = `font:11px monospace;color:${palette.muted}`
@@ -115,6 +120,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   identifier.style.cssText = `font:bold 12px monospace;border-left:1px solid ${palette.grid};padding:6px 0 6px 14px`
   const picker = doc.createElement("select")
   const fit = doc.createElement("button")
+  const save = doc.createElement("button")
   let observer: ResizeObserver | undefined
   function updateFit() {
     fit.hidden =
@@ -132,6 +138,20 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     const style = `border:1px solid ${palette.muted};border-radius:2px;background:${palette.board};color:${palette.text};font:600 12px Arial,sans-serif;cursor:pointer;min-height:32px;padding:4px 8px`
     picker.style.cssText = style + ";max-width:155px"
     fit.style.cssText = style
+    save.style.cssText = style
+    save.type = "button"
+    save.textContent = "Save SVG"
+    save.title = "Save this diagram without live readings"
+    save.onclick = () => {
+      const link = doc.createElement("a")
+      const url = URL.createObjectURL(
+        new Blob([display.exportSvg()], { type: "image/svg+xml;charset=utf-8" }),
+      )
+      link.href = url
+      link.download = (active.diagram.id.replace(/[^a-zA-Z0-9_-]+/g, "-") || "diagram") + ".svg"
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+    }
     picker.onchange = () => {
       const id = picker.value
       picker.selectedIndex = 0
@@ -158,7 +178,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     stack.forEach(({ view: parent }, i) => {
       const button = doc.createElement("button")
       button.type = "button"
-      button.style.cssText = `padding:6px 0;background:none;border:0;color:${palette.trace};font:inherit;cursor:pointer`
+      button.style.cssText = `padding:6px 0;max-width:100%;overflow-wrap:anywhere;white-space:normal;background:none;border:0;color:${palette.trace};font:inherit;cursor:pointer`
       button.textContent = "‹ " + parent.diagram.title
       button.onclick = () => returnTo(i)
       nav.append(button)
@@ -181,7 +201,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       active.fitWidth(fit.getAttribute("aria-pressed") === "true")
       observer?.disconnect()
       observer?.observe(active.viewport)
-      nav.append(picker, fit)
+      nav.append(picker, fit, save)
     } else nav.append(counts)
     nav.append(identifier)
     wrapper.replaceChildren(nav, active.root)
@@ -241,6 +261,9 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     get path() {
       return [...stack.map(({ view }) => view.diagram.id), active.diagram.id]
     },
+    exportSvg(options = {}) {
+      return renderSvg(active.diagram, { theme: options.theme ?? theme })
+    },
     center(target) {
       return active.center(target)
     },
@@ -276,7 +299,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       for (const view of views.values()) view.destroy()
       nav.replaceChildren()
       observer?.disconnect()
-      picker.onchange = fit.onclick = null
+      picker.onchange = fit.onclick = save.onclick = null
       wrapper.onkeydown = null
       wrapper.remove()
       if (mounts.get(host) === display) mounts.delete(host)

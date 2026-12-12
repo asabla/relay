@@ -110,16 +110,14 @@ export const network = {
     detail("M88 64L97 59M88 69L97 64") +
     lamp(60, 70) +
     lamp(70, 70),
-  dns: ({ base, disc, detail, board, trace, line, node }) =>
-    base() +
-    disc(50, 36, 28, "side") +
-    detail("M22 36H78M50 8Q22 36 50 64Q78 36 50 8M28 20Q50 31 72 20M28 52Q50 41 72 52") +
-    board("M37 26H63V46H37Z") +
-    trace("M44 41L50 30L56 41M47 37H53", 2) +
-    line("M71 17H91V57H69M78 37H91") +
-    node(91, 17, 6) +
-    node(91, 37, 6) +
-    node(91, 57, 6),
+  dns: ({ disc, detail, trace, line, node }) =>
+    disc(60, 34, 20, "side") +
+    detail("M40 34H80M44 22H76M44 46H76") +
+    trace("M60 14C45 21 45 47 60 54C75 47 75 21 60 14Z") +
+    line("M60 54V74M23 74V64H97V74") +
+    node(23, 74, 7) +
+    node(60, 74, 7) +
+    node(97, 74, 7),
   proxy: ({ box, side, board, trace, lamp }) =>
     box(8, 32, 23, 32, "side") +
     box(89, 32, 23, 32, "side") +

@@ -38,7 +38,21 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
   )
   await page.locator('[data-node="ORD"]').click()
   assert.equal(await page.locator("svg").getAttribute("data-diagram"), "order-internals")
+  const download = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Save SVG" }).click()
+  const file = await download
+  assert.equal(file.suggestedFilename(), "order-internals.svg")
+  const svg = readFileSync(await file.path(), "utf8")
+  assert.match(svg, /data-diagram="order-internals"/)
+  assert.doesNotMatch(svg, /data-node="WEB"|<script|aria-pressed/)
   await page.getByRole("button", { name: /Checkout platform/ }).click()
   assert.equal(await page.locator("svg").getAttribute("data-diagram"), "checkout")
+  const staticPage = await browser.newPage({ offline: true, javaScriptEnabled: false })
+  await staticPage.goto(pathToFileURL(html).href)
+  assert.equal(await staticPage.locator("svg").getAttribute("data-diagram"), "checkout")
+  assert.equal(
+    await staticPage.locator('[data-node="WEB"] text').first().textContent(),
+    project.nodes[0].label,
+  )
   assert.deepEqual(errors, [])
 })

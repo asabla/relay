@@ -82,7 +82,7 @@ h1,h2 { margin:0; color:var(--trace); font-size:13px }
 .scale span:nth-child(2) { text-align:center }
 .scale span:last-child,#rows button span:last-child { text-align:right }
 #rows { height:430px; overflow:auto }
-#rows button { width:100%; min-height:23px; padding:2px 4px; background:none; color:inherit; font:12px monospace; border:1px solid transparent; border-radius:0 }
+#rows button { width:100%; min-height:26px; padding:2px 4px; background:none; color:inherit; font:12px monospace; border:1px solid transparent; border-radius:0 }
 #rows button:hover,#rows button[aria-pressed=true] { background:#26393a; box-shadow:none; border-color:#516666 }
 #rows button:focus-visible { outline-offset:-2px }
 #rows button i { background:repeating-linear-gradient(90deg,#263639 0 1px, transparent 1px 25%); height:100%; display:flex; align-items:center }
@@ -91,7 +91,7 @@ h1,h2 { margin:0; color:var(--trace); font-size:13px }
 #rows button.running b { background:transparent; border:1px dashed currentColor }
 #evidence { border-top:1px solid var(--line); padding-top:11px; margin-top:10px; overflow-wrap:anywhere; color:var(--muted) }
 #operation { display:block; color:#f1f0df; font:600 14px Arial; margin-bottom:5px }
-#parent { min-height:0; font:inherit; background:none; padding:0; border:0; text-decoration:underline; text-underline-offset:3px }
+#parent { min-height:26px; font:inherit; background:none; padding:0; border:0; text-decoration:underline; text-underline-offset:3px }
 #parent:disabled { text-decoration:none; opacity:1 }
 #log { margin-top:8px; color:var(--trace) }
 #log.warn { color:var(--alert) }
@@ -102,6 +102,7 @@ h1,h2 { margin:0; color:var(--trace); font-size:13px }
 #host [data-separator] { display:none }
 #host [data-indicator] { text-transform:uppercase; font-weight:bold }
 #host [data-reading] b { font-size:16px }
+#host [data-source] { flex-basis:100% }
 #host [data-limit] { margin-inline-start:0 }
 #host [data-reading] [data-label] { color:var(--muted) }
 #host [data-node][aria-pressed=true] > rect { fill-opacity:.12 }

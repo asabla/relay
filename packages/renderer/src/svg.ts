@@ -58,7 +58,7 @@ function edgeMarkup({ edge, points }: Route, color: Palette): string {
   const angle = endY === prevY ? (endX > prevX ? 0 : 180) : endY > prevY ? 90 : -90
   const path = "M" + points.map((p) => p.join(" ")).join(" L")
   return `<g data-edge="${xml(edge.id)}" fill="${color.trace}">
-    <title>${xml(edge.from)} → ${xml(edge.to)}</title>
+    <title>${xml(edge.from)} → ${xml(edge.to)}${edge.label ? " · " + xml(edge.label) : ""}</title>
     <path d="${path}" fill="none" stroke="${color.background}" stroke-width="7"/>
     <path d="${path}" fill="none" stroke="${color.trace}" stroke-width="1.75" stroke-linejoin="round"/>
     <rect x="${x - 2.5}" y="${y - 2.5}" width="5" height="5" fill="${color.background}" stroke="${color.trace}" stroke-width="1.5"/>

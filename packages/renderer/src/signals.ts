@@ -42,20 +42,20 @@ export const signals = {
     node(55, 47) +
     node(86, 47),
   // Telemetry processing
-  receiver: ({ base, side, top, board, line, trace }) =>
-    base() +
-    side("M25 35L45 26H95V57L75 68H25Z") +
-    top("M25 35L45 26H95L75 35Z") +
-    board("M32 42H68V60H32Z") +
-    line("M75 35V68") +
-    trace("M50 9V49L40 39M50 49L60 39M82 49L88 46"),
-  exporter: ({ base, side, top, line, board, trace }) =>
-    base() +
-    side("M27 39L48 29H94V58L73 68H27Z") +
-    top("M27 39L48 29H94L73 39Z") +
-    line("M73 39V68") +
-    board("M42 35L49 32H74L67 35Z") +
-    trace("M56 34V15H98L89 6M98 15L89 24M35 52H51M35 59H43"),
+  receiver: ({ top, board, side, trace, lamp, detail }) =>
+    top("M17 51L29 37H91L103 51V78H17Z") +
+    board("M28 51L36 42H84L92 51V65H28Z") +
+    side("M17 51H41L49 61H71L79 51H103V81H17Z") +
+    trace("M60 10V49M46 35L60 49L74 35", 4) +
+    lamp(28, 69) +
+    detail("M43 72H77"),
+  exporter: ({ top, board, side, trace, lamp, detail }) =>
+    top("M17 51L29 37H91L103 51V78H17Z") +
+    board("M28 51L36 42H84L92 51V65H28Z") +
+    side("M17 51H41L49 61H71L79 51H103V81H17Z") +
+    trace("M60 50V10M46 24L60 10L74 24", 4) +
+    lamp(92, 69) +
+    detail("M43 72H77"),
   sampler: ({ detail, disc, trace, node, lamp }) =>
     detail("M11 31H109M22 32V65M60 32V65M98 32V65") +
     disc(22, 31, 7, "side") +
@@ -70,12 +70,15 @@ export const signals = {
     lamp(22, 31) +
     lamp(60, 31) +
     lamp(98, 31),
-  filter: ({ side, top, board, detail, trace }) =>
-    side("M25 15L93 15V31L69 56V78L51 86V56L25 31Z") +
-    top("M25 15H93L83 9H35Z") +
-    board("M32 22H86V31H32Z") +
-    detail("M40 23V31M49 23V31M58 23V31M67 23V31M76 23V31") +
-    trace("M43 38H75M50 45H68M60 56V72"),
+  filter: ({ top, board, line, lamp, disc, trace }) =>
+    top("M17 27H103L70 55V76L50 84V55Z") +
+    board("M17 27Q60 39 103 27H17Z") +
+    line("M50 55H70") +
+    lamp(34, 14, 5) +
+    disc(51, 14, 5, "side") +
+    lamp(68, 14, 5) +
+    disc(85, 14, 5, "side") +
+    trace("M60 60V74M40 38H80", 3),
   transform: ({ box, board, line, trace, top }) =>
     box(10, 25, 36, 46, "side") +
     board("M16 32H40V64H16Z") +
@@ -84,14 +87,14 @@ export const signals = {
     board("M76 20H96L110 34V76H76Z") +
     top("M96 20V34H110Z") +
     trace("M83 45H102M83 54H102M83 63H94", 2.5),
-  aggregate: ({ line, node, disc, trace }) =>
-    line("M23 18L60 48L23 78M23 48H97") +
-    node(23, 18) +
-    node(23, 48) +
-    node(23, 78) +
-    disc(60, 48, 20, "side") +
-    trace("M60 38V58M50 48H70") +
-    node(97, 48, 11),
+  aggregate: ({ line, node, box, trace }) =>
+    line("M15 18H27L39 37M15 48H40M15 78H27L39 59") +
+    node(14, 18, 7) +
+    node(14, 48, 7) +
+    node(14, 78, 7) +
+    box(38, 25, 43, 46, "side", 5) +
+    trace("M70 38V34H49L60 48L49 62H70V58", 3.5) +
+    trace("M82 48H108L101 41M108 48L101 55"),
   buffer: ({ side, board, line, detail, box, trace }) =>
     side("M26 24L38 17H97V66L85 74H26Z") +
     board("M26 24H85V74H26Z") +
@@ -108,11 +111,13 @@ export const signals = {
     trace("M30 26H51M30 36H68") +
     disc(82, 62, 22, "board") +
     trace("M82 50V74M70 62H94", 4),
-  route: ({ side, top, board, trace }) =>
-    side("M54 10H66V86H54Z") +
-    top("M18 17H89L103 30L89 43H18Z") +
-    board("M16 59L30 46H100V72H30Z") +
-    trace("M40 30H83L76 23M83 30L76 37M79 59H36L43 52M36 59L43 66"),
+  route: ({ trace, line, side, node, detail }) =>
+    trace("M13 48H41M70 45L85 22H107L99 14M107 22L99 30") +
+    line("M70 53L85 74H107L99 66M107 74L99 82") +
+    side("M34 48L56 26L78 48L56 70Z") +
+    trace("M47 48H56L64 40M56 40H64V48", 2.5) +
+    node(14, 48, 7) +
+    detail("M53 16H59M53 80H59"),
   pipeline: ({ side, board, box, trace, lamp }) =>
     side("M14 34H106V62H14Z") +
     board("M14 39H106V57H14Z") +
@@ -122,27 +127,34 @@ export const signals = {
     trace("M27 48H44L38 42M44 48L38 54M75 48H92L86 42M92 48L86 54", 2.5) +
     lamp(60, 35, 2) +
     lamp(60, 61, 2),
-  metrics: ({ base, side, top, line, trace }) =>
-    base() +
-    top("M24 42L35 37L47 43L36 49Z") +
-    side("M24 42L36 49L47 43V66L36 72L24 66Z") +
-    top("M48 24L60 18L72 24L60 30Z") +
-    side("M48 24L60 30L72 24V69L60 75L48 69Z") +
-    top("M73 35L85 29L97 35L85 41Z") +
-    side("M73 35L85 41L97 35V61L85 67L73 61Z") +
-    line("M36 49V72M60 30V75M85 41V67") +
-    trace("M30 51V62M54 33V64M79 44V57", 3),
-  logs: ({ side, top, board, line, trace }) =>
-    side("M35 9H88L96 17V63H35Z") +
-    top("M26 19Q26 9 36 9H86Q77 9 77 19V73Q77 85 65 85H26Z") +
-    board("M16 70H65Q63 83 72 84H26Q16 84 16 70Z") +
-    line("M84 28H96") +
-    trace("M35 24H36M44 24H66M35 35H36M44 35H60M35 46H36M44 46H66M35 57H36M44 57H54"),
-  traces: ({ base, side, board, line, detail, trace }) =>
-    base() +
-    side("M25 17L36 10H97V62L86 69H25Z") +
-    board("M25 17H86V69H25Z") +
-    line("M86 17L97 10") +
-    detail("M34 27V55H55M34 41H46M46 41V54") +
-    trace("M34 27H76M46 41H60M56 55H74", 5),
+  metrics: ({ line, detail, box, trace, node }) =>
+    line("M14 13V80H107") +
+    detail("M23 46H101M23 23H101") +
+    box(26, 58, 13, 16, "side", 1) +
+    box(46, 43, 13, 31, "top", 1) +
+    box(66, 49, 13, 25, "side", 1) +
+    box(86, 31, 13, 43, "top", 1) +
+    trace("M30 44L51 25L71 32L94 12", 3.5) +
+    node(30, 44, 5) +
+    node(51, 25, 5) +
+    node(71, 32, 5) +
+    node(94, 12, 5),
+  logs: ({ side, board, top, detail, lamp, trace, line }) =>
+    side("M26 12H97V76L91 82H26Z") +
+    board("M17 19H88V86H17Z") +
+    top("M17 19H88L97 12H26Z") +
+    detail("M23 39H82M23 56H82M23 73H82") +
+    lamp(29, 30, 3.5) +
+    lamp(29, 47, 3.5) +
+    lamp(29, 64, 3.5) +
+    trace("M40 30H76M40 47H59M40 64H70") +
+    line("M24 80H40M46 80H56"),
+  traces: ({ box, line, trace, detail }) =>
+    box(14, 12, 92, 14, "top", 2) +
+    line("M20 26V67H34M20 40H34M43 47V57H57") +
+    box(34, 33, 49, 14, "side", 2) +
+    box(57, 51, 24, 11, "top", 2) +
+    box(34, 68, 64, 14, "side", 2) +
+    trace("M21 19H99M41 40H75M41 75H60", 4) +
+    detail("M90 33V59M98 33V59"),
 } satisfies Drawings
