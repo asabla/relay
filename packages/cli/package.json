@@ -1,0 +1,27 @@
+{
+  "name": "@relay/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Build and inspect portable Relay diagrams",
+  "type": "module",
+  "bin": {
+    "relay": "bin/relay.mjs"
+  },
+  "files": [
+    "bin",
+    "dist/relay.mjs"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && node pack.mjs && node --test test/cli.test.mjs",
+    "test:browser": "node --test test/browser.mjs"
+  },
+  "devDependencies": {
+    "@relay/core": "0.0.0",
+    "@relay/renderer": "0.0.0",
+    "ajv": "8.20.0",
+    "esbuild": "0.28.2",
+    "fflate": "0.8.4",
+    "playwright-core": "1.53.2"
+  }
+}

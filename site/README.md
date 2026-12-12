@@ -15,7 +15,7 @@ Open [the pipeline diagram](http://127.0.0.1:8080/relay/exports.html#diagram=tel
 
 ## Build and test
 
-`npm run build:pages` replaces `dist/pages` with the browser modules, HTML, styles and standalone SVGs. Make changes to the source templates or example definitions. Keep generated files out of Git.
+`npm run build:pages` replaces `dist/pages` with the browser modules, HTML, styles, standalone SVGs and the [agent skill](../packages/cli) archive. The footer links to `relay-skill.zip` at the site root. Make changes to the source templates or example definitions. Keep generated files out of Git.
 
 Run `npx playwright-core install chromium` or set `CHROMIUM_PATH` to a Chromium executable. Run `npm run test:pages` to rebuild and test the artifact. The tests cover the symbol library, navigation, drill-down, replay, mobile layouts, image downloads, Markdown and access without JavaScript.
 

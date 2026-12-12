@@ -2,18 +2,23 @@
   "name": "relay",
   "private": true,
   "workspaces": [
-    "packages/*"
+    "packages/core",
+    "packages/otlp",
+    "packages/renderer",
+    "packages/cli"
   ],
   "scripts": {
     "build": "npm run build --workspaces",
     "test": "npm test --workspaces",
     "demo": "npm run build && node packages/renderer/examples/server.mjs",
-    "test:browser": "npm run build && npm run test:browser --workspace=@relay/renderer",
+    "test:browser": "npm run build && npm run test:browser --workspace=@relay/renderer && npm run test:browser --workspace=@relay/cli",
     "demo:otel": "npm run build && node packages/renderer/examples/server.mjs --otel",
     "send:otel": "node packages/renderer/examples/send.mjs",
-    "build:pages": "npm run build && node site/build.mjs",
+    "build:pages": "npm run build:skill && node site/build.mjs",
     "preview:pages": "npm run build:pages && node site/preview.mjs",
-    "test:pages": "npm run build:pages && node --test site/test.mjs"
+    "test:pages": "npm run build:pages && node --test site/test.mjs",
+    "build:skill": "npm run build && node packages/cli/pack.mjs",
+    "relay": "node packages/cli/dist/relay.mjs"
   },
   "devDependencies": {
     "typescript": "5.9.3"

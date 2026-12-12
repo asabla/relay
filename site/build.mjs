@@ -42,6 +42,7 @@ function header(active) {
 function footer(source) {
   return `<div class="colophon" role="contentinfo">
     <span>Relay <b>/</b> Synoptic diagrams for TypeScript</span>
+    <a href="./relay-skill.zip" download>Download agent skill ${icon("M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5")}</a>
     <a href="${repo}/blob/main/${source}">View source ${icon("M6 18 18 6 M7 6h11v11")}</a>
   </div>`
 }
@@ -61,11 +62,11 @@ ${footer(source)}
 </body></html>`
 }
 
-// Limit the artifact to browser modules. The receiver and SDK sender stay local.
+// Keep the interactive examples separate from the downloadable skill. The receiver and SDK sender stay local.
 await rm(output, { recursive: true, force: true })
 await mkdir(new URL("svg/", output), { recursive: true })
 const modules = {
-  core: ["index"],
+  core: ["index", "arrange"],
   renderer: [
     "browser",
     "view",
@@ -115,9 +116,10 @@ for (const file of [
 ]) {
   await copyFile(new URL(file, examples), new URL(file, output))
 }
-for (const file of ["showcase.css", "exports.mjs", "symbols.mjs"]) {
+for (const file of ["showcase.css", "exports.mjs", "symbols.mjs", "keywords.mjs"]) {
   await copyFile(new URL(file, site), new URL(file, output))
 }
+await copyFile(new URL("../dist/relay-skill.zip", site), new URL("relay-skill.zip", output))
 await emit(
   "index.html",
   page("map", await text(new URL("map.html", site)), "packages/renderer/examples/interactive.mjs"),

@@ -8,6 +8,12 @@ The [core package](packages/core) defines and validates diagrams. The [renderer]
 
 [Explore the system map](https://asabla.github.io/relay/) · [Run the simulation](https://asabla.github.io/relay/simulation.html) · [Browse symbols](https://asabla.github.io/relay/symbols.html) · [Export SVG](https://asabla.github.io/relay/exports.html)
 
+## Use Relay in an agent harness
+
+The [CLI and agent skill](packages/cli) turn an editable JSON project into a documentation SVG or an offline HTML map with service drill-down. The agent can search the symbol catalog, check connections and arrange nodes without calculating grid coordinates.
+
+Use **Download agent skill** in the [showcase footer](https://asabla.github.io/relay/) after deployment or run `npm ci` and `npm run build:skill` to produce `dist/relay-skill.zip`. The extracted skill requires only Node.js 24.
+
 ## Run locally
 
 Use Node.js 24 and npm. Run these commands from the repository root.
