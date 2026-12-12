@@ -85,6 +85,28 @@ Use `describe` to find IDs. Add `--view inside` to an edit to target the detail 
 
 Remove connections before you remove a component. Relay rejects changes that leave an unreachable diagram. When deleting or renaming an item could change automatic link IDs, Relay saves those IDs in the edited view. Automatic positions stay automatic.
 
+## Discover a system
+
+Run the standalone CLI from the project directory. Each command creates a new editable project.
+
+```sh
+node relay.mjs discover . -o packages.relay.json
+node relay.mjs discover compose.json -o services.relay.json
+node relay.mjs discover traces.json -o calls.relay.json
+node relay.mjs inspect calls.relay.json
+node relay.mjs render calls.relay.json -o calls.html
+```
+
+| Input | Meaning of a connection |
+| --- | --- |
+| Directory with named npm packages | A dependency, optional dependency or peer dependency declared in a manifest. Add `--external` to include packages outside the directory. |
+| Compose JSON, for example from `docker compose config --format json` | A service specifies another service in `depends_on`. |
+| OTLP JSON trace export or array of exports | A parent and a child span belong to different services in one trace and environment. Missing or ambiguous parents produce no link. |
+
+Use `-` for JSON on stdin. The directory reader skips hidden directories, dependency trees, common build folders and symbolic links. It does not execute package scripts. Review declared dependencies separately from observed traffic. Check service names before sharing the result.
+
+Use `--zone` with `edit add` or `edit update` to group components. For the checkout template, run `node relay.mjs edit architecture.relay.json update --id DB --zone Storage -o grouped.relay.json`.
+
 ## Connect an MCP client
 
 Use `node relay.mjs mcp` to start one local process per project. The client sends and receives protocol messages on standard input and output. Use the absolute path to the standalone CLI or the copy in the installed bundle. Run Node directly so that npm messages cannot affect the session.
@@ -106,6 +128,9 @@ Omit the project path to start from a single component with `relay_start`. Omit 
 
 | Goal | Tools |
 | --- | --- |
+| Read a host-approved source in an empty session | `relay_discover` with `--workspace` configured on the server |
+| Follow a connection across the view | `relay_dependencies` |
+| Apply up to 50 related edits together | `relay_batch` |
 | Find IDs and choose symbols | `relay_describe`, `relay_symbols` |
 | Build a diagram | `relay_start`, `relay_add`, `relay_connect`, `relay_detail` |
 | Change components or positions | `relay_update`, `relay_rename`, `relay_unpin`, `relay_layout`, `relay_remove` |
@@ -148,6 +173,7 @@ Run `node relay.mjs help render` or `node relay.mjs render --help` for examples.
 
 | Command | Result |
 | --- | --- |
+| `discover <directory or JSON file> [--external] [-o file]` | Infer a project from packages, Compose or OTLP traces |
 | `init [--template name] [--title text] [--theme theme] [-o file]` | New editable project. Existing files are protected. |
 | `symbols [search <terms>]` | All symbols or matches by ID, name, category, keyword or meaning |
 | `schema [-o file]` | Version 1.0 JSON Schema |

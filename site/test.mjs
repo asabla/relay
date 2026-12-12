@@ -70,9 +70,9 @@ test("the artifact contains browser assets, standalone exports and the skill arc
   }
 })
 
-test("all four views offer the same downloadable Relay skill", async (t) => {
+test("all five views offer the same downloadable Relay skill", async (t) => {
   const page = await open(t)
-  for (const name of ["", "exports.html", "symbols.html", "simulation.html"]) {
+  for (const name of ["", "exports.html", "symbols.html", "simulation.html", "lab.html"]) {
     await page.goto(base + name)
     const link = page.getByRole("link", { name: "Download agent skill" })
     assert.equal(await link.getAttribute("href"), "./relay-skill.zip")
@@ -536,4 +536,79 @@ test("keyboard browsing follows the filtered grid and the selected theme", async
   assert.equal(await focus(), await visible.last().getAttribute("data-symbol"))
   await page.locator("#filter").fill("AI")
   assert.equal(await visible.count(), symbolGroups.AI.length)
+})
+
+test("flight lab edits, searches, navigates, rewinds and separates demo readings", async (t) => {
+  const p = await open(t, "lab.html", { reducedMotion: "reduce" })
+  const host = p.locator("#drawing")
+  const search = p.getByRole("searchbox", { name: "Search all views" })
+  await search.fill("validator")
+  await search.press("Enter")
+  await host.locator('[data-node="VAL"][aria-pressed=true]').waitFor()
+  await p.getByRole("button", { name: "Previous selection" }).click()
+  await host.locator('[data-node="ORD"][aria-pressed=true]').waitFor()
+  await p.getByRole("button", { name: "Next selection" }).click()
+  await host.locator('[data-node="VAL"]').waitFor()
+  await p.getByRole("combobox", { name: "Dependency direction" }).selectOption("upstream")
+  assert.equal(await host.locator("[data-node][data-faded]").count(), 2)
+  const width = () => host.locator("svg").evaluate((e) => e.clientWidth)
+  const initial = await width()
+  await p.getByRole("button", { name: "Zoom in", exact: true }).click()
+  assert.ok((await width()) > initial)
+  await p.getByRole("button", { name: "Fit selection" }).click()
+  await p.getByRole("button", { name: "Overview" }).click()
+  await p.locator("#caption").fill("Inspection")
+  await p.locator("#apply").click()
+  assert.match(await host.locator('[data-node="VAL"]').textContent(), /Inspection/)
+  await p.locator("#undo").click()
+  await p.locator("#request").selectOption({ index: 20 })
+  await p.locator("#filter-log").fill("WARN")
+  assert.equal(await p.locator("#waterfall button").count(), 3)
+  await p.locator("#waterfall button").first().click()
+  assert.match(await p.locator("#evidence-log").textContent(), /WARN/)
+  await p.locator("#seek").press("Home")
+  assert.equal(await p.locator("#waterfall button").count(), 0)
+  assert.equal(await p.locator("#evidence-log").textContent(), "")
+  const upload = async (id, value) =>
+    p
+      .locator(id)
+      .setInputFiles({
+        name: "local.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(value)),
+      })
+  await upload("#project-file", {
+    version: "1.0",
+    id: "app",
+    title: "App",
+    nodes: [{ id: "A", symbol: "server", label: "Entry" }],
+    edges: [],
+  })
+  await host.locator('[data-node="A"]').waitFor()
+  assert.ok(await p.locator("#playback").isDisabled())
+  await upload("#data-file", {
+    samples: [{ key: "A", value: 12, unit: "ms", observedAt: 1000 }],
+    spans: [],
+  })
+  await p.locator("#meters svg").first().waitFor()
+  assert.match(await p.locator("#meters").textContent(), /12 ms/)
+  await upload("#project-file", {})
+  await p.locator("#problem:not(:empty)").waitFor()
+  assert.equal(await host.locator('[data-node="A"]').count(), 1)
+})
+
+test("the lab opens on the selected service on a narrow phone and loops the demo", async (t) => {
+  const page = await open(t, "lab.html", {
+    viewport: { width: 320, height: 900 },
+    reducedMotion: "reduce",
+  })
+  const box = await page.locator('[data-node="ORD"][aria-pressed=true]').boundingBox()
+  assert.ok(box.x >= 0 && box.x + box.width <= 320)
+  await page.locator("#seek").press("End")
+  await page.locator("#seek").press("ArrowLeft")
+  await page.locator("#playback").click()
+  await page.waitForFunction(() => Number(document.querySelector("#seek").value) < 5000)
+  assert.equal(await page.locator("#playback").textContent(), "Pause")
+  await page.locator("#playback").click()
+  assert.equal(await page.locator("#playback").textContent(), "Play")
 })

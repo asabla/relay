@@ -40,6 +40,19 @@ Refresh the HTML file to see **Orders DB**. The SVG contains the overview. Embed
 
 For a new project, run `npm run relay -- init --interactive` and choose a different file name. Use [the CLI guide](packages/cli) for templates, editor completion and troubleshooting.
 
+## Explore an existing system
+
+After the build, create a map of the packages in this checkout.
+
+```sh
+node packages/cli/dist/relay.mjs discover . -o packages.relay.json
+node packages/cli/dist/relay.mjs render packages.relay.json -o packages.html
+```
+
+Open `packages.html`, search for a package and choose **Downstream** to see its dependencies. Use a trace export to map observed service calls. See [discovery](packages/cli#discover-a-system) for supported inputs.
+
+Run `npm run preview:pages` and open [Flight lab](http://127.0.0.1:8080/relay/lab.html). Select **insert** to inspect the slow database call. [Record your own example, embed an explorer or prepare local packages](docs/exploration.md).
+
 ## Choose a workflow
 
 | Goal | Start here |

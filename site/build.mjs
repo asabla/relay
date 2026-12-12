@@ -1,3 +1,4 @@
+import { build } from "esbuild"
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import { renderSymbol, renderSvg, symbolGroups, symbols } from "@relay/renderer"
@@ -18,6 +19,7 @@ const modes = [
   ["simulation", "./simulation.html", "Simulation", "M2 12h5l3-9 4 18 3-9h5"],
   ["symbols", "./symbols.html", "Symbols", "M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10"],
   ["exports", "./exports.html", "SVG exports", "M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6m-6 4h4"],
+  ["lab", "./lab.html", "Lab", "M9 3h6M10 3v7L4 20h16l-6-10V3M8 14h8"],
 ]
 
 function icon(d) {
@@ -82,7 +84,10 @@ await mkdir(new URL("svg/", output), { recursive: true })
 const modules = {
   core: ["index", "arrange"],
   renderer: [
+    "explorer",
     "browser",
+    "xml",
+    "panel",
     "view",
     "focus",
     "telemetry",
@@ -110,7 +115,7 @@ const modules = {
     "layout",
     "labels",
   ],
-  otlp: ["index", "decode"],
+  otlp: ["index", "decode", "history", "topology"],
 }
 for (const [pkg, files] of Object.entries(modules)) {
   await mkdir(new URL(pkg + "/", output))
@@ -211,4 +216,13 @@ await emit(
   "exports.html",
   page("exports", exportsPage, "packages/renderer/examples/ground-station.mjs"),
 )
+await build({
+  entryPoints: [fileURLToPath(new URL("lab.mjs", site))],
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2022",
+  outfile: fileURLToPath(new URL("lab.js", output)),
+})
+await emit("lab.html", page("lab", await text(new URL("lab.html", site)), "site/lab.mjs"))
 console.log("Built Relay in", fileURLToPath(output))

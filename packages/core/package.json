@@ -1,7 +1,6 @@
 {
   "name": "@relay/core",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "Diagram definitions and validation for Relay",
   "type": "module",
   "exports": {
@@ -10,9 +9,19 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && tsc -p test/tsconfig.json && node --test test/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asabla/relay.git",
+    "directory": "packages/core"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

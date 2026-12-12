@@ -1,3 +1,4 @@
+import { createExplorer } from "./explorer.js"
 import { defineDiagram, DiagramError, type Diagram } from "@relay/core"
 import { renderSvg, diagramCounts, type RenderOptions, type SvgOptions } from "./svg.js"
 import type { Binding, Sample, Source } from "./telemetry.js"
@@ -15,7 +16,9 @@ export interface MountOptions extends RenderOptions {
   readonly bindings?: readonly Binding[]
   readonly details?: readonly Detail[]
   readonly source?: Source
-  /** Add component selection and a full-width overview to the diagram path. */
+  /** Explore nested maps. Choose links to enable local URL fragments. */
+  readonly explorer?: boolean | "links"
+  /** Add component selection and export to the diagram path. */
   readonly showNavigator?: boolean
   readonly onSelect?: (target: string | null, diagramId: string) => void
   readonly onNavigate?: (diagramId: string) => void
@@ -28,7 +31,7 @@ export interface Display {
   readonly selected: string | null
   /** Export static artwork without live readings. Supply a target to highlight a component or link. */
   exportSvg(options?: SvgOptions): string
-  /** Scroll the current view horizontally to a node or edge. Defaults to the selection. */
+  /** Scroll the current view to a node or edge. Defaults to the selection. */
   center(target?: string): boolean
   /** Cancel connection highlights without cancelling navigation. */
   clearPulses(): void
@@ -64,7 +67,8 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
 
   const views = new Map<string, View>()
   const subscribers = new Map<string, { unit: string; targets: Set<View> }>()
-  const stack: { view: View; node: string; scroll: number }[] = []
+  const stack: { view: View; node: string; left: number; top: number }[] = []
+  let explorer: ReturnType<typeof createExplorer> | undefined
   let active: View
   let disposed = false
   let unsubscribe: (() => void) | undefined
@@ -77,11 +81,15 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     )
     const view = createView(doc, diagram, {
       theme,
+      ...(options.glyphs ? { glyphs: options.glyphs } : {}),
       bindings,
       hasDetail: (id) => linked.has(id),
       enter: open,
       ...(options.showNavigator ? { saveTarget: download } : {}),
-      onSelect: (id) => onSelect?.(id, diagram.id),
+      onSelect: (id) => {
+        explorer?.update()
+        onSelect?.(id, diagram.id)
+      },
     })
     views.set(diagram.id, view)
     if (theme === "manual") continue
@@ -141,7 +149,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       active.viewport.scrollWidth <= active.viewport.clientWidth
   }
   if (options.showNavigator) {
-    observer = new ResizeObserver(updateFit)
+    if (!options.explorer) observer = new ResizeObserver(updateFit)
     picker.setAttribute("aria-label", "Find component or link")
     fit.type = "button"
     fit.textContent = "Fit"
@@ -217,13 +225,15 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
         }
         picker.append(connections)
       }
-      active.fitWidth(fit.getAttribute("aria-pressed") === "true")
+      if (!options.explorer) active.fitWidth(fit.getAttribute("aria-pressed") === "true")
       observer?.disconnect()
       observer?.observe(active.viewport)
-      nav.append(picker, fit, save)
+      if (options.explorer) nav.append(picker, save)
+      else nav.append(picker, fit, save)
     } else nav.append(counts)
     nav.append(identifier)
     wrapper.replaceChildren(nav, active.root)
+    explorer?.changed()
   }
 
   function zoom(x: number, y: number, scale: number) {
@@ -245,7 +255,12 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     const next = detail && views.get(detail)
     if (!next || next === active || stack.some((item) => item.view === next)) return false
     const box = active.controls.get(id)!.getBoundingClientRect()
-    stack.push({ view: active, node: id, scroll: active.viewport.scrollLeft })
+    stack.push({
+      view: active,
+      node: id,
+      left: active.viewport.scrollLeft,
+      top: active.viewport.scrollTop,
+    })
     show(next)
     nav.querySelectorAll("button")[stack.length - 1]!.focus({ preventScroll: true })
     zoom(box.x + box.width / 2, box.y + box.height / 2, 0.2)
@@ -255,11 +270,12 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
 
   function returnTo(index: number) {
     if (disposed || index < 0 || index >= stack.length) return false
-    const { view, node, scroll } = stack[index]!
+    const { view, node, left, top } = stack[index]!
     stack.length = index
     show(view)
     if (view.root.hasAttribute("data-fit")) view.viewport.scrollLeft = 0
-    else view.viewport.scrollLeft = scroll
+    else view.viewport.scrollLeft = left
+    view.viewport.scrollTop = top
     const control = view.controls.get(node)!
     control.focus({ preventScroll: true })
     const box = control.getBoundingClientRect()
@@ -277,12 +293,17 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     return accepted
   }
 
+  const glyphs = options.glyphs
   const display: Display = {
     get path() {
       return [...stack.map(({ view }) => view.diagram.id), active.diagram.id]
     },
     exportSvg(options = {}) {
-      return renderSvg(active.diagram, { ...options, theme: options.theme ?? theme })
+      return renderSvg(active.diagram, {
+        ...(glyphs ? { glyphs } : {}),
+        ...options,
+        theme: options.theme ?? theme,
+      })
     },
     center(target) {
       return active.center(target)
@@ -321,6 +342,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       observer?.disconnect()
       picker.onchange = fit.onclick = save.onclick = null
       wrapper.onkeydown = null
+      explorer?.destroy()
       wrapper.remove()
       if (mounts.get(host) === display) mounts.delete(host)
       unsubscribe?.()
@@ -334,10 +356,53 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     if (subscribers.size) unsubscribe = options.source?.subscribe(update)
     mounts.get(host)?.destroy()
     host.replaceChildren(wrapper)
+    if (options.explorer) {
+      explorer = createExplorer(display, views, input.id, palette, options.explorer === "links")
+      host.prepend(explorer.bar)
+      explorer.restore?.()
+    }
     mounts.set(host, display)
     return display
   } catch (error) {
     display.destroy()
     throw error
   }
+}
+
+/** Property-based integration for HTML, React, Vue and other DOM renderers. */
+export interface RelayMap extends HTMLElement {
+  model: { diagram: Diagram; options?: MountOptions } | undefined
+  readonly display: Display | undefined
+}
+export function registerRelayMap(name = "relay-map") {
+  if (customElements.get(name)) return
+  customElements.define(
+    name,
+    class extends HTMLElement implements RelayMap {
+      private value: RelayMap["model"]
+      private active: Display | undefined
+      get display() {
+        return this.active
+      }
+      get model() {
+        return this.value
+      }
+      set model(next: RelayMap["model"]) {
+        if (this.isConnected) {
+          if (!next) {
+            this.active?.destroy()
+            this.active = undefined
+          } else this.active = mount(this, next.diagram, next.options)
+        }
+        this.value = next
+      }
+      connectedCallback() {
+        if (this.value) this.model = this.value
+      }
+      disconnectedCallback() {
+        this.active?.destroy()
+        this.active = undefined
+      }
+    },
+  )
 }

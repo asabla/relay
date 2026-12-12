@@ -18,9 +18,12 @@
     "preview:pages": "npm run build:pages && node site/preview.mjs",
     "test:pages": "npm run build:pages && node --test site/test.mjs",
     "build:skill": "npm run build && node packages/cli/pack.mjs",
-    "relay": "node packages/cli/dist/relay.mjs"
+    "relay": "node packages/cli/dist/relay.mjs",
+    "pack:release": "npm run build:skill && node scripts/release.mjs",
+    "record:otel": "npm run build && node scripts/record.mjs"
   },
   "devDependencies": {
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "esbuild": "0.28.2"
   }
 }

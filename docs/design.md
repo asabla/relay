@@ -177,6 +177,6 @@ The [OTLP adapter](../packages/otlp) receives JSON exports from an application. 
 
 A route matches service attributes, an operation and a gauge. The map shows the latest gauge for each key. The inspector can keep an earlier trace selected during navigation. A missing span or log leaves the measurement visible. The example keeps a bounded 60-second window in memory. It uses individual durations, while the separate simulated view demonstrates P95 latency.
 
-## Next integration
+## Recorded data
 
-Connect a persistent backend through the same application boundary when a deployment requires historical queries. Keep resource identity and the time range consistent across metric, trace and log queries. Use service measurements directly until an operational use case defines how to combine worker health. The choice of persistent backend remains open.
+The [recorder](exploration.md) writes snapshots to a local SQLite database. A history provider returns the records in a time window. Flight lab reads a JSON export of that window. The host controls storage, retention and access. Keep one route configuration per database. Use the same signal keys in the map and recording.

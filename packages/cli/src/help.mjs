@@ -13,11 +13,21 @@ export const invocation =
       : "relay"
 
 export const commands = {
+  discover: {
+    options: ["output", "external"],
+    usage: "discover <directory|file|-> [--external] [-o file]",
+    description: "Build a project from package manifests, Compose JSON or OTLP traces.",
+    notes: [
+      "Use --external to include third-party package dependencies. Existing outputs are protected.",
+    ],
+    example: "discover . -o packages.relay.json",
+  },
   mcp: {
-    options: ["output-dir"],
-    usage: "mcp [file] [--output-dir directory]",
+    options: ["output-dir", "workspace"],
+    usage: "mcp [file] [--output-dir directory] [--workspace directory-or-file]",
     description: "Serve Relay tools to an MCP client over standard input and output.",
     notes: [
+      "Use --workspace to allow discovery from one directory or export file.",
       "Supply an existing --output-dir to enable new JSON, SVG and HTML files.",
       "Use a separate process for each project. Close stdin to stop.",
     ],

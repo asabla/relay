@@ -1,18 +1,34 @@
 {
   "name": "@relay/otlp",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "OTLP JSON adapter for Relay",
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./sqlite": {
+      "types": "./dist/sqlite.d.ts",
+      "import": "./dist/sqlite.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "npm run build && tsc -p test/tsconfig.json && node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asabla/relay.git",
+    "directory": "packages/otlp"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

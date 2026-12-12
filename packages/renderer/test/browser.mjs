@@ -634,3 +634,37 @@ test("parallel protocols, loops and selection cleanup remain unambiguous", async
   await host.getByRole("button", { name: "Clear selection" }).click()
   assert.equal(await host.locator("[data-connected]").count(), 0)
 })
+
+test("the web component releases and restores its source on reconnect", async (t) => {
+  const p = await open(t)
+  const result = await p.evaluate(async () => {
+    const { registerRelayMap } = await import("/renderer/browser.js")
+    const { station } = await import("/station.mjs")
+    registerRelayMap()
+    const map = document.createElement("relay-map")
+    let count = 0
+    map.model = {
+      diagram: station,
+      options: {
+        bindings: [
+          { key: "latency", target: "DC-01", label: "P95", unit: "ms", staleAfterMs: 5000 },
+        ],
+        source: {
+          subscribe() {
+            count++
+            return () => count--
+          },
+        },
+      },
+    }
+    document.body.append(map)
+    const values = [count, map.display.diagramId]
+    map.remove()
+    values.push(count)
+    document.body.append(map)
+    values.push(count)
+    map.model = undefined
+    return [...values, count]
+  })
+  assert.deepEqual(result, [1, "SYS 01", 0, 1, 0])
+})

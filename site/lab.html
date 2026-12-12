@@ -1,0 +1,84 @@
+<main>
+  <div class="heading">
+    <div>
+      <h1>Flight lab</h1>
+      <p>
+        Explore a system, edit its components and replay a local recording. Files stay in this
+        browser.
+      </p>
+    </div>
+    <div class="lab-keys">
+      <button id="open-project">Open project</button>
+      <input id="project-file" type="file" accept=".json" hidden />
+      <button id="save-project">Save project</button>
+      <button id="notes">Drawing with notes</button>
+    </div>
+  </div>
+  <div id="problem" role="alert"></div>
+  <div class="housing">
+    <div class="lab-keys">
+      <label>
+        Component
+        <select id="component"></select>
+      </label>
+      <label>
+        Label
+        <input id="caption" required />
+      </label>
+      <label>
+        Symbol
+        <select id="symbol"></select>
+      </label>
+      <label>
+        Zone
+        <input id="boundary" />
+      </label>
+      <button id="apply">Apply</button>
+      <button id="undo" disabled>Undo</button>
+    </div>
+    <div id="workspace">
+      <div id="drawing"></div>
+      <aside id="record">
+        <h2>Flight recorder</h2>
+        <div class="lab-keys">
+          <button id="open-data">Load history</button>
+          <input id="data-file" type="file" accept=".json" hidden />
+          <button id="sample">Reset demo</button>
+        </div>
+        <p id="origin"></p>
+        <label>
+          Signal
+          <select id="signal"></select>
+        </label>
+        <div id="meters"></div>
+        <div class="lab-keys">
+          <button id="playback">Play</button>
+          <output id="timestamp" for="seek"></output>
+        </div>
+        <input id="seek" type="range" min="0" step="1" aria-label="Playback position" />
+        <label>
+          Request
+          <select id="request"></select>
+        </label>
+        <label>
+          Log filter
+          <input type="search" id="filter-log" placeholder="Severity or message" />
+        </label>
+        <div id="waterfall"></div>
+        <div id="evidence-log" role="status"></div>
+      </aside>
+    </div>
+    <div class="readout">
+      <span id="summary"></span>
+      <span>Alt + wheel to zoom · Drag the grid to pan</span>
+    </div>
+  </div>
+  <details id="source">
+    <summary>Project source</summary>
+    <textarea id="editor" aria-label="Project JSON" spellcheck="false"></textarea>
+    <button id="compile">Validate and draw</button>
+    <button id="reload">Revert text</button>
+  </details>
+  <noscript>Enable JavaScript to run the lab.</noscript>
+</main>
+<script type="module" src="./lab.js"></script>

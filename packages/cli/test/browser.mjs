@@ -74,3 +74,30 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
   )
   assert.deepEqual(errors, [])
 })
+
+test("standalone links restore nested selections without a server", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "relay-share-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, "view.html")
+  execFileSync(process.execPath, [
+    fileURLToPath(new URL("../dist/relay.mjs", import.meta.url)),
+    "render",
+    fileURLToPath(new URL("../skill/assets/checkout.relay.json", import.meta.url)),
+    "-o",
+    file,
+  ])
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const p = await browser.newPage({ offline: true, reducedMotion: "reduce" })
+  p.setDefaultTimeout(3000)
+  await p.goto(pathToFileURL(file).href)
+  await p.locator('[data-node="ORD"]').click()
+  await p.locator('[data-node="VAL"]').click()
+  await p.getByRole("button", { name: "Link to view" }).click()
+  const url = await p.getByLabel("View address").inputValue()
+  await p.goto("about:blank")
+  await p.goto(url)
+  await p.locator('[data-node="VAL"][aria-pressed=true]').waitFor()
+  await p.getByRole("button", { name: "Previous selection" }).click()
+  await p.locator('[data-node="ORD"]').waitFor()
+})

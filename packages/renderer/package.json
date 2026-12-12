@@ -1,7 +1,6 @@
 {
   "name": "@relay/renderer",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "Static SVG and interactive browser diagrams for Relay",
   "type": "module",
   "exports": {
@@ -18,7 +17,7 @@
     "dist"
   ],
   "dependencies": {
-    "@relay/core": "0.0.0"
+    "@relay/core": "0.1.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -34,7 +33,15 @@
     "@opentelemetry/sdk-logs": "3.1.2",
     "@opentelemetry/sdk-metrics": "3.1.2",
     "@opentelemetry/sdk-trace": "3.1.2",
-    "@relay/otlp": "0.0.0",
+    "@relay/otlp": "0.1.0",
     "playwright-core": "1.53.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asabla/relay.git",
+    "directory": "packages/renderer"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

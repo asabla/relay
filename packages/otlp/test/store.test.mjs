@@ -194,3 +194,115 @@ test("trace inspection filters IDs, sorts by start and returns detached evidence
   t.mock.timers.tick(1001)
   assert.deepEqual(trace(ids.traceId), [])
 })
+
+test("monotonic rates respect delta intervals, replica identity and resets", (t) => {
+  const { send, snapshot, clear } = setup(t, [{ ...route, statistic: "rate" }])
+  function counter(ms, n, replica = "a", aggregationTemporality = 2) {
+    send(
+      "metrics",
+      [
+        {
+          name: "duration",
+          unit: "ms",
+          sum: {
+            isMonotonic: true,
+            aggregationTemporality,
+            dataPoints: [
+              { ...point, timeUnixNano: ns(ms), startTimeUnixNano: ns(-1000), asDouble: n },
+            ],
+          },
+        },
+      ],
+      { "service.instance.id": replica },
+    )
+  }
+  counter(-950, 4)
+  counter(-900, 12, "b")
+  assert.equal(snapshot().samples.length, 0)
+  counter(-450, 9)
+  assert.equal(snapshot().samples[0].value, 10)
+  counter(-400, 2)
+  assert.equal(snapshot().samples[0].observedAt, now - 450)
+  clear()
+  counter(-500, 2, "a", 1)
+  assert.deepEqual(snapshot().samples, [
+    { key: route.key, observedAt: now - 500, value: 4, unit: "ms/s" },
+  ])
+})
+test("histogram quantiles reject malformed buckets and unknown upper bounds", (t) => {
+  const { send, snapshot } = setup(t, [{ ...route, statistic: "p95" }])
+  function buckets(counts) {
+    send("metrics", [
+      {
+        name: "duration",
+        unit: "ms",
+        histogram: {
+          dataPoints: [
+            {
+              attributes: point.attributes,
+              timeUnixNano: ns(),
+              explicitBounds: [10, 20],
+              bucketCounts: counts,
+              count: "100",
+            },
+          ],
+        },
+      },
+    ])
+  }
+  buckets([1, 2, 3])
+  buckets([10, 80, 10])
+  assert.deepEqual(snapshot().samples, [])
+  buckets(["90", "5", "5"])
+  assert.equal(snapshot().samples[0].value, 20)
+})
+test("the archive persists a late log, filters and rewinds", async (t) => {
+  const { openHistory } = await import("@relay/otlp/sqlite")
+  const { replay, waterfall } = await import("@relay/otlp")
+  const { mkdtempSync, rmSync } = await import("node:fs")
+  const dir = mkdtempSync((await import("node:os")).tmpdir() + "/relay-")
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const { send, history } = setup(t)
+  const range = { from: now - 1000, to: now }
+  const archive = openHistory(dir + "/data")
+  send("metrics", [metric({ ...point, timeUnixNano: ns(-100) }, point)])
+  send("traces", [{ ...span, endTimeUnixNano: ns(-2) }])
+  archive.append(history(range))
+  send("logs", [log])
+  archive.append(history(range))
+  archive.close()
+  const other = openHistory(dir + "/data")
+  try {
+    const data = await other.query({ ...range, text: "COMPL", severity: "INFO" })
+    assert.equal(data.samples.length, 2)
+    assert.equal(data.spans[0].log.message, "complete")
+    assert.equal(replay(data, now - 2).spans[0].log, undefined)
+    assert.equal(replay(data, now - 2).samples[0].observedAt, now - 100)
+    assert.equal(waterfall(data.spans)[0].width, 1)
+    other.prune(now + 1)
+    assert.deepEqual(await other.query(range), { samples: [], spans: [] })
+  } finally {
+    other.close()
+  }
+})
+test("discover calls across trace exports without crossing environments", async () => {
+  const { discoverServices } = await import("@relay/otlp")
+  function trace(service, record, env = "prod") {
+    return {
+      resourceSpans: [
+        {
+          resource: {
+            attributes: attributes({ "service.name": service, "deployment.environment.name": env }),
+          },
+          scopeSpans: [{ spans: [record] }],
+        },
+      ],
+    }
+  }
+  const child = trace("worker", span)
+  const parent = { ...span, spanId: span.parentSpanId }
+  assert.equal(discoverServices(child, trace("gateway", parent, "test")).edges.length, 0)
+  const graph = discoverServices(child, trace("gateway", parent))
+  assert.equal(graph.edges.length, 1)
+  assert.equal(graph.edges[0].to, "prod/worker")
+})

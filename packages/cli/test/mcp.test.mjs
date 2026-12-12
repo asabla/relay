@@ -194,3 +194,38 @@ test("a nested rename leaves the parent diagram untouched", () => {
   assert.equal(local.edges[0].label, "Validate")
   assert.equal(root.edges[0].from, "WEB")
 })
+
+test("host-scoped discovery and transactional batches", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "discover-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const compose = { services: { api: { depends_on: { db: {} } }, db: {} } }
+  const input = JSON.stringify(compose)
+  const file = join(dir, "services.json")
+  const output = spawnSync(process.execPath, [cli, "discover", "-", "-o", file], {
+    encoding: "utf8",
+    input,
+  })
+  assert.equal(output.status, 0, output.stderr)
+  assert.equal(JSON.parse(readFileSync(file, "utf8")).edges[0].label, "depends_on")
+  const steps = [{ action: "add", args: { id: "UI", symbol: "browser", label: "UI", to: "api" } }]
+  const result = session(
+    ["--workspace", fileURLToPath(new URL("../../", import.meta.url))],
+    ["discover"],
+    ["describe"],
+  )
+  assert.ok(result[1].nodes.some((n) => n.id === "@relay/renderer"))
+  assert.ok(result[1].edges.some((e) => e.to === "@relay/core"))
+  const [bad, ok, parents, undo, original] = session(
+    [file],
+    ["batch", { edits: [...steps, ...steps] }],
+    ["batch", { edits: steps, revision: 1 }],
+    ["dependencies", { direction: "upstream", target: "db" }],
+    ["undo"],
+    ["describe"],
+  )
+  assert.ok(bad.error)
+  assert.equal(ok.revision, 2)
+  assert.equal(parents.nodes.length, 3)
+  assert.equal(undo.revision, 3)
+  assert.equal(original.nodes.length, 2)
+})

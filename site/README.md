@@ -7,7 +7,11 @@ npm ci
 npm run preview:pages
 ```
 
-Open [the showcase](http://127.0.0.1:8080/relay/). The preview serves only the generated site. The four views use relative URLs so the same files work at the project path on GitHub Pages. The simulator generates its data locally. Use `npm run demo:otel` separately to test an OpenTelemetry sender.
+Open [the showcase](http://127.0.0.1:8080/relay/). The preview serves only the generated site. The five views use relative URLs so the same files work at the project path on GitHub Pages. The simulator generates its data locally. Use `npm run demo:otel` separately to test an OpenTelemetry sender.
+
+## Replay a local recording
+
+Open [Flight lab](http://127.0.0.1:8080/relay/lab.html). Select a component, edit its label or zone and choose **Apply**. Use **Undo** to reverse the edit. Choose **Save project** to keep the source. Use **Drawing with notes** for a static SVG of the current view. Follow the [recording example](../docs/exploration.md) to load data from the SDK.
 
 ## Follow a frame
 

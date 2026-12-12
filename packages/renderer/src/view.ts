@@ -69,7 +69,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
   const viewport = doc.createElement("div")
   viewport.style.overflowX = "auto"
   const live = new Set(telemetry.byTarget.keys())
-  viewport.innerHTML = draw(diagram, theme, live)
+  viewport.innerHTML = draw(diagram, theme, live, undefined, options.glyphs)
   const svg = viewport.querySelector("svg")!
   svg.setAttribute("role", "group")
   svg.style.cssText = "display:block;width:100%;height:auto"
@@ -568,6 +568,14 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       : group.hasAttribute("data-node")
         ? group.transform.baseVal.getItem(0).matrix.e
         : box.x + box.width / 2
+    const y = label
+      ? Number(label.getAttribute("y"))
+      : group.hasAttribute("data-node")
+        ? group.transform.baseVal.getItem(0).matrix.f
+        : box.y + box.height / 2
+    viewport.scrollTop =
+      ((y - svg.viewBox.baseVal.y) * svg.clientHeight) / svg.viewBox.baseVal.height -
+      viewport.clientHeight / 2
     viewport.scrollLeft =
       (x * svg.clientWidth) / svg.viewBox.baseVal.width - viewport.clientWidth / 2
     return true

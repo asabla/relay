@@ -54,6 +54,7 @@ export const schema = {
           description: "Built-in symbol ID. Use relay symbols search to find one.",
           enum: Object.keys(symbols),
         },
+        zone: field("Named service or infrastructure boundary."),
         description: field("Extra information for the reader."),
         detail: field("ID of a diagram in the root details array."),
         at: {

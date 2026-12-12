@@ -434,3 +434,41 @@ test("renaming and redirecting links preserves IDs and detail references", () =>
     "NEW",
   )
 })
+
+test("discover reads manifests and trace exports without copying payloads", (t) => {
+  const dir = temp(t)
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify({ name: "shop", scripts: { test: "unused" }, dependencies: { cart: "1" } }),
+  )
+  assert.equal(JSON.parse(run(["discover", dir])).nodes.length, 1)
+  const project = JSON.parse(run(["discover", dir, "--external"]))
+  assert.equal(project.nodes[1].zone, "External")
+  const edit = JSON.parse(
+    run(["edit", "-", "update", "--id", "shop", "--zone", "Store"], JSON.stringify(project)),
+  )
+  assert.equal(edit.nodes[0].zone, "Store")
+  const data = {
+    resourceSpans: [
+      {
+        resource: { attributes: [{ key: "service.name", value: { stringValue: "checkout" } }] },
+        scopeSpans: [
+          {
+            spans: [
+              {
+                traceId: "11".repeat(16),
+                spanId: "22".repeat(8),
+                startTimeUnixNano: "1000000",
+                endTimeUnixNano: "2000000",
+                name: "private operation",
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+  const output = run(["discover", "-"], JSON.stringify(data))
+  assert.doesNotMatch(output, /private operation/)
+  assert.equal(JSON.parse(output).nodes[0].id, "checkout")
+})

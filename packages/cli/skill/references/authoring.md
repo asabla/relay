@@ -36,9 +36,29 @@ node "$RELAY/scripts/relay.mjs" edit checkout.relay.json update --view order-int
 node "$RELAY/scripts/relay.mjs" render revised.relay.json --view order-internals -o order.svg --json
 ```
 
+## Discover and refine
+
+With shell access, run `node "$RELAY/scripts/relay.mjs" discover . -o packages.relay.json` in the requested project. Supply a Compose JSON file or OTLP JSON trace export instead of the directory when available. Add `--external` for third-party npm dependencies. Treat npm and Compose links as declarations. Only a trace can show an observed call.
+
+With MCP, the host can start `node relay.mjs mcp --workspace /work/shop` with a directory or a JSON file. In an empty session, call `relay_discover` with `{}`. The host controls the input path. Call `relay_describe` to find component IDs. To follow calls from GW, pass `{"target":"GW","direction":"downstream"}` to `relay_dependencies`. Use `upstream` to find callers. Set `view` for a detail diagram.
+
+For related edits, pass a single revision to `relay_batch`. For example, on the checkout project, use the current revision in place of 1.
+
+```json
+{
+  "revision": 1,
+  "edits": [
+    {"action": "update", "args": {"id": "DB", "zone": "Storage"}},
+    {"action": "add", "args": {"id": "PAY", "label": "Payments", "symbol": "external", "zone": "Partners", "from": "ORD"}}
+  ]
+}
+```
+
+Use 1 to 50 edits. Each edit must leave a valid diagram. A failed batch changes nothing. One `relay_undo` reverses the complete batch.
+
 ## Work from telemetry
 
-Trace service calls using matching trace IDs, parent spans and resource service names. Distinguish client calls from server spans for the same request. Check for retries, missing parents and asynchronous links. Do not infer a dependency from matching timestamps alone. Use logs and metrics as supporting context. Never claim a complete topology from a partial recording. Omit secrets and customer identifiers. This tool renders explicit projects. It does not import raw OTLP or replay live data.
+Trace service calls using matching trace IDs, parent spans and resource service names. Distinguish client calls from server spans for the same request. Check for retries, missing parents and asynchronous links. Do not infer a dependency from matching timestamps alone. Use logs and metrics as supporting context. Never claim a complete topology from a partial recording. Omit secrets and customer identifiers. Discovery extracts service names and links. It omits raw spans and log bodies.
 
 ## Review a result
 

@@ -1,3 +1,4 @@
+import { discover } from "./discover.mjs"
 import { serve } from "./mcp.mjs"
 import { edit } from "./edit.mjs"
 import { parseArgs } from "node:util"
@@ -11,7 +12,10 @@ import { readSource, outputFormat, protectSource, save } from "./files.mjs"
 
 const json = (value) => JSON.stringify(value, null, 2)
 const options = {
+  workspace: { type: "string" },
+  external: { type: "boolean" },
   name: { type: "string" },
+  zone: { type: "string" },
   via: { type: "string" },
   target: { type: "string" },
   "output-dir": { type: "string" },
@@ -82,7 +86,15 @@ function argumentsForCommand() {
 async function execute() {
   const { usage, command, input, terms, values } = argumentsForCommand()
   if (usage) return usage
-  if (command === "mcp") return serve(input ? readSource(input) : undefined, values["output-dir"])
+  if (command === "mcp")
+    return serve(input ? readSource(input) : undefined, values["output-dir"], values.workspace)
+  if (command === "discover") {
+    const source = discover(input, values.external)
+    const { issues } = readProject(source)
+    if (values.output === undefined) return json(source)
+    save(values.output, json(source))
+    return values.json ? json({ output: values.output, issues }) : values.output
+  }
   if (command === "symbols") {
     if (values.limit !== undefined && !/^[1-9]\d*$/.test(values.limit))
       throw new Problem("USAGE", "Use a positive integer.", "--limit")
