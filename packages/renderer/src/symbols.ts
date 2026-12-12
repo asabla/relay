@@ -1,3 +1,9 @@
+import { mission } from "./mission.js"
+import { environment } from "./environment.js"
+import { controls } from "./controls.js"
+import { links } from "./links.js"
+import { platform } from "./platform.js"
+import { instruments } from "./instruments.js"
 import { workloads } from "./workloads.js"
 import { infrastructure } from "./infrastructure.js"
 import { pen } from "./drawing.js"
@@ -13,6 +19,12 @@ import { sensors } from "./sensors.js"
 import type { Palette } from "./themes.js"
 
 const drawings = {
+  ...mission,
+  ...environment,
+  ...controls,
+  ...links,
+  ...platform,
+  ...instruments,
   ...workloads,
   ...infrastructure,
   ...network,
@@ -27,6 +39,12 @@ const drawings = {
 }
 
 const labels = {
+  cache: "Cache",
+  gateway: "Gateway",
+  traces: "Traces",
+  logs: "Logs",
+  metrics: "Metrics",
+  storage: "Storage",
   rover: "Rover",
   observatory: "Observatory",
   telescope: "Telescope",
@@ -187,6 +205,126 @@ const labels = {
   port: "Cargo port",
   beacon: "Beacon",
   conveyor: "Conveyor",
+  counter: "Counter",
+  histogram: "Histogram",
+  latency: "Latency",
+  throughput: "Throughput",
+  percentile: "Percentile",
+  budget: "Error budget",
+  span: "Span",
+  exemplar: "Exemplar",
+  baggage: "Baggage",
+  heatmap: "Heatmap",
+  probe: "Signal probe",
+  correlation: "Correlation",
+  redaction: "Redaction",
+  scraper: "Scraper",
+  detector: "Resource detector",
+  connector: "Connector",
+  tailsample: "Tail sampler",
+  annotation: "Annotation",
+  breakpoint: "Breakpoint",
+  audit: "Audit trail",
+  namespace: "Namespace",
+  controlplane: "Control plane",
+  sidecar: "Sidecar",
+  replicaset: "Replica set",
+  daemon: "Daemon",
+  job: "Job",
+  autoscaler: "Autoscaler",
+  volume: "Persistent volume",
+  rollout: "Rolling update",
+  operator: "Operator",
+  fanout: "Fan-out",
+  fanin: "Fan-in",
+  saga: "Saga",
+  outbox: "Outbox",
+  inbox: "Inbox",
+  dedup: "Deduplication",
+  partition: "Partition",
+  quorum: "Quorum",
+  backoff: "Backoff",
+  mirror: "Traffic mirror",
+  ethernet: "Ethernet",
+  fiber: "Optical fiber",
+  modem: "Modem",
+  bridge: "Bridge",
+  repeater: "Repeater",
+  patch: "Patch panel",
+  socket: "Socket",
+  nat: "Address translation",
+  uplink: "Uplink",
+  downlink: "Downlink",
+  board: "Circuit board",
+  resistor: "Resistor",
+  capacitor: "Capacitor",
+  oscillator: "Oscillator",
+  diode: "Diode",
+  led: "Indicator",
+  relay: "Electrical relay",
+  fuse: "Fuse",
+  usb: "USB device",
+  accelerator: "Accelerator",
+  plc: "PLC",
+  hmi: "Operator panel",
+  actuator: "Actuator",
+  robot: "Robot arm",
+  encoder: "Encoder",
+  joystick: "Joystick",
+  scanner: "Barcode scanner",
+  hopper: "Hopper",
+  crane: "Overhead crane",
+  drive: "Motor drive",
+  wind: "Wind turbine",
+  generator: "Generator",
+  grid: "Power grid",
+  ups: "UPS",
+  charger: "Charging station",
+  substation: "Substation",
+  inverter: "Power inverter",
+  hydro: "Hydroelectric dam",
+  fuel: "Fuel supply",
+  ground: "Earth ground",
+  cooling: "Cooling tower",
+  radiator: "Heat exchanger",
+  chiller: "Chiller",
+  vent: "Air vent",
+  heater: "Heater",
+  rain: "Precipitation",
+  anemometer: "Anemometer",
+  air: "Air quality",
+  leak: "Leak detector",
+  thermostat: "Thermostat",
+  microscope: "Microscope",
+  flask: "Flask",
+  spectrometer: "Spectrometer",
+  sample: "Sample vial",
+  waveform: "Oscilloscope",
+  magnet: "Magnet",
+  lens: "Optical lens",
+  prism: "Optical filter",
+  experiment: "Experiment",
+  calibration: "Calibration",
+  earth: "Earth",
+  moon: "Moon",
+  sun: "Sun",
+  comet: "Comet",
+  constellation: "Constellation",
+  eclipse: "Eclipse",
+  galaxy: "Galaxy",
+  horizon: "Horizon",
+  observations: "Sky survey",
+  array: "Dish array",
+  console: "Flight console",
+  radome: "Radome",
+  payload: "Payload",
+  habitat: "Habitat",
+  airlock: "Airlock",
+  gyroscope: "Gyroscope",
+  recorder: "Data recorder",
+  groundtrack: "Ground track",
+  waypoint: "Waypoint",
+  chronometer: "Mission clock",
 } satisfies Record<keyof typeof drawings, string>
 
 /** Display names for the built-in symbols, indexed by diagram symbol ID. */
@@ -194,23 +332,17 @@ export const symbols = Object.freeze({
   antenna: "Antenna",
   server: "Server",
   processor: "Processor",
-  storage: "Storage",
   queue: "Message queue",
   monitor: "Monitor",
   external: "External service",
   satellite: "Satellite",
-  gateway: "Gateway",
   balancer: "Load balancer",
   cloud: "Cloud service",
   container: "Container",
   database: "Database",
   bucket: "Object store",
-  cache: "Cache",
   bus: "Event bus",
   collector: "Collector",
-  metrics: "Metrics",
-  logs: "Logs",
-  traces: "Traces",
   ...labels,
 })
 
@@ -434,6 +566,150 @@ export const symbolGroups = Object.freeze({
     "beacon",
     "conveyor",
   ] as const),
+  Measurements: Object.freeze([
+    "counter",
+    "histogram",
+    "latency",
+    "throughput",
+    "percentile",
+    "budget",
+    "span",
+    "exemplar",
+    "baggage",
+    "heatmap",
+  ] as const),
+  Diagnostics: Object.freeze([
+    "probe",
+    "correlation",
+    "redaction",
+    "scraper",
+    "detector",
+    "connector",
+    "tailsample",
+    "annotation",
+    "breakpoint",
+    "audit",
+  ] as const),
+  Orchestration: Object.freeze([
+    "namespace",
+    "controlplane",
+    "sidecar",
+    "replicaset",
+    "daemon",
+    "job",
+    "autoscaler",
+    "volume",
+    "rollout",
+    "operator",
+  ] as const),
+  Patterns: Object.freeze([
+    "fanout",
+    "fanin",
+    "saga",
+    "outbox",
+    "inbox",
+    "dedup",
+    "partition",
+    "quorum",
+    "backoff",
+    "mirror",
+  ] as const),
+  Connectivity: Object.freeze([
+    "ethernet",
+    "fiber",
+    "modem",
+    "bridge",
+    "repeater",
+    "patch",
+    "socket",
+    "nat",
+    "uplink",
+    "downlink",
+  ] as const),
+  Electronics: Object.freeze([
+    "board",
+    "resistor",
+    "capacitor",
+    "oscillator",
+    "diode",
+    "led",
+    "relay",
+    "fuse",
+    "usb",
+    "accelerator",
+  ] as const),
+  Automation: Object.freeze([
+    "plc",
+    "hmi",
+    "actuator",
+    "robot",
+    "encoder",
+    "joystick",
+    "scanner",
+    "hopper",
+    "crane",
+    "drive",
+  ] as const),
+  Energy: Object.freeze([
+    "wind",
+    "generator",
+    "grid",
+    "ups",
+    "charger",
+    "substation",
+    "inverter",
+    "hydro",
+    "fuel",
+    "ground",
+  ] as const),
+  Climate: Object.freeze([
+    "cooling",
+    "radiator",
+    "chiller",
+    "vent",
+    "heater",
+    "rain",
+    "anemometer",
+    "air",
+    "leak",
+    "thermostat",
+  ] as const),
+  Research: Object.freeze([
+    "microscope",
+    "flask",
+    "spectrometer",
+    "sample",
+    "waveform",
+    "magnet",
+    "lens",
+    "prism",
+    "experiment",
+    "calibration",
+  ] as const),
+  Astronomy: Object.freeze([
+    "earth",
+    "moon",
+    "sun",
+    "comet",
+    "constellation",
+    "eclipse",
+    "galaxy",
+    "horizon",
+    "observations",
+    "array",
+  ] as const),
+  Mission: Object.freeze([
+    "console",
+    "radome",
+    "payload",
+    "habitat",
+    "airlock",
+    "gyroscope",
+    "recorder",
+    "groundtrack",
+    "waypoint",
+    "chronometer",
+  ] as const),
 } satisfies Record<string, readonly SymbolName[]>)
 
 export function isSymbolName(value: unknown): value is SymbolName {
@@ -511,21 +787,6 @@ function artwork(name: string, color: Palette): string {
  ${repeat(6, (j) => `<path d="M${33 + j * 4} ${34 + j * 2.1}v4M${87 - j * 4} ${34 + j * 2.1}v4" stroke="${color.trace}" stroke-width="1.6"/>`)}`
     )
   }
-  function storage() {
-    return (
-      repeat(
-        3,
-        (j) => `<g transform="translate(60 ${58 - 19 * j})">
- <path d="M-30 0v17a30 10 0 0 0 60 0V0Z" fill="${color.side}"/>
- <path d="M-21 7v16m4 -15v16m4 -15v16M-24 13v8" stroke="${color.shade}" stroke-width="1.2"/>
- <ellipse rx="30" ry="10" fill="${color.top}"/>
- <path d="M11 17l6 -1m3 -1 3 -1" stroke="${color.trace}" stroke-width="2.8"/>
- </g>`,
-      ) +
-      `<ellipse cx="60" cy="20" rx="21" ry="6" stroke="${color.shade}" stroke-width="1.3"/>
-  <ellipse cx="60" cy="20" rx="9" ry="2.6" fill="${color.side}" stroke="${color.shade}"/>`
-    )
-  }
   function queue() {
     return (
       plate(63, 5, 43) +
@@ -547,19 +808,6 @@ function artwork(name: string, color: Palette): string {
  <path d="M1 15h57M15 1v29m15 -29v29m15 -29v29" stroke="${color.shade}" stroke-width=".7"/>
  <path d="M4 17h10l4 -7 6 14 6 -19 6 16 6 -9 4 5h9" stroke="${color.trace}" stroke-width="2"/>
  <path d="M50 34h7" stroke="${color.trace}" stroke-width="2.5"/></g>`
-  }
-
-  function gateway() {
-    return (
-      plate(64, 8, 41) +
-      `
-    <path d="M31 62V22L61 8L90 21V62L76 69V30L61 23L45 31V69Z" fill="${color.top}"/>
-    <path d="M31 22L45 29V69L31 62ZM76 29L90 21V62L76 69Z" fill="${color.side}"/>
-    <path d="M45 29L76 15L90 21L60 35V75L45 69Z" fill="${color.board}"/>
-    <path d="M60 75V35L90 21V62L78 68V40L71 43V70Z" fill="${color.side}"/>
-    <path d="M67 39L83 31M51 36V46M51 51V55" stroke="${color.trace}" stroke-width="3"/>
-    <path d="M15 45L40 57M33 46L40 57L28 58" fill="none" stroke="${color.trace}" stroke-width="3"/>`
-    )
   }
 
   function satellite() {
@@ -607,21 +855,6 @@ function artwork(name: string, color: Palette): string {
     )
   }
 
-  function instrument(name: "logs" | "metrics" | "traces") {
-    const panel = {
-      logs: `${repeat(4, (i) => `<path d="M7 ${8 + i * 9}h3m6 0h${[28, 21, 30, 16][i]}"/>`)}`,
-      metrics: `<path d="M7 36h42" stroke="${color.shade}"/><path d="M11 30V23M22 30V10M33 30V17M44 30V5" stroke-width="6" stroke-linecap="butt"/>`,
-      traces: `<path d="M9 10V34H23M9 22H23" stroke="${color.shade}"/><path d="M8 8H47M21 21H32M21 34H41" stroke-width="5"/>`,
-    }
-    return (
-      plate(64, 7, 40) +
-      `<path d="M30 19L41 13H99V61L88 68H30Z" fill="${color.top}"/>
-      <path d="M30 19H88V68H30Z" fill="${color.board}"/><path d="M88 19L99 13"/>
-      <g transform="translate(31 22)" stroke="${color.trace}" stroke-width="3">${panel[name]}</g>
-      <path d="M69 83L79 79" stroke="${color.trace}" stroke-width="3"/>`
-    )
-  }
-
   function container() {
     return `<path d="M19 31L68 9L101 24V65L52 87L19 72Z" fill="${color.top}"/>
       <path d="M19 31L52 46V87L19 72Z" fill="${color.side}"/>
@@ -638,19 +871,6 @@ function artwork(name: string, color: Palette): string {
       <path d="M29 45Q60 65 91 45M32 63Q60 83 88 63" stroke="${color.shade}"/>
       <path d="M50 44L60 40L70 44V55L60 60L50 55Z" fill="${color.board}" stroke="${color.trace}"/>
       <path d="M50 44L60 49L70 44M60 49V60" stroke="${color.trace}"/>`
-  }
-
-  function cache() {
-    return (
-      plate(63, 9, 39) +
-      repeat(
-        3,
-        (i) => `<g transform="translate(${24 + i * 12} ${30 - i * 6})">
-      <path d="M0 0L45 21V52L0 31Z" fill="${color.side}"/>
-      ${repeat(3, (j) => `<path d="M${5 + j * 13} ${9 + j * 6}l8 4v13l-8 -4Z" fill="${color.top}" stroke="${color.trace}"/>`)}
-      <path d="M5 28l35 16" stroke="${color.shade}" stroke-width="3"/></g>`,
-      )
-    )
   }
 
   function collector() {
@@ -687,8 +907,6 @@ function artwork(name: string, color: Palette): string {
   switch (name) {
     case "satellite":
       return satellite()
-    case "gateway":
-      return gateway()
     case "balancer":
       return balancer()
     case "cloud":
@@ -699,16 +917,10 @@ function artwork(name: string, color: Palette): string {
       return database()
     case "bucket":
       return bucket()
-    case "cache":
-      return cache()
     case "bus":
       return bus()
     case "collector":
       return collector()
-    case "logs":
-    case "metrics":
-    case "traces":
-      return instrument(name)
     case "antenna":
       return `<g transform="translate(6 16) scale(.89 .85)">${antenna()}</g>`
     case "external":
@@ -728,8 +940,6 @@ function artwork(name: string, color: Palette): string {
       return server()
     case "processor":
       return processor()
-    case "storage":
-      return storage()
     case "queue":
       return queue()
     case "monitor":

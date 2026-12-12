@@ -2,19 +2,25 @@ import type { Drawings } from "./drawing.js"
 
 export const network = {
   // Space
-  rover: ({ side, top, board, line, detail, node, trace }) =>
-    line("M45 51V23H39V44M76 38V12M72 12H80") +
-    top("M30 14L42 9H59V22L46 27H30Z") +
-    board("M30 14H46V27H30Z") +
-    node(38, 20, 4) +
-    side("M17 44L68 32L101 44V58L52 72L17 58Z") +
-    top("M17 44L68 32L101 44L52 57Z") +
-    detail("M36 44L69 36L83 42L51 51ZM52 57V67") +
-    trace("M24 52L35 56M64 59L86 53") +
-    node(30, 67, 11) +
-    node(94, 63, 11) +
-    node(72, 70, 11) +
-    node(50, 76, 11),
+  rover: ({ line, lamp, top, board, node, side, detail, trace, disc }) =>
+    line("M40 48V21H46V43M80 39V13") +
+    lamp(80, 10) +
+    top("M29 13L41 7H60V21L48 27H29Z") +
+    board("M29 13H48V27H29Z") +
+    node(39, 20, 5) +
+    side("M13 44L69 31L106 44V58L52 72L13 58Z") +
+    top("M13 44L69 31L106 44L52 57Z") +
+    board("M30 44L68 35L89 43L52 52Z") +
+    detail("M42 41L63 49M55 38L76 46M41 48L78 39") +
+    trace("M20 52L35 57M59 60L81 55", 2.5) +
+    disc(25, 67, 11, "side") +
+    disc(96, 63, 11, "side") +
+    disc(73, 70, 11, "side") +
+    disc(49, 76, 11, "side") +
+    node(25, 67, 6) +
+    node(96, 63, 6) +
+    node(73, 70, 6) +
+    node(49, 76, 6),
   observatory: ({ side, top, line, detail, trace, oval }) =>
     side("M23 45V72Q60 94 97 72V45Z") +
     oval(60, 45, 37, 11) +
@@ -70,14 +76,13 @@ export const network = {
     trace("M26 55C-3 80 42 73 89 42Q111 26 93 29", 2.5) +
     disc(93, 68, 6) +
     trace("M19 11V23M13 17H25", 2),
-  orbit: ({ disc, trace, detail, node, line }) =>
-    line("M20 71C-4 38 85 -7 102 26S36 105 20 71Z") +
-    detail("M21 25C42 -8 121 48 98 74S-4 54 21 25Z") +
-    disc(60, 49, 22, "side") +
-    trace("M47 32Q39 59 67 69M39 54L78 39", 2) +
-    node(32, 32, 8) +
-    node(89, 59, 7),
-
+  orbit: ({ detail, disc, trace, node }) =>
+    detail("M17 30C28 -3 117 43 103 69C86 99 5 61 17 30Z") +
+    disc(60, 48, 28, "side") +
+    detail("M37 33L53 38L51 48L62 54L59 69M77 27L69 38L82 44L87 41M33 53L41 66") +
+    trace("M32 41C2 71 20 89 66 64C105 43 113 11 82 22", 2.5) +
+    node(24, 68, 7) +
+    node(95, 25, 7),
   // Networking
   router: ({ side, oval, trace, detail }) =>
     side("M18 32V62A42 19 0 0 0 102 62V32Z") +
@@ -105,20 +110,23 @@ export const network = {
     detail("M88 64L97 59M88 69L97 64") +
     lamp(60, 70) +
     lamp(70, 70),
-  dns: ({ base, disc, detail, line, trace, node }) =>
+  dns: ({ base, disc, detail, board, trace, line, node }) =>
     base() +
-    disc(48, 34, 26, "side") +
-    detail("M22 34H74M48 8Q24 35 48 60Q72 35 48 8M28 20Q48 30 68 20M28 48Q48 38 68 48") +
-    line("M72 23H91V57H69M75 40H91") +
-    node(91, 23, 6) +
-    node(91, 57, 6) +
-    trace("M40 40L48 26L56 40M44 36H52", 2.5),
-  proxy: ({ base, side, top, line, trace }) =>
+    disc(50, 36, 28, "side") +
+    detail("M22 36H78M50 8Q22 36 50 64Q78 36 50 8M28 20Q50 31 72 20M28 52Q50 41 72 52") +
+    board("M37 26H63V46H37Z") +
+    trace("M44 41L50 30L56 41M47 37H53", 2) +
+    line("M71 17H91V57H69M78 37H91") +
+    node(91, 17, 6) +
+    node(91, 37, 6) +
+    node(91, 57, 6),
+  proxy: ({ base, side, top, line, detail, trace }) =>
     base() +
-    side("M40 22L62 11L81 20V60L60 71L40 61Z") +
-    top("M40 22L62 11L81 20L60 31Z") +
-    line("M60 31V71") +
-    trace("M10 37H49L41 29M49 37L41 45M71 45H109L101 37M109 45L101 53M47 54L53 57"),
+    side("M38 21L61 10L82 20V60L59 71L38 61Z") +
+    top("M38 21L61 10L82 20L59 31Z") +
+    line("M59 31V71") +
+    detail("M64 36L77 30M64 59L77 53") +
+    trace("M10 39H50L42 31M50 39L42 47M69 43H109L101 35M109 43L101 51M45 55L52 58"),
   cdn: ({ disc, detail, node, trace }) =>
     disc(60, 49, 33, "side") +
     detail("M27 49H93M60 16Q28 49 60 82Q92 49 60 16M32 31Q60 46 88 31M32 67Q60 52 88 67") +
@@ -127,4 +135,13 @@ export const network = {
     node(60, 14, 10) +
     node(100, 62, 10) +
     node(60, 47),
+  gateway: ({ base, side, top, board, detail, trace, lamp }) =>
+    base() +
+    side("M29 61V21L59 7L91 22V61L76 68V35L59 27L44 34V68Z") +
+    top("M29 21L59 7L91 22L60 36Z") +
+    board("M44 28L60 36V75L44 68Z") +
+    side("M60 36L91 22V61L80 66V40L71 44V70L60 75Z") +
+    detail("M35 21L59 10L78 19M50 38V60") +
+    trace("M66 39L83 31M16 40L42 52L36 39M42 52L29 55") +
+    lamp(54, 65, 2),
 } satisfies Drawings

@@ -41,10 +41,11 @@ export const workloads = {
     line("M82 25L100 16M87 31L95 27M87 38L95 34M87 45L95 41") +
     board("M29 32H49V50H29ZM55 32H75V50H55ZM29 56H49V74H29ZM55 56H75V74H55Z") +
     trace("M33 44L39 37L45 44M60 38H70M60 44H66M34 62H43M34 68H40M59 68L64 63L71 69", 2),
-  training: ({ panel, detail, trace }) =>
+  training: ({ panel, detail, trace, lamp }) =>
     panel(
       detail("M32 31V61H79M32 46H79M55 32V61") +
-        trace("M35 33Q39 55 74 56M36 58L50 42L58 46L74 32", 2.5),
+        trace("M36 32Q39 55 75 56M36 58L48 39L59 44L74 33", 2.5) +
+        lamp(74, 33),
     ),
   prompt: ({ side, board, trace, line }) =>
     side("M19 15H101V66H70L56 80V66H19Z") +
@@ -92,13 +93,13 @@ export const workloads = {
     node(60, 55, 6),
   failover: ({ line, detail, trace, node, box, lamp }) =>
     line("M23 48L45 20H80") +
-    detail("M80 20H97M58 14L70 26M58 26L70 14") +
-    trace("M23 48L45 76H86L78 68M86 76L78 84") +
+    detail("M80 20H97") +
+    trace("M23 48L45 76H77L69 68M77 76L69 84") +
     node(23, 48, 11) +
     box(82, 9, 23, 23, "board") +
-    box(87, 65, 23, 23, "top") +
+    box(82, 64, 23, 23, "top") +
     trace("M88 15L99 26M99 15L88 26", 2) +
-    lamp(98, 76, 5),
+    lamp(93, 75, 5),
   redundancy: ({ line, node, box, trace }) =>
     line("M15 48L34 22H86L105 48L86 74H34Z") +
     node(15, 48, 8) +
@@ -111,13 +112,13 @@ export const workloads = {
     board("M41 21H79V79H41Z") +
     top("M48 11H54Q60 1 66 11H72V24H48Z") +
     trace("M46 46H53L57 34L63 55L68 46H74M51 67L57 72L69 61", 2.5),
-  scale: ({ base, side, trace, lamp }) =>
+  scale: ({ base, side, trace, node }) =>
     base() +
-    side("M32 45H54V67H32ZM66 45H88V67H66ZM49 10H71V32H49Z") +
-    trace("M51 36L31 16M31 16V28M31 16H43M69 36L89 16M89 16H77M89 16V28", 2) +
-    lamp(43, 56) +
-    lamp(77, 56) +
-    lamp(60, 21),
+    side("M29 45H51V67H29ZM69 45H91V67H69ZM49 9H71V31H49Z") +
+    trace("M53 36L31 14M31 14V27M31 14H44M67 36L89 14M89 14H76M89 14V27", 2.5) +
+    node(40, 56, 6) +
+    node(80, 56, 6) +
+    node(60, 20, 6),
   snapshot: ({ side, top, board, line, disc, node }) =>
     side("M35 14H100V68H35Z") +
     top("M27 21H92V75H27Z") +

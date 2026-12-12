@@ -10,6 +10,126 @@ let timer
 
 // Terms used in diagrams that differ from the component name.
 const keywords = {
+  counter: "count increment",
+  histogram: "buckets distribution",
+  latency: "delay duration stopwatch p95 p99",
+  throughput: "rate rps bandwidth",
+  percentile: "quantile p50 p95 p99",
+  budget: "slo reliability",
+  span: "trace timing",
+  exemplar: "correlation sample",
+  baggage: "context propagation",
+  heatmap: "density distribution",
+  probe: "synthetic check",
+  correlation: "link join",
+  redaction: "mask privacy pii",
+  scraper: "pull poll",
+  detector: "discovery",
+  connector: "collector bridge",
+  tailsample: "tail sampling",
+  annotation: "note comment",
+  breakpoint: "debugger pause",
+  audit: "compliance history",
+  namespace: "kubernetes k8s tenant",
+  controlplane: "kubernetes k8s",
+  sidecar: "kubernetes k8s envoy",
+  replicaset: "kubernetes k8s",
+  daemon: "daemonset background process",
+  job: "kubernetes task",
+  autoscaler: "hpa horizontal kubernetes",
+  volume: "pv pvc kubernetes disk",
+  rollout: "kubernetes canary release",
+  operator: "kubernetes reconciliation",
+  fanout: "scatter fork",
+  fanin: "gather merge",
+  saga: "compensation transaction",
+  outbox: "transactional database",
+  inbox: "receive incoming",
+  dedup: "idempotency duplicate",
+  partition: "distribution topic",
+  quorum: "consensus majority",
+  backoff: "exponential retry",
+  mirror: "shadow copy",
+  ethernet: "lan rj45",
+  fiber: "fibre optical cable",
+  modem: "dsl cable broadband",
+  bridge: "lan layer two",
+  repeater: "relay amplifier",
+  patch: "rack cabling",
+  socket: "tcp websocket port",
+  nat: "network nat",
+  uplink: "transmit radio",
+  downlink: "receive radio",
+  board: "pcb embedded",
+  resistor: "resistance",
+  capacitor: "charge",
+  oscillator: "clock crystal",
+  diode: "rectifier",
+  led: "led light lamp",
+  relay: "coil contact",
+  fuse: "protection",
+  usb: "flash drive",
+  accelerator: "fpga asic npu",
+  plc: "programmable logic controller",
+  hmi: "human machine interface scada",
+  actuator: "piston linear",
+  robot: "industrial automation",
+  encoder: "rotation rotary position",
+  joystick: "manual control",
+  scanner: "inventory reader",
+  hopper: "bulk feeder",
+  crane: "hoist",
+  drive: "inverter vfd",
+  wind: "renewable generator",
+  generator: "alternator",
+  grid: "transmission pylon",
+  ups: "uninterruptible power supply",
+  charger: "ev vehicle",
+  substation: "electric switchyard",
+  inverter: "dc ac",
+  hydro: "water power",
+  fuel: "tank gas diesel",
+  ground: "electrical earth",
+  cooling: "hvac industrial",
+  radiator: "thermal radiator",
+  chiller: "refrigeration hvac",
+  vent: "duct airflow",
+  heater: "heating element",
+  rain: "weather rain",
+  anemometer: "wind speed",
+  air: "particulate pollution",
+  leak: "water drip",
+  thermostat: "set point hvac",
+  microscope: "laboratory optics",
+  flask: "lab chemistry sample",
+  spectrometer: "spectrum prism",
+  sample: "specimen",
+  waveform: "signal waveform scope",
+  magnet: "magnetic field",
+  lens: "focus optics",
+  prism: "light polarizer",
+  experiment: "a b testing split",
+  calibration: "alignment reference",
+  earth: "planet globe",
+  moon: "lunar surface",
+  sun: "solar star",
+  comet: "meteor",
+  constellation: "star map",
+  eclipse: "occultation",
+  galaxy: "spiral",
+  horizon: "attitude reference",
+  observations: "observation field",
+  array: "radio telescope interferometer",
+  console: "ground mission operations",
+  radome: "ground station enclosure",
+  payload: "cargo experiment",
+  habitat: "lunar base habitation",
+  airlock: "docking hatch",
+  gyroscope: "inertial imu",
+  recorder: "black box recording",
+  groundtrack: "orbit pass map",
+  waypoint: "navigation position",
+  chronometer: "time synchronization utc",
   antenna: "dish ground station",
   satellite: "spacecraft",
   balancer: "lb traffic",
@@ -82,19 +202,22 @@ const search = new Map(
   items.map((item) => {
     const id = item.dataset.symbol
     const group = item.parentElement.dataset.group
-    const otel = ["Observability", "Pipelines"].includes(group) ? "otel opentelemetry otlp" : ""
+    const otel = ["Observability", "Pipelines", "Measurements", "Diagnostics"].includes(group)
+      ? "otel opentelemetry otlp"
+      : ""
     return [item, normalize([id, item.textContent, group, keywords[id], otel].join(" "))]
   }),
 )
 
 function matches() {
-  const words = normalize(filter.value).split(/\s+/)
+  const query = normalize(filter.value)
+  const words = query.split(/\s+/)
   const visible = []
   for (const link of items) {
     const group = link.parentElement.dataset.group
     link.hidden =
       (category.value !== "" && category.value !== group) ||
-      !words.every((word) => search.get(link).includes(word))
+      (query === "ai" ? group !== "AI" : !words.every((word) => search.get(link).includes(word)))
     if (!link.hidden) visible.push(link)
   }
   for (const group of groups) group.hidden = !group.querySelector("a:not([hidden])")
@@ -175,6 +298,41 @@ function applyFilters() {
     get(".housing").scrollIntoView()
   }
 }
+// A category can end in a partial row, especially when search is active.
+function adjacentRow(visible, index, step) {
+  const origin = visible[index]
+  let i = index + step
+  while (visible[i]?.offsetTop === origin.offsetTop) i += step
+  const next = visible[i]
+  if (!next) return origin
+  let nearest = next
+  const distance = (item) => Math.abs(item.offsetLeft - origin.offsetLeft)
+  while (visible[i]?.offsetTop === next.offsetTop) {
+    if (distance(visible[i]) < distance(nearest)) nearest = visible[i]
+    i += step
+  }
+  return nearest
+}
+
+get("#symbols").onkeydown = (event) => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const link = event.target.closest("a")
+  if (!link) return
+  const visible = items.filter((item) => !item.hidden)
+  const index = visible.indexOf(link)
+  const move = {
+    ArrowLeft: () => visible[index - 1],
+    ArrowRight: () => visible[index + 1],
+    ArrowUp: () => adjacentRow(visible, index, -1),
+    ArrowDown: () => adjacentRow(visible, index, 1),
+    Home: () => visible[0],
+    End: () => visible.at(-1),
+  }
+  if (!Object.hasOwn(move, event.key)) return
+  event.preventDefault()
+  move[event.key]()?.focus()
+}
+
 filter.oninput = category.onchange = applyFilters
 get("#reset").onclick = () => {
   filter.value = ""

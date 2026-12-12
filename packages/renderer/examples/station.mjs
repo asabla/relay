@@ -31,9 +31,9 @@ export const decoder = defineDiagram({
   id: "frame-decoder",
   title: "Frame decoder",
   nodes: [
-    { id: "DC-IN", label: "Input buffer", symbol: "queue", at: [0, 1] },
-    { id: "DC-A", label: "Worker A", symbol: "processor", at: [1, 0] },
-    { id: "DC-B", label: "Worker B", symbol: "processor", at: [1, 2] },
+    { id: "DC-IN", label: "Input buffer", symbol: "buffer", at: [0, 1] },
+    { id: "DC-A", label: "Worker A", symbol: "worker", at: [1, 0] },
+    { id: "DC-B", label: "Worker B", symbol: "worker", at: [1, 2] },
     { id: "DC-OUT", label: "Tile writer", symbol: "server", at: [2, 1] },
   ],
   edges: [
@@ -48,8 +48,8 @@ export const gateway = defineDiagram({
   id: "frame-gateway",
   title: "Frame gateway",
   nodes: [
-    { id: "GW-IN", label: "Ingress", symbol: "server", at: [0, 1] },
-    { id: "GW-FILTER", label: "Filter", symbol: "processor", at: [1, 1] },
+    { id: "GW-IN", label: "Ingress", symbol: "ingress", at: [0, 1] },
+    { id: "GW-FILTER", label: "Filter", symbol: "filter", at: [1, 1] },
     {
       id: "EXT-01",
       label: "Policy API",
@@ -57,7 +57,7 @@ export const gateway = defineDiagram({
       at: [2, 0],
       description: "External service that supplies the current admission policy.",
     },
-    { id: "GW-OUT", label: "Router", symbol: "balancer", at: [2, 2] },
+    { id: "GW-OUT", label: "Router", symbol: "router", at: [2, 2] },
   ],
   edges: [
     { id: "packets", from: "GW-IN", to: "GW-FILTER", label: "Packets" },

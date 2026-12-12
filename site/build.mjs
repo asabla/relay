@@ -83,6 +83,12 @@ const modules = {
     "sensors",
     "workloads",
     "infrastructure",
+    "instruments",
+    "platform",
+    "links",
+    "controls",
+    "environment",
+    "mission",
     "drawing",
     "layout",
     "labels",
@@ -165,7 +171,7 @@ for (const [group, ids] of Object.entries(symbolGroups)) {
   )
 }
 const catalog = (await text(new URL("symbols.html", site)))
-  .replace("<!-- categories -->", () => categories.join(""))
+  .replace("<!-- categories -->", () => categories.sort().join(""))
   .replace("<!-- symbols -->", () => sections.join("\n"))
 await emit("symbols.html", page("symbols", catalog, "packages/renderer/src/symbols.ts"))
 

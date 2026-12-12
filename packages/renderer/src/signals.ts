@@ -108,4 +108,27 @@ export const signals = {
     line("M45 26A12 22 0 0 1 45 70M53 26A12 22 0 0 1 53 70") +
     trace("M70 48H97L88 39M97 48L88 57") +
     detail("M32 32H43M35 37H46"),
+  metrics: ({ base, side, top, line, trace }) =>
+    base() +
+    top("M24 42L35 37L47 43L36 49Z") +
+    side("M24 42L36 49L47 43V66L36 72L24 66Z") +
+    top("M48 24L60 18L72 24L60 30Z") +
+    side("M48 24L60 30L72 24V69L60 75L48 69Z") +
+    top("M73 35L85 29L97 35L85 41Z") +
+    side("M73 35L85 41L97 35V61L85 67L73 61Z") +
+    line("M36 49V72M60 30V75M85 41V67") +
+    trace("M30 51V62M54 33V64M79 44V57", 3),
+  logs: ({ side, top, board, line, trace }) =>
+    side("M35 9H88L96 17V63H35Z") +
+    top("M26 19Q26 9 36 9H86Q77 9 77 19V73Q77 85 65 85H26Z") +
+    board("M16 70H65Q63 83 72 84H26Q16 84 16 70Z") +
+    line("M84 28H96") +
+    trace("M35 24H36M44 24H66M35 35H36M44 35H60M35 46H36M44 46H66M35 57H36M44 57H54"),
+  traces: ({ base, side, board, line, detail, trace }) =>
+    base() +
+    side("M25 17L36 10H97V62L86 69H25Z") +
+    board("M25 17H86V69H25Z") +
+    line("M86 17L97 10") +
+    detail("M34 27V55H55M34 41H46M46 41V54") +
+    trace("M34 27H76M46 41H60M56 55H74", 5),
 } satisfies Drawings

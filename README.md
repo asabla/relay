@@ -48,7 +48,7 @@ Run `npm run preview:pages` and open [the local showcase](http://127.0.0.1:8080/
 
 - **System map** lets you follow connections and open a service to inspect its components.
 - **Simulation** runs five scenarios with synthetic metrics, spans and logs.
-- **Symbols** lets you browse 180 built-in symbols in 18 categories, copy a node property or download an SVG.
+- **Symbols** lets you browse 300 built-in symbols in 30 categories, copy a node property or download an SVG.
 - **SVG exports** offers seven diagrams in two themes. Download an image or copy its Markdown link. The preview copies a local URL. Use the published site for links that other readers can open.
 
 Use `npm run build:pages` to generate the static site in `dist/pages`. Use `npm run test:pages` to test the generated pages with Chromium. See the [publishing guide](site/README.md) for deployment instructions.

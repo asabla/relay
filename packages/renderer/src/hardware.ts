@@ -2,14 +2,20 @@ import type { Drawings } from "./drawing.js"
 
 export const hardware = {
   // Compute
-  rack: ({ top, side, board, trace, detail, line }) =>
-    top("M30 14L47 6H89V77L72 88H30Z") +
-    side("M30 14H72V88H30Z") +
-    line("M72 14L89 6") +
-    [20, 35, 50, 65]
-      .map((y) => board(`M36 ${y}h30v11H36Z`) + trace(`M41 ${y + 5}h7m10 0h3`, 2))
-      .join("") +
-    detail("M77 26L84 22M77 32L84 28M77 38L84 34M77 44L84 40M77 50L84 46M77 56L84 52M77 62L84 58"),
+  rack: ({ side, top, board, box, detail, trace, lamp }) =>
+    side("M29 16L45 7H91V78L75 88H29Z") +
+    top("M29 16L45 7H91L75 16Z") +
+    board("M29 16H75V88H29Z") +
+    box(35, 22, 34, 15) +
+    box(35, 42, 34, 15) +
+    box(35, 62, 34, 15) +
+    detail(
+      "M81 28L86 25M81 34L86 31M81 40L86 37M81 46L86 43M81 52L86 49M81 58L86 55M81 64L86 61M81 70L86 67M41 82H64",
+    ) +
+    trace("M41 29H51M41 49H51M41 69H51") +
+    lamp(62, 29) +
+    lamp(62, 49) +
+    lamp(62, 69),
   cluster: ({ side, top, line, trace }) =>
     (
       [
@@ -26,50 +32,52 @@ export const hardware = {
           trace(`M${x + 6} ${y + 26}l10 -5m-10 12l10 -5`, 2),
       )
       .join(""),
-  pod: ({ board, side, top, line, trace }) =>
-    board("M60 7L97 27V67L60 88L23 67V27Z") +
-    side("M31 34L56 46V75L31 62ZM64 46L89 34V62L64 75Z") +
-    top("M31 27L60 14L89 27L60 40Z") +
-    line("M60 40V86M23 27L31 34M97 27L89 34") +
-    trace("M38 43V58M45 47V62M52 51V66M71 51V65M78 47V61M85 43V57", 2),
-  vm: ({ top, side, board, line, detail, trace }) =>
-    top("M19 27L60 7L101 27V68L60 89L19 68Z") +
-    side("M19 27L60 47L101 27V68L60 89L19 68Z") +
-    line("M60 47V89") +
-    detail("M27 37V63L52 76M68 76L93 63V37") +
-    board("M39 36L60 26L81 36V57L60 67L39 57Z") +
-    trace("M39 36L60 46L81 36M60 46V66", 2.5),
-  gpu: ({ side, top, board, disc, trace, detail }) =>
-    side("M15 20H29V79H21V25H15ZM33 61H85V73H33Z") +
-    top("M27 31L36 24H107V57L99 65H27Z") +
-    board("M27 31H99V65H27Z") +
-    detail("M41 66V72M47 66V72M53 66V72M59 66V72M70 66V72M76 66V72M99 31L107 24") +
-    [46, 80]
-      .map(
-        (x) =>
-          disc(x, 48, 13, "side") +
-          trace(`M${x} 48q-7 -5 -2 -9m2 9q5 -7 9 -2m-9 2q7 5 2 9m-2 -9q-5 7 -9 2`, 2) +
-          disc(x, 48, 3),
-      )
-      .join(""),
-  memory: ({ top, board, detail, trace }) =>
-    top("M10 28L102 13L110 52L68 59L67 54L59 55L60 60L17 68Z") +
-    [18, 39, 60, 81]
-      .map(
-        (x, i) =>
-          board(`M${x} ${34 - i * 3.5}l15 -2.5 4 20 -15 2.5Z`) +
-          detail(`M${x + 4} ${38 - i * 3.5}l7 -1`),
-      )
-      .join("") +
-    trace("M21 61L53 56M74 52L103 47M21 73L56 68M77 65L104 60", 2.5),
-  edge: ({ top, side, board, detail, trace, lamp }) =>
-    top("M23 32L49 19H97V68L71 81H23Z") +
-    side("M71 32L97 19V68L71 81Z") +
-    board("M23 32H71V81H23Z") +
-    detail("M78 35V70M84 32V67M90 29V64M30 70H63M30 75H63") +
-    trace("M32 43H48M32 51H42M54 23V12M66 23V7M78 23V12") +
-    lamp(59, 47, 4),
-
+  pod: ({ base, side, top, board, line, trace, node }) =>
+    base() +
+    side("M35 22L49 10H71L85 22V55L71 69H49L35 55Z") +
+    top("M35 22L49 10H71L85 22L71 32H49Z") +
+    board("M49 32H71V69H49Z") +
+    line("M35 55L49 47H71L85 55") +
+    trace("M42 30V45M78 30V45M55 39H65") +
+    node(60, 55, 6),
+  vm: ({ side, board, line, detail, top, trace }) =>
+    side("M14 22L30 12H91V57L75 67H14Z") +
+    board("M14 22H75V67H14Z") +
+    line("M75 22L91 12") +
+    detail("M22 30H43M22 37H36M22 58H29") +
+    top("M38 38L53 29H105V74L90 83H38Z") +
+    board("M38 38H90V83H38Z") +
+    line("M90 38L105 29") +
+    trace("M49 53L64 46L79 53V68L64 75L49 68ZM49 53L64 60L79 53M64 60V75", 2.5),
+  gpu: ({ side, top, board, disc, trace, lamp }) =>
+    side("M14 18H27V76H18V25H14ZM28 26L40 19H107V59L96 67H28Z") +
+    top("M28 26L40 19H107L96 26Z") +
+    board("M28 26H96V67H28Z") +
+    top("M36 67H58V75H36ZM63 67H88V75H63Z") +
+    disc(46, 46, 14, "side") +
+    disc(78, 46, 14, "side") +
+    trace(
+      "M46 46Q37 44 42 37M46 46Q48 37 55 42M46 46Q55 48 50 55M46 46Q44 55 37 50M78 46Q69 44 74 37M78 46Q80 37 87 42M78 46Q87 48 82 55M78 46Q76 55 69 50",
+      2.5,
+    ) +
+    lamp(46, 46, 3) +
+    lamp(78, 46, 3),
+  memory: ({ side, top, trace, detail }) =>
+    side("M11 34L100 13L110 52L69 62L67 56L60 58L62 64L20 74Z") +
+    top(
+      "M16 40L31 36L36 55L21 59ZM37 35L52 31L57 50L42 54ZM58 30L73 26L78 45L63 49ZM79 25L94 21L99 40L84 44Z",
+    ) +
+    trace("M24 66L55 59M73 54L103 47") +
+    detail("M22 46L28 44M43 41L49 39M64 36L70 34M85 31L91 29"),
+  edge: ({ base, side, top, board, detail, line, trace, lamp }) =>
+    base() +
+    side("M26 29L49 17H95V55L72 67H26Z") +
+    top("M26 29L49 17H95L72 29Z") +
+    board("M26 29H72V67H26Z") +
+    detail("M78 34V56M84 31V53M90 28V50M33 59H65") +
+    line("M43 22V9M79 22V9") +
+    trace("M34 43H48L43 38M48 43L43 48M63 51H52") +
+    lamp(60, 39),
   // Clients
   browser: ({ box, trace, line, lamp, detail }) =>
     box(17, 14, 86, 67, "top", 6) +

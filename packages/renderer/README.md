@@ -32,7 +32,7 @@ The default theme is `mission-control`. Both themes use the same positions and c
 
 ## Symbols
 
-Use the [symbol library](https://asabla.github.io/relay/symbols.html) to preview each drawing in both themes. Filter by category or search by name, ID or keyword. For example, search for `OTLP` to see telemetry signals and processing components. **Copy** puts a property such as `symbol: "collector"` on the clipboard.
+Use the [symbol library](https://asabla.github.io/relay/symbols.html) to preview each drawing in both themes. Filter by category or search by name, ID or keyword. For example, search for `OTLP` to see telemetry signals and processing components. Use the arrow keys to browse the results. Home and End move to the first and last matches. Press Enter to select a symbol. **Copy** puts a property such as `symbol: "collector"` on the clipboard.
 
 | Use | Symbol IDs |
 | --- | --- |
@@ -54,6 +54,18 @@ Use the [symbol library](https://asabla.github.io/relay/symbols.html) to preview
 | Reliability | `breaker`, `timeout`, `limiter`, `failover`, `redundancy`, `health`, `scale`, `snapshot`, `incident`, `maintenance` |
 | Boundaries | `region`, `zone`, `datacenter`, `subnet`, `ingress`, `egress`, `peering`, `tunnel`, `endpoint`, `private` |
 | Transport | `drone`, `aircraft`, `vessel`, `truck`, `train`, `car`, `depot`, `port`, `beacon`, `conveyor` |
+| Measurements | `counter`, `histogram`, `latency`, `throughput`, `percentile`, `budget`, `span`, `exemplar`, `baggage`, `heatmap` |
+| Diagnostics | `probe`, `correlation`, `redaction`, `scraper`, `detector`, `connector`, `tailsample`, `annotation`, `breakpoint`, `audit` |
+| Orchestration | `namespace`, `controlplane`, `sidecar`, `replicaset`, `daemon`, `job`, `autoscaler`, `volume`, `rollout`, `operator` |
+| Patterns | `fanout`, `fanin`, `saga`, `outbox`, `inbox`, `dedup`, `partition`, `quorum`, `backoff`, `mirror` |
+| Connectivity | `ethernet`, `fiber`, `modem`, `bridge`, `repeater`, `patch`, `socket`, `nat`, `uplink`, `downlink` |
+| Electronics | `board`, `resistor`, `capacitor`, `oscillator`, `diode`, `led`, `relay`, `fuse`, `usb`, `accelerator` |
+| Automation | `plc`, `hmi`, `actuator`, `robot`, `encoder`, `joystick`, `scanner`, `hopper`, `crane`, `drive` |
+| Energy | `wind`, `generator`, `grid`, `ups`, `charger`, `substation`, `inverter`, `hydro`, `fuel`, `ground` |
+| Climate | `cooling`, `radiator`, `chiller`, `vent`, `heater`, `rain`, `anemometer`, `air`, `leak`, `thermostat` |
+| Research | `microscope`, `flask`, `spectrometer`, `sample`, `waveform`, `magnet`, `lens`, `prism`, `experiment`, `calibration` |
+| Astronomy | `earth`, `moon`, `sun`, `comet`, `constellation`, `eclipse`, `galaxy`, `horizon`, `observations`, `array` |
+| Mission | `console`, `radome`, `payload`, `habitat`, `airlock`, `gyroscope`, `recorder`, `groundtrack`, `waypoint`, `chronometer` |
 
 ```ts
 import { symbols, symbolGroups, isSymbolName, renderSymbol, type SymbolName } from "@relay/renderer"

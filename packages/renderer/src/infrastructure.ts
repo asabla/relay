@@ -3,14 +3,14 @@ import type { Drawings } from "./drawing.js"
 export const infrastructure = {
   // Network boundaries
   region: ({ side, top, detail, trace, node }) =>
-    side("M10 34L38 19L80 31L110 15V67L81 82L39 70L10 86Z") +
-    top("M38 19L80 31L81 82L39 70Z") +
-    detail("M16 44L33 35M17 51L33 42M87 71L103 62M87 63L103 54") +
-    trace("M22 65L52 46L73 56L97 33", 2) +
-    node(22, 65, 6) +
-    node(52, 46, 7) +
-    node(73, 56, 6) +
-    node(97, 33, 6),
+    side("M12 30L39 16L80 30L108 15V67L81 82L39 68L12 83Z") +
+    top("M39 16L80 30L81 82L39 68Z") +
+    detail("M19 38L32 32M19 45L32 39M87 71L101 64M87 63L101 56") +
+    trace("M24 63L52 41L72 55L96 34", 2) +
+    node(24, 63, 6) +
+    node(52, 41, 6) +
+    node(72, 55, 6) +
+    node(96, 34, 6),
   zone: ({ side, top, line, detail, trace, lamp }) =>
     side("M14 41L60 17L106 41V56L60 80L14 56Z") +
     top("M14 41L60 17L106 41L60 65Z") +
@@ -37,24 +37,24 @@ export const infrastructure = {
     lamp(60, 64) +
     lamp(90, 64),
   ingress: ({ side, detail, trace, node }) =>
-    side("M43 14H100V82H43V63H54V71H89V25H54V33H43Z") +
-    detail("M61 31H82V65H61") +
-    trace("M13 26L38 48L13 70M13 48H76L64 36M76 48L64 60") +
-    node(13, 26, 6) +
-    node(13, 48, 6) +
-    node(13, 70, 6),
+    side("M45 13H99V83H45V62H55V73H89V23H55V34H45Z") +
+    detail("M62 29H82V67H62") +
+    trace("M16 22L39 48L16 74M16 48H75L64 37M75 48L64 59") +
+    node(16, 22, 7) +
+    node(16, 48, 7) +
+    node(16, 74, 7),
   egress: ({ side, detail, trace, node }) =>
-    side("M20 14H77V33H66V25H31V71H66V63H77V82H20Z") +
-    detail("M59 31H38V65H59") +
-    trace("M44 48H105L94 37M105 48L94 59M73 48L95 25M73 48L95 71") +
-    node(44, 48, 6) +
-    node(95, 25, 6) +
-    node(95, 71, 6),
+    side("M21 13H75V34H65V23H31V73H65V62H75V83H21Z") +
+    detail("M58 29H38V67H58") +
+    trace("M45 48H104L96 40M104 48L96 56M78 48L104 21M78 48L104 75") +
+    node(45, 48, 6) +
+    node(104, 21, 7) +
+    node(104, 75, 7),
   peering: ({ disc, detail, trace }) =>
-    disc(36, 48, 28, "side") +
-    disc(84, 48, 28, "side") +
-    detail("M24 34Q36 24 48 34M72 62Q84 72 96 62") +
-    trace("M29 43H86L78 35M86 43L78 51M91 55H34L42 47M34 55L42 63", 2.5),
+    disc(34, 48, 27, "side") +
+    disc(86, 48, 27, "side") +
+    detail("M22 34Q34 24 46 34M74 62Q86 72 98 62") +
+    trace("M27 40H93L85 32M93 40L85 48M93 56H27L35 48M27 56L35 64", 2.5),
   tunnel: ({ side, top, board, line, trace, detail }) =>
     side("M14 74V51A32 32 0 0 1 46 19H75A32 32 0 0 1 107 51V74Z") +
     top("M14 74V51A32 32 0 0 1 78 51V74Z") +
@@ -78,27 +78,35 @@ export const infrastructure = {
     trace("M60 68V76"),
 
   // Transport
-  drone: ({ side, oval, trace, box, node }) =>
-    side("M26 23L60 40L94 23L101 30L76 48L101 66L94 73L60 56L26 73L19 66L44 48L19 30Z") +
-    oval(23, 25, 18, 10) +
-    oval(97, 25, 18, 10) +
-    oval(23, 71, 18, 10) +
-    oval(97, 71, 18, 10) +
-    trace("M13 25H33M87 25H107M13 71H33M87 71H107") +
-    box(45, 32, 30, 32, "board", 8) +
-    node(60, 50),
-  aircraft: ({ top, detail, trace }) =>
+  drone: ({ side, oval, trace, disc, box, node }) =>
+    side("M24 23L60 39L96 23L101 30L76 48L101 66L96 73L60 57L24 73L19 66L44 48L19 30Z") +
+    oval(23, 25, 17, 10) +
+    oval(97, 25, 17, 10) +
+    oval(23, 71, 17, 10) +
+    oval(97, 71, 17, 10) +
+    trace("M12 25H34M86 25H108M12 71H34M86 71H108", 2) +
+    disc(23, 25, 4, "side") +
+    disc(97, 25, 4, "side") +
+    disc(23, 71, 4, "side") +
+    disc(97, 71, 4, "side") +
+    box(44, 29, 32, 38, "board", 8) +
+    trace("M54 36H66") +
+    node(60, 52, 10),
+  aircraft: ({ side, top, detail, trace }) =>
+    side("M32 42V32Q37 27 42 32V47ZM78 47V32Q83 27 88 32V42Z") +
     top(
       "M53 32Q53 6 60 6Q67 6 67 32L105 53V61L67 49L65 72L79 82V88L60 83L41 88V82L55 72L53 49L15 61V53Z",
     ) +
     detail("M24 55L53 40M96 55L67 40M60 43V76") +
-    trace("M57 22Q60 18 63 22M40 40V32M80 40V32"),
-  vessel: ({ side, top, board, line, trace }) =>
-    side("M10 52H110L95 76H31Z") +
-    top("M20 52V36H49V19H77V52Z") +
-    board("M52 25H72V35H52ZM82 39H99V52H82Z") +
-    line("M63 19V9H77M30 43H40") +
-    trace("M25 61H94M11 83Q19 77 27 83T43 83T59 83T75 83T91 83T107 83", 2.5),
+    trace("M57 22Q60 18 63 22M60 28V33"),
+  vessel: ({ side, top, board, line, detail, trace, lamp }) =>
+    side("M9 52H111L94 76H31Z") +
+    top("M19 52V34H43V18H75V52Z") +
+    board("M49 24H69V35H49ZM81 37H102V52H81Z") +
+    line("M59 18V8H72M27 43H36") +
+    detail("M86 41V49M92 41V49M97 41V49M28 66H79") +
+    trace("M24 60H95M12 83Q20 77 28 83T44 83T60 83T76 83T92 83T108 83", 2.5) +
+    lamp(89, 68),
   truck: ({ side, top, board, detail, trace, node }) =>
     side("M9 22H72V69H9Z") +
     top("M72 36H94L109 55V69H72Z") +

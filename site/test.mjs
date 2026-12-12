@@ -381,7 +381,10 @@ test("categories, keywords and keyboard selection work together on narrow screen
   await filter.fill("OTLP")
   assert.equal(
     await visible.count(),
-    symbolGroups.Observability.length + symbolGroups.Pipelines.length,
+    symbolGroups.Observability.length +
+      symbolGroups.Pipelines.length +
+      symbolGroups.Measurements.length +
+      symbolGroups.Diagnostics.length,
   )
   await select.selectOption("Pipelines")
   await filter.fill("otel exporter")
@@ -396,9 +399,10 @@ test("categories, keywords and keyboard selection work together on narrow screen
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
 })
 
-test("all symbols have visible artwork and clear the SVG frame in both themes", async (t) => {
+test("all symbols have distinct thumbnails and clear the SVG frame in both themes", async (t) => {
   const page = await open(t, "symbols.html")
   const failures = await page.evaluate(async () => {
+    const thumbnails = new Map()
     const canvas = document.createElement("canvas")
     canvas.width = 120
     canvas.height = 96
@@ -423,9 +427,41 @@ test("all symbols have visible artwork and clear the SVG frame in both themes", 
             clipped = true
         }
         if (!ink || clipped) failures.push(image.src)
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+        ctx.drawImage(image, 0, 0, 50, 40)
+        const thumbnail = canvas.toDataURL()
+        if (thumbnails.has(thumbnail)) failures.push([image.src, thumbnails.get(thumbnail)])
+        thumbnails.set(thumbnail, image.src)
       }
     }
     return failures
   })
   assert.deepEqual(failures, [])
+})
+
+test("keyboard browsing follows the filtered grid and the selected theme", async (t) => {
+  const page = await open(t, "symbols.html#group=Mission&theme=manual")
+  const visible = page.locator("#symbols a:visible")
+  const focus = () => page.locator("#symbols :focus").getAttribute("data-symbol")
+  await visible.first().focus()
+  await page.keyboard.press("ArrowDown")
+  assert.equal(await focus(), symbolGroups.Mission[5])
+  await page.setViewportSize({ width: 390, height: 900 })
+  await page.keyboard.press("ArrowUp")
+  assert.equal(await focus(), symbolGroups.Mission[3])
+  await page.keyboard.press("End")
+  assert.equal(await focus(), "chronometer")
+  await page.keyboard.press("Enter")
+  await page.waitForSelector("#symbols [data-symbol=chronometer][aria-current]")
+  assert.match(await page.locator(".download").getAttribute("href"), /chronometer-manual\.svg$/)
+  await page.getByLabel("Category").selectOption("")
+  await page.locator("#filter").fill("OTEL span")
+  assert.equal(await page.locator("[data-symbol=span]").isVisible(), true)
+  await visible.last().focus()
+  await page.keyboard.press("Home")
+  assert.equal(await focus(), await visible.first().getAttribute("data-symbol"))
+  await page.keyboard.press("ArrowDown")
+  assert.equal(await focus(), await visible.last().getAttribute("data-symbol"))
+  await page.locator("#filter").fill("AI")
+  assert.equal(await visible.count(), symbolGroups.AI.length)
 })

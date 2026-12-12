@@ -61,12 +61,13 @@ export const plant = {
     line("M90 39V62M96 36V59") +
     trace("M29 39V65M43 39V65M57 39V65", 8) +
     detail("M68 37H75V67H68Z"),
-  solar: ({ side, top, board, trace, line }) =>
+  solar: ({ side, top, board, trace, disc }) =>
     side("M57 50H65V80H57ZM37 81L49 75H73L85 81V86H37Z") +
     top("M31 23L108 35L89 74L12 62Z") +
     board("M34 28L101 38L86 69L19 59Z") +
     trace("M50 31L36 61M67 33L52 64M84 36L69 66M29 38L96 48M24 49L91 59", 1.6) +
-    line("M18 25V12M11 18H25M31 14L37 8"),
+    disc(18, 17, 6, "top") +
+    trace("M18 6V7M18 27V28M7 17H8M28 17H29M10 9L11 10M25 24L26 25M10 25L11 24M25 10L26 9", 2),
   transformer: ({ side, top, line, trace, detail }) =>
     side("M25 36L43 27H95V72L76 81H25Z") +
     top("M25 36L43 27H95L76 36Z") +

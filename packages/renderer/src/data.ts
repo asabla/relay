@@ -22,11 +22,12 @@ export const data = {
     side("M30 76L36 65H84L90 76Z") +
     detail("M44 70H76"),
   folder: ({ side, top, board, trace, detail }) =>
-    side("M16 72V18H49L58 27H98V72Z") +
-    top("M24 26H47L53 33H91V65H24Z") +
-    board("M16 75L26 39H107L97 75Z") +
-    trace("M33 49H58M31 56H46") +
-    detail("M73 68H91L96 50"),
+    side("M14 76V17H47L57 26H97V76Z") +
+    top("M21 25H45L53 33H91V67H21Z") +
+    board("M14 77L25 39H108L97 77Z") +
+    side("M14 77L17 83H99L108 39L97 77Z") +
+    trace("M33 49H56M31 57H46") +
+    detail("M76 70H91L96 52"),
   file: ({ side, top, board, trace, detail }) =>
     side("M33 8H72L89 25V88H33Z") +
     top("M72 8V25H89Z") +
@@ -34,13 +35,14 @@ export const data = {
     top("M65 14V31H82Z") +
     trace("M37 41H70M37 50H70M37 59H56") +
     detail("M37 70H62"),
-  backup: ({ side, oval, line, detail, trace, lamp }) =>
-    side("M30 30V65A30 12 0 0 0 90 65V30Z") +
-    oval(60, 30, 30, 12) +
-    line("M30 46A30 12 0 0 0 90 46") +
-    detail("M39 43V66M44 45V68") +
-    trace("M22 53A39 39 0 0 1 87 19L73 19M87 19V6M98 43A39 39 0 0 1 33 77H47M33 77V90") +
-    lamp(76, 63),
+  backup: ({ side, oval, line, detail, trace }) =>
+    side("M32 30V65A28 11 0 0 0 88 65V30Z") +
+    oval(60, 30, 28, 11) +
+    line("M32 47A28 11 0 0 0 88 47") +
+    detail("M39 42V64M45 44V68") +
+    trace(
+      "M17 49Q17 12 56 8Q76 6 91 18H76M91 18V6M103 47Q102 82 64 88Q44 90 29 78H44M29 78V90M65 67L77 64",
+    ),
   warehouse: ({ side, top, board, detail, box, trace }) =>
     side("M15 33L60 10L105 33V80H15Z") +
     top("M10 33L60 7L110 33L106 39L60 16L14 39Z") +
@@ -76,14 +78,14 @@ export const data = {
     ) +
     lamp(48, 53),
   vector: ({ line, detail, trace, node, lamp }) =>
-    line("M18 16V77H104") +
-    detail("M18 58H98M18 34H98M41 18V77M65 18V77M89 18V77") +
-    trace("M18 77L79 21L65 23M79 21L78 35M18 77L86 47L73 45M86 47L79 58") +
-    node(18, 77, 5) +
-    lamp(50, 22) +
-    lamp(88, 34) +
-    lamp(99, 22) +
-    lamp(42, 40),
+    line("M20 15V75H103M20 75L93 21") +
+    detail("M20 56H98M20 36H98M42 17V75M63 17V75M84 17V75") +
+    trace("M20 75L49 16L38 23M49 16L50 29M20 75L96 50L83 46M96 50L88 60") +
+    node(20, 75, 5) +
+    lamp(67, 20) +
+    lamp(73, 47) +
+    lamp(48, 55) +
+    lamp(93, 32),
   timeseries: ({ side, oval, line, detail, disc, trace, lamp }) =>
     side("M23 22V68A29 12 0 0 0 81 68V22Z") +
     oval(52, 22, 29, 12) +
@@ -119,10 +121,10 @@ export const data = {
     disc(73, 53, 14, "side") +
     trace("M65 52Q66 46 72 45", 2),
   shard: ({ side, top, detail, trace }) =>
-    side("M21 29V66Q33 78 54 78V42ZM63 42V78Q88 77 98 66V29Z") +
-    top("M21 29Q32 17 58 17L54 42Q30 41 21 29ZM63 42L69 18Q91 19 98 29Q92 39 63 42Z") +
-    detail("M28 41V65M33 43V68") +
-    trace("M69 53L90 47M69 62L90 56"),
+    side("M18 32V65Q27 77 53 80V43ZM64 43V80Q91 77 102 65V32Z") +
+    top("M18 32Q24 19 54 17V43Q26 42 18 32ZM64 43V17Q95 18 102 32Q96 41 64 43Z") +
+    detail("M26 43V65M33 46V69M94 43V65") +
+    trace("M39 54L46 55M39 64L46 65M71 55L86 52M71 65L86 62"),
   replica: ({ side, oval, line, trace }) =>
     side("M46 23V55A27 11 0 0 0 100 55V23Z") +
     oval(73, 23, 27, 11) +
@@ -131,4 +133,25 @@ export const data = {
     oval(45, 41, 27, 11) +
     line("M18 57A27 11 0 0 0 72 57") +
     trace("M19 24L36 12V24M36 12H23M101 68L84 80V68M84 80H97M48 75L59 73"),
+  storage: ({ side, top, board, detail, box, line, lamp }) =>
+    side("M14 29L39 15H105V67L81 81H14Z") +
+    top("M14 29L39 15H105L81 29Z") +
+    board("M14 29H81V81H14Z") +
+    detail("M32 23L40 19H68M87 42L99 35M87 49L99 42M87 56L99 49M87 63L99 56") +
+    box(20, 35, 14, 39, "side", 1) +
+    box(40, 35, 14, 39, "side", 1) +
+    box(60, 35, 14, 39, "side", 1) +
+    line("M24 41V57H30V41M44 41V57H50V41M64 41V57H70V41") +
+    lamp(27, 66) +
+    lamp(47, 66) +
+    lamp(67, 66),
+  cache: ({ base, board, top, side, trace }) =>
+    base() +
+    board("M28 56L60 42L92 56V64L60 78L28 64Z") +
+    top("M28 56L60 42L92 56L60 70Z") +
+    side("M28 39L60 25L92 39V48L60 62L28 48Z") +
+    top("M28 39L60 25L92 39L60 53Z") +
+    side("M28 22L60 8L92 22V31L60 45L28 31Z") +
+    top("M28 22L60 8L92 22L60 36Z") +
+    trace("M44 22L66 15L59 21L76 22L52 29L60 23ZM67 37L82 30M67 54L82 47M67 70L82 63", 2),
 } satisfies Drawings

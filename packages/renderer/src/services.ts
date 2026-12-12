@@ -4,11 +4,11 @@ export const services = {
   // Messaging
   topic: ({ base, side, top, board, node, trace }) =>
     base() +
-    side("M28 15H65L92 43L68 67L28 27Z") +
-    top("M28 14H66L92 40L68 63L28 24Z") +
-    board("M38 14H66L92 40L68 63L38 33Z") +
-    node(53, 26, 5) +
-    trace("M63 32L78 47M58 37L70 49", 2),
+    side("M24 15H61L95 48L70 73L24 28Z") +
+    top("M24 11H60L95 45L70 69L24 24Z") +
+    board("M35 11H60L95 45L70 69L35 34Z") +
+    node(47, 23, 6) +
+    trace("M60 26L81 46M55 33L70 48", 2.5),
   broker: ({ base, line, side, top, node, trace }) =>
     base() +
     line("M20 30V57H100V30M60 12V56") +
@@ -26,9 +26,9 @@ export const services = {
     trace("M26 23L60 48L94 23", 2) +
     detail("M24 71H96"),
   webhook: ({ line, trace, node }) =>
-    line("M45 21A16 16 0 1 1 69 37M97 52A16 16 0 1 1 72 71M38 81A16 16 0 1 1 36 51") +
-    trace("M60 24L33 66M87 66L66 34M34 66H74") +
-    node(60, 24) +
+    line("M48 32A15 15 0 1 1 72 32M80 52A15 15 0 1 1 73 71M46 71A15 15 0 1 1 39 52") +
+    trace("M60 23L33 66M87 66L67 35M47 66H87") +
+    node(60, 23) +
     node(33, 66) +
     node(87, 66),
   pubsub: ({ trace, box, board, node }) =>
@@ -39,12 +39,13 @@ export const services = {
     node(96, 19, 9) +
     node(96, 48, 9) +
     node(96, 77, 9),
-  retry: ({ side, board, line, trace }) =>
-    side("M29 24L41 17H89V65L77 73H29Z") +
-    board("M29 24H77V73H29Z") +
-    line("M77 24L89 17") +
+  retry: ({ base, side, board, line, trace }) =>
+    base() +
+    side("M38 23L51 16H82V54L69 62H38Z") +
+    board("M38 23H69V62H38Z") +
+    line("M69 23L82 16") +
     trace(
-      "M17 47Q19 11 56 8L44 19M56 8L41 6M103 46Q101 82 64 87L76 76M64 87L79 90M41 39L52 49L41 59M58 59H66",
+      "M20 43Q19 11 51 9L40 18M51 9L37 5M101 25Q110 58 79 67L87 55M79 67L93 69M48 33L60 43L48 53",
     ),
   deadletter: ({ side, top, line, board, trace }) =>
     side("M13 19H91V70H13Z") +
@@ -98,14 +99,15 @@ export const services = {
     node(22, 66) +
     node(98, 66) +
     node(60, 48, 9),
-  workflow: ({ trace, box, side, node, lamp }) =>
-    trace("M20 48H50M62 36V19H91M62 60V77H91M74 48H100") +
+  workflow: ({ trace, box, side, node, detail }) =>
+    trace("M20 48H47M59 36V17H90M59 60V79H90M71 48H97") +
     box(10, 38, 20, 20, "top") +
-    side("M40 48L62 26L84 48L62 70Z") +
-    node(62, 48, 7) +
-    box(83, 11, 24, 16, "side") +
-    box(83, 69, 24, 16, "side") +
-    lamp(100, 48, 5),
+    side("M39 48L59 28L79 48L59 68Z") +
+    node(59, 48, 7) +
+    box(81, 8, 26, 18, "side") +
+    box(81, 70, 26, 18, "side") +
+    node(97, 48, 8) +
+    detail("M87 17H101M87 79H101"),
   search: ({ base, side, disc, trace, detail }) =>
     base() +
     side("M65 53L76 43L102 68L91 79Z") +
@@ -114,11 +116,12 @@ export const services = {
     trace("M38 35Q39 23 51 21M81 57L91 67") +
     detail("M47 48Q62 54 68 37"),
   payment: ({ box, board, detail, trace }) =>
-    box(23, 14, 82, 52, "top", 6) +
-    box(14, 28, 82, 52, "side", 6) +
-    board("M14 39H96V49H14Z") +
-    detail("M23 71H59M70 71H85") +
-    trace("M24 60H33M42 60H51M60 60H69M78 60H87"),
+    box(22, 12, 84, 54, "top", 6) +
+    box(14, 26, 84, 54, "side", 6) +
+    board("M14 36H98V45H14Z") +
+    box(23, 52, 21, 15, "top", 3) +
+    detail("M30 52V67M37 52V67M23 60H44M53 54H90M24 74H68") +
+    trace("M55 64H61M69 64H75M83 64H89"),
   notification: ({ side, top, detail, lamp }) =>
     side("M20 17H100V66H62L38 83V66H20Z") +
     top("M15 12H95V61H57L33 78V61H15Z") +
