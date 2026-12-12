@@ -7,14 +7,21 @@ const object = (properties, required) => ({
   additionalProperties: false,
 })
 const text = { type: "string", pattern: "\\S" }
+const field = (description) => ({ ...text, description })
 const coordinate = { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER }
 const diagram = {
-  id: text,
-  title: text,
+  id: field("Unique diagram ID. Use this ID to link to a detail view."),
+  title: field("Title shown in the header and navigation path."),
   layout: object(
     {
-      mode: { enum: ["automatic", "manual"] },
-      direction: { enum: ["horizontal", "vertical"] },
+      mode: {
+        description: "Automatic fills empty cells. Manual requires every position.",
+        enum: ["automatic", "manual"],
+      },
+      direction: {
+        description: "Direction of automatic placement.",
+        enum: ["horizontal", "vertical"],
+      },
     },
     [],
   ),
@@ -27,8 +34,12 @@ export const schema = {
   title: "Relay project 1.0",
   ...object(
     {
+      $schema: field("Optional schema path or URL for your editor. Relay uses its bundled schema."),
       version: { const: "1.0" },
-      theme: { enum: ["manual", "mission-control"] },
+      theme: {
+        description: "Use manual for light pages and mission-control for dark displays.",
+        enum: ["manual", "mission-control"],
+      },
       ...diagram,
       details: { type: "array", items: object(diagram, required) },
     },
@@ -37,15 +48,32 @@ export const schema = {
   definitions: {
     node: object(
       {
-        id: text,
-        label: text,
-        symbol: { enum: Object.keys(symbols) },
-        description: text,
-        detail: text,
-        at: { type: "array", minItems: 2, maxItems: 2, items: coordinate },
+        id: field("Unique component ID in this diagram."),
+        label: field("Short display name below the symbol."),
+        symbol: {
+          description: "Built-in symbol ID. Use relay symbols search to find one.",
+          enum: Object.keys(symbols),
+        },
+        description: field("Extra information for the reader."),
+        detail: field("ID of a diagram in the root details array."),
+        at: {
+          description: "Optional fixed position [column, row], starting at zero.",
+          type: "array",
+          minItems: 2,
+          maxItems: 2,
+          items: coordinate,
+        },
       },
       ["id", "label", "symbol"],
     ),
-    edge: object({ id: text, from: text, to: text, label: text }, ["from", "to"]),
+    edge: object(
+      {
+        id: field("Optional unique edge ID."),
+        from: field("Sending node ID."),
+        to: field("Receiving node ID."),
+        label: field("Protocol or action."),
+      },
+      ["from", "to"],
+    ),
   },
 }

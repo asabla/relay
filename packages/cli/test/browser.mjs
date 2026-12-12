@@ -26,15 +26,7 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
   const html = join(dir, "checkout.html")
   execFileSync(
     process.execPath,
-    [
-      fileURLToPath(new URL("../dist/relay.mjs", import.meta.url)),
-      "render",
-      "-",
-      "--format",
-      "html",
-      "--output",
-      html,
-    ],
+    [fileURLToPath(new URL("../dist/relay.mjs", import.meta.url)), "render", "-", "--output", html],
     { input: JSON.stringify(project), cwd: dir },
   )
   await page.goto(pathToFileURL(html).href)

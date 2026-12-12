@@ -1,17 +1,17 @@
 # @relay/renderer
 
-Use `renderSvg` to turn a Relay diagram into an SVG string. The renderer runs without a browser, network connection or telemetry source. It depends only on `@relay/core`.
+Use `renderSvg` to turn a Relay diagram into an SVG string. The renderer runs without a browser, network connection or telemetry source. It depends only on `@relay/core`. Follow the [TypeScript quickstart](../../docs/typescript.md) to save the result to disk.
 
 ```ts
-import { defineDiagram } from "@relay/core"
+import { arrangeDiagram, defineDiagram } from "@relay/core"
 import { renderSvg } from "@relay/renderer"
 
-const diagram = defineDiagram({
+const diagram = arrangeDiagram({
   id: "image-path",
   title: "Image processing",
   nodes: [
-    { id: "gateway", label: "Gateway", symbol: "gateway", at: [0, 0] },
-    { id: "decoder", label: "Decoder", symbol: "processor", at: [1, 0], detail: "frame-decoder" },
+    { id: "gateway", label: "Gateway", symbol: "gateway" },
+    { id: "decoder", label: "Decoder", symbol: "processor", detail: "frame-decoder" },
   ],
   edges: [{ id: "frames", from: "gateway", to: "decoder", label: "gRPC" }],
 })
@@ -24,7 +24,7 @@ The default theme is `mission-control`. Both themes use the same positions and c
 
 ## Authoring
 
-- Assign one component to each occupied grid cell. Use `at: [column, row]` to control the layout. Column numbers increase to the right. Row numbers increase downwards.
+- Use `arrangeDiagram` to place components automatically. Use `at: [column, row]` to control the layout. Column numbers increase to the right. Row numbers increase downwards.
 - Choose a [built-in symbol](#symbols). An unrecognized name draws a generic module.
 - Use short labels and put additional information in the node description. The SVG contains a title and a description of the components and connections. Node descriptions also appear in the node titles.
 - A square marks the sender. An arrow points to the recipient. The renderer routes connections around intervening components. A crossing does not join two connections.
