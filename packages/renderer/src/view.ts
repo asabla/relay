@@ -1,11 +1,14 @@
 import type { Diagram } from "@relay/core"
-import { draw, type RenderOptions } from "./svg.js"
+import { cornerPath, draw, type RenderOptions } from "./svg.js"
+import { neighborhood } from "./focus.js"
+import { textWidth } from "./layout.js"
 import { themes } from "./themes.js"
 import { createTelemetry, type Binding, type Reading } from "./telemetry.js"
 
 interface ViewOptions extends RenderOptions {
   readonly bindings?: readonly Binding[]
   readonly onSelect: (target: string | null) => void
+  readonly saveTarget?: (id: string) => void
   readonly enter: (node: string) => boolean
   readonly hasDetail: (node: string) => boolean
 }
@@ -52,11 +55,13 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       if (telemetry.byTarget.get(id)?.[0] === reading) paint.get(id)!(reading)
       rows.get(reading)?.()
     },
+    (reading) => rows.get(reading)?.(),
   )
 
   root.dataset.relay = ""
   root.setAttribute("aria-label", diagram.title)
   root.style.cssText = `background:${color.background};color:${color.text};font:14px/1.5 Arial,sans-serif`
+  root.style.setProperty("--relay-focus", color.accent)
   root.style.setProperty("--relay-warning", color.warning)
   root.style.setProperty("--relay-muted", color.muted)
   root.style.setProperty("--relay-text", color.text)
@@ -68,7 +73,8 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
   const svg = viewport.querySelector("svg")!
   svg.setAttribute("role", "group")
   svg.style.cssText = "display:block;width:100%;height:auto"
-  const minWidth = Math.min(svg.viewBox.baseVal.width, 760) + "px"
+  const minWidth =
+    Math.min(svg.viewBox.baseVal.width, Math.max(760, svg.viewBox.baseVal.width * 0.85)) + "px"
   function fitWidth(enabled: boolean) {
     root.toggleAttribute("data-fit", enabled)
     svg.style.setProperty("min-width", enabled ? "0" : minWidth, enabled ? "important" : "")
@@ -77,37 +83,77 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
   const style = doc.createElement("style")
   style.textContent = `
     @container (max-width:640px) { [data-relay-path] [data-counts] { display:none } }
-    @container (max-width:275px) { [data-relay-path] [data-identifier] { display:none } }
+    @container (max-width:540px) {
+      [data-relay-path] [aria-current] ~ :is(button,select) { order:1 }
+      [data-relay-path] select { flex:1 1 144px }
+    }
+    @container (max-width:300px) {
+      [data-relay-path] [data-identifier] { display:none }
+      [data-relay-path] [aria-current] ~ :is(button,select) { padding-inline:4px !important }
+    }
     [data-relay] [role=button], [data-relay] [data-edge-label] { cursor:pointer }
-    [data-relay] [role=button]:focus-visible { outline:2px solid currentColor;outline-offset:3px }
+    [data-relay-path] :focus-visible, [data-relay] :focus-visible { outline:3px solid var(--relay-focus);outline-offset:2px }
+    @media (forced-colors:active) {
+      [data-relay] [aria-pressed=true] {outline:2px dashed Highlight}
+      [data-relay-path] :focus-visible, [data-relay] :focus-visible {outline:3px solid CanvasText}
+    }
     [data-relay] [data-node]:is(:hover,[aria-pressed=true]) > rect { opacity:1 }
     [data-relay] [data-node]:is([aria-pressed=true],[data-state=warning]) > [data-corners] { opacity:1 }
+    [data-relay] [data-node][data-connected] > [data-corners] {opacity:1;stroke:var(--relay-focus);stroke-width:1.75}
     [data-relay] [data-node][data-state=warning] > [data-corners] { stroke:var(--relay-warning) }
     [data-relay] [data-limit] { color:var(--relay-muted);margin-inline-start:.6em }
     [data-relay] [data-scale]:not([hidden]) {
-      display:block;position:relative;height:5px;margin:6px 0 21px;
-      font:11px/28px monospace;letter-spacing:0;
-      background:linear-gradient(to right,currentColor var(--level),var(--relay-grid) var(--level));
+      display:block;position:relative;height:8px;margin:10px 0 23px;
+      font:11px/34px monospace;letter-spacing:0;
+      background:
+        repeating-linear-gradient(to right,transparent 0 calc(5% - 1px),${color.header} calc(5% - 1px) 5%),
+        linear-gradient(to right,currentColor var(--level),var(--relay-grid) var(--level));
     }
     [data-relay] [data-threshold]::before, [data-relay] [data-lower]::before {
       content:"";position:absolute;left:var(--threshold);top:-4px;
-      height:13px;border-left:2px solid var(--relay-text)
+      height:16px;border-left:2px solid var(--relay-text);box-shadow:0 0 0 1px ${color.background}
     }
     [data-relay] [data-lower]::before { left:var(--lower) }
     [data-relay] [data-scale]::after {
-      content:attr(data-max);position:absolute;right:0;top:8px;
+      content:attr(data-max);position:absolute;right:0;top:11px;
       font:11px monospace;letter-spacing:0;text-transform:none;color:var(--relay-muted)
     }
+    [data-relay] [data-edge][data-connected] {fill:var(--relay-focus)}
+    [data-relay] [data-edge][data-connected] > rect {stroke:var(--relay-focus)}
+    [data-relay] [data-edge][data-connected] > path:nth-of-type(2) {stroke:var(--relay-focus);stroke-width:3}
     [data-relay] [data-edge]:is(:hover,[aria-pressed=true]) > path:nth-of-type(2) { stroke-width:4 }
+    [data-relay] [data-edge][aria-pressed=true] > rect {stroke-width:3}
+    [data-relay] [data-edge][aria-pressed=true] > path:first-of-type {stroke-width:9}
   `
   panel.style.cssText = `border-top:1px solid ${color.grid};background:${color.header};padding:14px 20px;overflow-wrap:anywhere`
   panel.setAttribute("aria-label", "Selection")
   panel.setAttribute("role", "group")
   const name = doc.createElement("strong")
+  name.setAttribute("role", "status")
+  name.setAttribute("aria-atomic", "true")
   const description = doc.createElement("div")
   description.style.color = color.muted
   details.style.cssText = "display:flex;flex-wrap:wrap;gap:6px 26px;font:13px/1.6 monospace"
-  panel.append(name, description, details)
+  const links = doc.createElement("div")
+  links.dataset.related = ""
+  links.style.cssText = "display:flex;flex-wrap:wrap;gap:8px"
+  panel.append(name, description, details, links)
+  function clearSelection() {
+    if (selected === null) return
+    const previous = controls.get(selected)!
+    select(null)
+    previous.focus({ preventScroll: true })
+  }
+  panel.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key === "Escape" && selected !== null) {
+        event.stopPropagation()
+        clearSelection()
+      }
+    },
+    { signal: events.signal },
+  )
   root.append(style, viewport, panel)
 
   function ink(r: Reading) {
@@ -165,8 +211,20 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       }
     }
 
+    const source = field("source", reading.binding.key + " · ")
+    const time = doc.createElement("time")
+    time.textContent = "Awaiting sample"
+    source.append(time)
+    source.style.cssText =
+      "display:block;color:" + color.muted + ";font:12px/1.6 monospace;overflow-wrap:anywhere"
     function update() {
       const { state, ageSeconds, value: sample } = reading
+      if (reading.observedAt !== undefined) {
+        const utc = new Date(reading.observedAt).toISOString()
+        time.dateTime = utc
+        time.title = utc
+        time.textContent = utc.slice(0, 10) + " " + utc.slice(11, 23) + " UTC"
+      }
       row.dataset.reading = state
       row.style.color = ink(reading)
       indicator.textContent = status[state] + (state === "stale" ? ` · ${ageSeconds}s old` : "")
@@ -188,9 +246,83 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
   }
 
   const items = new Map<string, { name: string; description: string }>()
+  const names = new Map(diagram.nodes.map((node) => [node.id, node.label]))
+  function action(label: string, run: () => void) {
+    const button = doc.createElement("button")
+    button.textContent = label
+    button.type = "button"
+    button.style.cssText = `border:1px solid ${color.muted};border-radius:3px;color:${color.trace};background:${color.board};padding:6px 10px;min-height:36px;font:600 13px/1.4 Arial,sans-serif;cursor:pointer;max-width:100%;overflow-wrap:anywhere;white-space:normal`
+    button.onclick = () => {
+      if (!disposed && root.parentNode && button.parentNode === links) run()
+    }
+    links.append(button)
+    return button
+  }
+  function follow(label: string, id: string) {
+    action(label, () => {
+      select(id)
+      controls.get(id)!.focus({ preventScroll: true })
+      center(id)
+    })
+  }
+  const highlighted = new Set<SVGGElement>()
+  function highlight(id: string) {
+    const group = controls.get(id)!
+    group.dataset.connected = ""
+    highlighted.add(group)
+  }
+  function related(id: string) {
+    if (options.hasDetail(id)) {
+      const open = action("Open detail", () => options.enter(id))
+      open.style.background = color.trace
+      open.style.color = color.board
+    }
+    const neighbors = neighborhood(diagram, id)
+    for (const node of neighbors.nodes) if (node.id !== id) highlight(node.id)
+    const captions = new Map<string, number>()
+    function caption(edge: Diagram["edges"][number]) {
+      const label = edge.label ?? edge.id
+      if (edge.from === edge.to) return "Loop · " + label
+      return (
+        (edge.from === id ? "To " + names.get(edge.to) : "From " + names.get(edge.from)) +
+        " · " +
+        label
+      )
+    }
+    for (const edge of neighbors.edges) {
+      const key = caption(edge)
+      captions.set(key, (captions.get(key) ?? 0) + 1)
+    }
+    for (const edge of neighbors.edges) {
+      highlight(edge.id)
+      if (edge.id === id) {
+        follow("From " + names.get(edge.from) + " · " + edge.from, edge.from)
+        follow("To " + names.get(edge.to) + " · " + edge.to, edge.to)
+        return
+      }
+      const key = caption(edge)
+      follow(captions.get(key)! > 1 ? key + " · " + edge.id : key, edge.id)
+    }
+  }
   function inspect() {
+    for (const group of highlighted) delete group.dataset.connected
+    highlighted.clear()
     rows.clear()
     details.replaceChildren()
+    links.replaceChildren()
+    if (selected !== null) {
+      related(selected)
+      const target = selected
+      const { saveTarget } = options
+      if (saveTarget) action("Save highlighted SVG", () => saveTarget(target))
+      const clear = action("Clear selection", clearSelection)
+      clear.style.color = color.muted
+      clear.style.borderColor = "transparent"
+      clear.style.background = "transparent"
+      clear.style.textDecoration = "underline"
+      clear.style.textUnderlineOffset = "3px"
+    }
+    links.style.marginTop = links.childElementCount ? "12px" : "0"
     const item = selected === null ? undefined : items.get(selected)
     name.textContent = item?.name ?? "Select a component or connection"
     description.textContent = item?.description ?? ""
@@ -222,7 +354,14 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
   // Move between component centers. Keep selection independent of keyboard focus.
   function moveFocus(id: string, key: string) {
     const source = diagram.nodes.find((node) => node.id === id)
-    if (!source) return false
+    if (!source) {
+      const edge = diagram.edges.find((item) => item.id === id)
+      if (!edge || !["ArrowLeft", "ArrowRight"].includes(key)) return false
+      const endpoint = key === "ArrowLeft" ? edge.from : edge.to
+      controls.get(endpoint)!.focus()
+      center(endpoint)
+      return true
+    }
     const [x, y] = source.at
     const horizontal = key === "ArrowLeft" || key === "ArrowRight"
     const sign = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1
@@ -258,6 +397,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     group.setAttribute("role", "button")
     group.setAttribute("tabindex", "0")
     group.setAttribute("aria-pressed", "false")
+    if (description) group.setAttribute("aria-description", description)
     const expandable = options.hasDetail(id)
     if (expandable) {
       group.dataset.detail = ""
@@ -271,7 +411,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       group.setAttribute("aria-keyshortcuts", "Enter Space Shift+Enter")
       group.setAttribute(
         "aria-description",
-        "Press Shift and Enter to inspect this service in place.",
+        (description + " Press Shift and Enter to inspect this service in place.").trim(),
       )
     }
     group.setAttribute("aria-label", title)
@@ -284,6 +424,15 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       "keydown",
       (event) => {
         if (event.altKey || event.ctrlKey || event.metaKey) return
+        if (event.key === "Home" || event.key === "End") {
+          const end = diagram.nodes.at(event.key === "Home" ? 0 : -1)
+          if (end) {
+            event.preventDefault()
+            controls.get(end.id)!.focus()
+            center(end.id)
+          }
+          return
+        }
         if (event.key.startsWith("Arrow") && moveFocus(id, event.key)) {
           event.preventDefault()
           return
@@ -344,7 +493,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     hit.setAttribute("opacity", "0")
     const corners = doc.createElementNS(ns, "path")
     corners.dataset.corners = ""
-    corners.setAttribute("d", "M-55 -41v-14h14M41 -55h14v14M55 82v14H41M-41 96h-14V82")
+    corners.setAttribute("d", cornerPath)
     corners.setAttribute("fill", "none")
     corners.setAttribute("stroke", color.text)
     corners.setAttribute("stroke-width", "2.5")
@@ -364,24 +513,33 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     const label = labels.get(edge.id)
     const hit = group.querySelector("path")!.cloneNode() as SVGPathElement
     hit.setAttribute("stroke", "transparent")
-    hit.setAttribute("stroke-width", "18")
+    hit.setAttribute("stroke-width", "24")
+    hit.setAttribute("vector-effect", "non-scaling-stroke")
     group.append(hit)
     if (label) {
       // The gap between protocol and value must be clickable too.
       const button = doc.createElementNS(ns, "g")
       const area = doc.createElementNS(ns, "rect")
-      area.setAttribute("x", String(Number(label.getAttribute("x")) - 34))
-      area.setAttribute("y", String(Number(label.getAttribute("y")) - 12))
-      area.setAttribute("width", "68")
-      area.setAttribute("height", edge.label && live.has(edge.id) ? "34" : "18")
+      const width = Math.max(68, textWidth(edge.label ?? "", 12) + 8)
+      area.setAttribute("x", String(Number(label.getAttribute("x")) - width / 2))
+      area.setAttribute("y", String(Number(label.getAttribute("y")) - 16))
+      area.setAttribute("width", String(width))
+      area.setAttribute("height", edge.label && live.has(edge.id) ? "40" : "24")
       area.setAttribute("fill", "transparent")
       button.dataset.edgeLabel = edge.id
       label.removeAttribute("data-edge-label")
       label.replaceWith(button)
       button.append(area, label)
-      button.addEventListener("click", () => select(selected === edge.id ? null : edge.id), {
-        signal: events.signal,
-      })
+      button.addEventListener(
+        "click",
+        () => {
+          group.focus({ preventScroll: true })
+          select(selected === edge.id ? null : edge.id)
+        },
+        {
+          signal: events.signal,
+        },
+      )
     }
     let slot: SVGTextContentElement | undefined = label
     if (label && edge.label && live.has(edge.id)) {
@@ -390,7 +548,13 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       slot.setAttribute("dy", "16")
       label.append(slot)
     }
-    connect(group, edge.id, `${edge.from} → ${edge.to}`, edge.label ?? edge.id, slot)
+    connect(
+      group,
+      edge.id,
+      `${edge.from} → ${edge.to}`,
+      edge.label ? edge.label + " · " + edge.id : edge.id,
+      slot,
+    )
   })
 
   // Resolve the target in diagram coordinates, even during a zoom transition.
@@ -398,9 +562,12 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     const group = id === null ? undefined : controls.get(id)
     if (disposed || !group) return false
     const box = group.getBBox()
-    const x = group.hasAttribute("data-node")
-      ? group.transform.baseVal.getItem(0).matrix.e
-      : box.x + box.width / 2
+    const label = id === null ? undefined : labels.get(id)
+    const x = label
+      ? Number(label.getAttribute("x"))
+      : group.hasAttribute("data-node")
+        ? group.transform.baseVal.getItem(0).matrix.e
+        : box.x + box.width / 2
     viewport.scrollLeft =
       (x * svg.clientWidth) / svg.viewBox.baseVal.width - viewport.clientWidth / 2
     return true
@@ -460,6 +627,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     destroy() {
       if (disposed) return
       disposed = true
+      links.replaceChildren()
       clearPulses()
       telemetry.stop()
       events.abort()

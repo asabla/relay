@@ -29,6 +29,7 @@ export type State = "unknown" | "nominal" | "warning" | "stale"
 export interface Reading {
   readonly binding: Binding
   state: State
+  observedAt?: number
   value?: number
   ageSeconds?: number
 }
@@ -45,6 +46,7 @@ export function createTelemetry(
   diagram: Diagram,
   bindings: readonly Binding[],
   changed: (reading: Reading) => void,
+  refreshed?: (reading: Reading) => void,
 ) {
   const targets = new Set([...diagram.nodes, ...diagram.edges].map((item) => item.id))
   const channels = new Map<string, Channel>()
@@ -105,6 +107,8 @@ export function createTelemetry(
           ? "warning"
           : "nominal"
       const ageSeconds = Math.floor(age / 1000)
+      const fresh = observedAt !== reading.observedAt
+      reading.observedAt = observedAt
       if (
         state !== reading.state ||
         value !== reading.value ||
@@ -114,7 +118,7 @@ export function createTelemetry(
         reading.state = state
         reading.ageSeconds = ageSeconds
         changed(reading)
-      }
+      } else if (fresh) refreshed?.(reading)
       delay = Math.min(delay, stale ? 1000 - (age % 1000) : staleAfterMs - age)
     }
     channel.timer = setTimeout(() => refresh(channel, observedAt, value), delay)

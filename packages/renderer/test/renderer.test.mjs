@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { defineDiagram, DiagramError } from "@relay/core"
-import { renderSvg } from "@relay/renderer"
+import { neighborhood, renderSvg } from "@relay/renderer"
 import { layout } from "../dist/layout.js"
 import { telemetry } from "../examples/telemetry.mjs"
 import { placeLabels } from "../dist/labels.js"
@@ -250,5 +250,39 @@ test("the span label clears the vertical branches of the collector", () => {
   for (const route of routes.filter((r) => ["metrics", "logs"].includes(r.edge.id))) {
     const turn = route.points[1]
     assert.ok(Math.abs(turn[0] - span.x) > 22)
+  }
+})
+test("SVG highlights exactly the selected neighbors in both themes", () => {
+  const d = diagram(
+    [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+    ],
+    [
+      [0, 1, "Read"],
+      [0, 1, "Write"],
+      [1, 2, "Write"],
+    ],
+  )
+  assert.deepEqual(
+    neighborhood(d, "e0").nodes.map((n) => n.id),
+    ["0", "1"],
+  )
+  assert.deepEqual(
+    neighborhood(d, "0").edges.map((e) => e.id),
+    ["e0", "e1"],
+  )
+  assert.throws(() => renderSvg(d, { target: "missing" }), RangeError)
+  for (const [theme, ink] of [
+    ["manual", "#bc4016"],
+    ["mission-control", "#ff7942"],
+  ]) {
+    const svg = renderSvg(d, { theme, target: "e0" })
+    assert.ok(svg.includes('data-edge="e0" fill="' + ink + '"'))
+    assert.ok(!svg.includes('data-edge="e1" fill="' + ink + '"'))
+    assert.match(svg, /<desc>Highlighted e0\./)
+    assert.ok(svg.includes('data-node="2"'))
+    assert.doesNotMatch(renderSvg(d, { theme }), /Highlighted/)
   }
 })

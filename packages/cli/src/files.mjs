@@ -38,6 +38,8 @@ export function readSource(input) {
       )
     throw error
   }
+  if (!text.trim())
+    throw new Problem("EMPTY", "The project is empty. Supply a project or run relay init.")
   try {
     return JSON.parse(text.replace(/^\uFEFF/, ""))
   } catch (error) {

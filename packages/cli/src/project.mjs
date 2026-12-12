@@ -1,7 +1,7 @@
 import { arrangeDiagram, DiagramError } from "@relay/core"
-import { inspectDiagram } from "@relay/renderer"
+import { inspectDiagram, neighborhood } from "@relay/renderer"
 import validate from "../dist/validate.mjs"
-import { search } from "./catalog.mjs"
+import { suggest } from "./catalog.mjs"
 
 export class Problem extends Error {
   constructor(code, message, path = "$", suggestions = []) {
@@ -21,7 +21,7 @@ function checkSchema(input) {
     const symbol = parts.reduce((value, key) => value[key], input)
     const suggestions =
       typeof symbol === "string" && symbol.trim()
-        ? search(symbol)
+        ? suggest(symbol)
             .slice(0, 5)
             .map((s) => s.id)
         : []
@@ -109,6 +109,75 @@ function checkLinks(views) {
       views[index].prefix + "id",
     )
   }
+}
+
+export function checkTarget(view, target) {
+  if (target === undefined) return
+  const ids = [...view.nodes, ...view.edges].map((item) => item.id)
+  if (!ids.includes(target))
+    throw new Problem(
+      "UNKNOWN_TARGET",
+      "Unknown target " + JSON.stringify(target) + " in " + view.id + ".",
+      "target",
+      ids.slice(0, 10),
+    )
+}
+
+export function describe({ project, source }, id, target) {
+  const view = findView(project, id)
+  checkTarget(view, target)
+  const views = [project, ...project.details].map(({ id, title, nodes, edges }) => ({
+    id,
+    title,
+    nodes: nodes.length,
+    edges: edges.length,
+  }))
+  const original = findView(source, id)
+  // Source nodes preserve deliberate pins without including generated positions.
+  const originals = new Map(original.nodes.map((node) => [node.id, node]))
+  const { nodes, edges } = target === undefined ? view : neighborhood(view, target)
+  return {
+    views,
+    id: view.id,
+    layout: {
+      mode: original.layout?.mode ?? "automatic",
+      direction: original.layout?.direction ?? "horizontal",
+    },
+    ...(target === undefined ? {} : { target }),
+    nodes: nodes.map((node) => originals.get(node.id)),
+    edges,
+  }
+}
+
+export function inspect({ project, issues }, view, target) {
+  if (view === undefined && target === undefined)
+    return { diagrams: 1 + project.details.length, issues }
+  const diagram = findView(project, view)
+  checkTarget(diagram, target)
+  const edges =
+    target === undefined
+      ? undefined
+      : new Set(neighborhood(diagram, target).edges.map((edge) => edge.id))
+  return {
+    diagrams: 1,
+    issues: issues.filter(
+      (issue) =>
+        issue.diagram === diagram.id && (!edges || issue.edges.some((id) => edges.has(id))),
+    ),
+  }
+}
+
+export function findView(project, id = project.id) {
+  const views = [project, ...(project.details ?? [])]
+  const view = views.find((view) => view.id === id)
+  if (!view)
+    throw new Problem(
+      "UNKNOWN_VIEW",
+      "Unknown diagram " + JSON.stringify(id) + ".",
+      "view",
+      views.map((v) => v.id),
+    )
+  return view
 }
 
 export function readProject(input) {

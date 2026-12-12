@@ -126,9 +126,25 @@ display.updateMany([
 ])
 ```
 
-Set `showNavigator` to enable **Find component**. The picker selects a node in the current diagram. **Fit** appears when the diagram is wider than its viewport. Select it again to return to the selected component at the usual scale.
+Set `showNavigator` to enable **Find component or link**. The picker selects a component or connection in the current diagram. Use the link ID to distinguish calls that share a protocol and endpoints. **Fit** appears when the diagram is wider than its viewport. Select it again to return to the selected component at the usual scale.
 
-Use Tab to reach connections and components. Use the arrow keys to move focus between components. Shift+Enter or Shift+click selects a service in place.
+Select a component to see its incoming and outgoing connections. Select a connection to inspect its endpoints. Use **Open detail** to enter a service from the selection panel. Each live reading shows its signal key and the observation time in UTC.
+
+Use **Save SVG** to download the open view. Call `display.exportSvg()` to get the same SVG as a string, or `display.exportSvg({ theme: "manual" })` for a light background. The export includes the title, descriptions and connection labels. It excludes other diagrams, controls and live values.
+
+Choose **Save highlighted SVG** in the selection panel to include the highlights. A selected component highlights its direct connections. A selected link highlights its endpoints. Other components stay visible. To select a target in code, use its ID in the current diagram.
+
+```ts
+const target = display.selected
+if (target !== null) {
+  const snapshot = display.exportSvg({ target, theme: "manual" })
+  console.log(snapshot)
+}
+```
+
+For a standalone export, pass the same `target` option to `renderSvg`. Use `neighborhood(diagram, target)` from `@relay/renderer` to get the corresponding nodes and edges. An unknown target throws a `RangeError`.
+
+Use Tab to reach connections and components. On a connection, press Left for the sender or Right for the receiver. Home and End focus the first and last components in definition order. Use the arrow keys to move focus between components. Shift+Enter or Shift+click selects a service in place.
 
 A corner arrow marks a service with a detail diagram. Click it or press Enter or Space to open it. Use the path above the diagram to return to any parent. Relay restores the selection, horizontal scroll position and keyboard focus. Escape clears a selection on a focused component or connection. Otherwise it returns one level.
 

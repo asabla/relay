@@ -545,3 +545,92 @@ test("arrows move focus without selecting and modified activation inspects in pl
   await page.keyboard.press("Escape")
   assert.equal(await current(), "DC-01")
 })
+test("inspect the latest observation and follow a connection by keyboard", async (t) => {
+  const page = await open(t)
+  await page.evaluate(async () => {
+    const { mount } = await import("@relay/renderer/browser")
+    const { station, decoder } = await import("/station.mjs")
+    const host = document.createElement("main")
+    host.id = "fixture"
+    document.body.prepend(host)
+    const display = mount(host, station, {
+      showNavigator: true,
+      details: [{ diagram: decoder }],
+      bindings: [
+        { target: "DC-01", key: "worker.p95", label: "P95", unit: "ms", staleAfterMs: 60000 },
+      ],
+    })
+    display.select("DC-01")
+    const sample = { key: "worker.p95", value: 481, unit: "ms", observedAt: Date.now() - 4000 }
+    display.update(sample)
+    display.update({ ...sample, observedAt: sample.observedAt + 1 })
+    window.expected = new Date(sample.observedAt + 1).toISOString()
+    window.svg = display.exportSvg({ theme: "manual" })
+  })
+  const host = page.locator("#fixture")
+  assert.equal(
+    await host.locator("time").getAttribute("datetime"),
+    await page.evaluate(() => window.expected),
+  )
+  const svg = await page.evaluate(() => window.svg)
+  assert.match(svg, /#f5f2e7/)
+  assert.doesNotMatch(svg, /481 ms|worker.p95|aria-pressed/)
+  assert.match(
+    await host.locator('[data-node="DC-01"]').getAttribute("aria-description"),
+    /compressed frames/,
+  )
+  const focus = () => host.locator(":focus").evaluate((el) => el.dataset.node ?? el.dataset.edge)
+  await host.getByRole("button", { name: /From Gateway/ }).click()
+  assert.equal(await focus(), "frames")
+  await page.keyboard.press("ArrowRight")
+  assert.equal(await focus(), "DC-01")
+  await page.keyboard.press("Home")
+  assert.equal(await focus(), "RX-01")
+  await page.keyboard.press("End")
+  assert.equal(await focus(), "UI-01")
+  await host.getByRole("button", { name: /To Decoder/ }).click()
+  assert.equal(await focus(), "DC-01")
+  await host.getByRole("button", { name: "Open detail", exact: true }).click()
+  assert.equal(await host.locator("svg").getAttribute("data-diagram"), "frame-decoder")
+  await host.locator('[data-node="DC-A"]').click()
+  await host.getByRole("button", { name: "Clear selection" }).press("Escape")
+  assert.equal(await focus(), "DC-A")
+  assert.equal(await host.locator("[data-node][aria-pressed=true]").count(), 0)
+})
+test("parallel protocols, loops and selection cleanup remain unambiguous", async (t) => {
+  const page = await open(t)
+  await page.evaluate(async () => {
+    const { mount } = await import("@relay/renderer/browser")
+    const { station } = await import("/station.mjs")
+    const host = document.createElement("main")
+    host.id = "fixture"
+    document.body.prepend(host)
+    const edge = station.edges[0]
+    const display = mount(
+      host,
+      {
+        ...station,
+        edges: [
+          edge,
+          { ...edge, id: "backup" },
+          { id: "loop", from: edge.from, to: edge.from, label: "Retry" },
+        ],
+      },
+      { showNavigator: true },
+    )
+    display.select(edge.from)
+  })
+  const host = page.locator("#fixture")
+  const buttons = host.locator("[data-related] button")
+  assert.equal(await buttons.filter({ hasText: "Loop · Retry" }).count(), 1)
+  assert.equal(await buttons.filter({ hasText: "UDP · link" }).count(), 1)
+  await buttons.filter({ hasText: "UDP · backup" }).click()
+  assert.equal(await host.locator("[data-edge][data-connected]").count(), 1)
+  assert.equal(await host.locator("[data-node][data-connected]").count(), 2)
+  assert.equal(
+    await host.locator("[data-edge][aria-pressed=true]").getAttribute("data-edge"),
+    "backup",
+  )
+  await host.getByRole("button", { name: "Clear selection" }).click()
+  assert.equal(await host.locator("[data-connected]").count(), 0)
+})

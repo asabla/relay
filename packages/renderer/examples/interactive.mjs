@@ -90,9 +90,14 @@ function prepareFlow() {
       index = first
       advance()
     }
+    const track = document.createElement("span")
+    track.setAttribute("aria-hidden", "true")
+    button.append(track)
     legs?.append(button)
     for (const id of edges) {
-      flow.push({ diagram, edge: diagram.edges.find((edge) => edge.id === id), button })
+      const segment = document.createElement("i")
+      track.append(segment)
+      flow.push({ diagram, edge: diagram.edges.find((edge) => edge.id === id), button, segment })
     }
   }
   if (legs) legs.hidden = current !== station
@@ -173,6 +178,10 @@ function advance() {
   display.center(edge.to)
   display.pulse(edge.id)
   for (const stage of legs?.children ?? []) stage.setAttribute("aria-pressed", stage === button)
+  // Position in the route, including jumps and the start of the next cycle.
+  flow.forEach(({ segment }, i) => {
+    segment.dataset.position = i === index - 1 ? "current" : i < index ? "past" : "ahead"
+  })
   step.textContent = `${index}/${flow.length} · ${edge.from} → ${edge.to}`
   if (hint) hint.textContent = edge.label + " · " + diagram.title
 }

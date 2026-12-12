@@ -35,19 +35,15 @@ export const infrastructure = {
     lamp(60, 64) +
     lamp(90, 64),
   ingress: ({ side, detail, trace, node }) =>
-    side("M45 13H99V83H45V62H55V73H89V23H55V34H45Z") +
-    detail("M62 29H82V67H62") +
-    trace("M16 22L39 48L16 74M16 48H75L64 37M75 48L64 59") +
-    node(16, 22, 7) +
-    node(16, 48, 7) +
-    node(16, 74, 7),
+    side("M48 11H104V85H48V69H88V27H48Z") +
+    detail("M96 20V76") +
+    trace("M12 48H74M60 34L74 48L60 62", 4) +
+    node(17, 48, 6),
   egress: ({ side, detail, trace, node }) =>
-    side("M21 13H75V34H65V23H31V73H65V62H75V83H21Z") +
-    detail("M58 29H38V67H58") +
-    trace("M45 48H104L96 40M104 48L96 56M78 48L104 21M78 48L104 75") +
-    node(45, 48, 6) +
-    node(104, 21, 7) +
-    node(104, 75, 7),
+    side("M72 11H16V85H72V69H32V27H72Z") +
+    detail("M24 20V76") +
+    trace("M46 48H108M94 34L108 48L94 62", 4) +
+    node(48, 48, 6),
   peering: ({ disc, detail, trace }) =>
     disc(34, 48, 27, "side") +
     disc(86, 48, 27, "side") +

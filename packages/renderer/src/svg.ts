@@ -1,3 +1,4 @@
+import { neighborhood } from "./focus.js"
 import { defineDiagram, type Diagram, type DiagramNode } from "@relay/core"
 import { layout, textWidth, type Point, type Route } from "./layout.js"
 import { placeLabels } from "./labels.js"
@@ -8,6 +9,11 @@ export type { Theme } from "./themes.js"
 
 export interface RenderOptions {
   readonly theme?: Theme
+}
+
+export interface SvgOptions extends RenderOptions {
+  /** Emphasize one component or connection and its direct relationships. */
+  readonly target?: string
 }
 
 function xml(value: string): string {
@@ -40,28 +46,40 @@ function palette(theme: Theme) {
   return themes[theme]
 }
 
-function nodeMarkup(node: DiagramNode, [x, y]: Point, color: Palette): string {
+export const cornerPath = "M-55 -41v-14h14M41 -55h14v14M55 82v14H41M-41 96h-14V82"
+
+function nodeMarkup(
+  node: DiagramNode,
+  [x, y]: Point,
+  color: Palette,
+  marked = false,
+  selected = false,
+): string {
   const name = xml(node.label)
   const id = xml(node.id)
+  const corners = marked
+    ? `<path d="${cornerPath}" stroke="${color.accent}" stroke-width="${selected ? 3 : 1.75}" fill="none"/>\n    `
+    : ""
   return `<g data-node="${id}" transform="translate(${x} ${y})">
     <title>${name}${node.description ? " — " + xml(node.description) : ""}</title>
-    ${drawSymbol(node.symbol, color)}
+    ${corners}${drawSymbol(node.symbol, color)}
     <text y="66" font-size="16" font-weight="bold">${name}</text>
     <text y="86" fill="${color.muted}" font-size="12" font-family="monospace">${id}</text>
   </g>`
 }
 
-function edgeMarkup({ edge, points }: Route, color: Palette): string {
+function edgeMarkup({ edge, points }: Route, color: Palette, marked = false): string {
+  const ink = marked ? color.accent : color.trace
   const [x, y] = points[0]!
   const [endX, endY] = points.at(-1)!
   const [prevX, prevY] = points.at(-2)!
   const angle = endY === prevY ? (endX > prevX ? 0 : 180) : endY > prevY ? 90 : -90
   const path = "M" + points.map((p) => p.join(" ")).join(" L")
-  return `<g data-edge="${xml(edge.id)}" fill="${color.trace}">
-    <title>${xml(edge.from)} → ${xml(edge.to)}</title>
+  return `<g data-edge="${xml(edge.id)}" fill="${ink}">
+    <title>${xml(edge.from)} → ${xml(edge.to)}${edge.label ? " · " + xml(edge.label) : ""}</title>
     <path d="${path}" fill="none" stroke="${color.background}" stroke-width="7"/>
-    <path d="${path}" fill="none" stroke="${color.trace}" stroke-width="1.75" stroke-linejoin="round"/>
-    <rect x="${x - 2.5}" y="${y - 2.5}" width="5" height="5" fill="${color.background}" stroke="${color.trace}" stroke-width="1.5"/>
+    <path d="${path}" fill="none" stroke="${ink}" stroke-width="${marked ? 3 : 1.75}" stroke-linejoin="round"/>
+    <rect x="${x - 2.5}" y="${y - 2.5}" width="5" height="5" fill="${color.background}" stroke="${ink}" stroke-width="1.5"/>
     <path d="M0 0L-9 -4.5V4.5Z" transform="translate(${endX} ${endY}) rotate(${angle})"/>
   </g>`
 }
@@ -70,18 +88,39 @@ function grid(width: number, height: number, color: Palette) {
   // Bound the SVG size even for diagrams with very sparse grids.
   const step = Math.max(24, Math.ceil(Math.max(width, height) / 200))
   const lines = []
-  for (let x = (width / 2) % step; x < width; x += step) lines.push(`M${x} 56V${height}`)
-  for (let y = 56 + step; y < height; y += step) lines.push(`M0 ${y}H${width}`)
-  return `<path d="${lines.join("")}" stroke="${color.grid}" stroke-opacity=".22"/>
-    <path d="M16 76h10m-5 -5v10M${width - 26} 76h10m-5 -5v10M16 ${height - 20}h10m-5 -5v10M${width - 26} ${height - 20}h10m-5 -5v10" stroke="${color.muted}" stroke-opacity=".7"/>`
+  const ticks = []
+  const cx = width / 2
+  const cy = (height + 56) / 2
+  // Register the major divisions against the centre of the plotting area.
+  for (let i = -Math.floor(cx / step); i <= cx / step; i++) {
+    const x = cx + i * step
+    lines.push(`M${x} 56V${height}`)
+    if (x < 32 || x > width - 32) continue
+    const length = i % 5 === 0 ? 9 : 4
+    ticks.push(`M${x} 56v${length}M${x} ${height}v-${length}`)
+  }
+  const rows = Math.floor((cy - 56) / step)
+  for (let i = -rows; i <= rows; i++) {
+    const y = cy + i * step
+    lines.push(`M0 ${y}H${width}`)
+    if (y < 88 || y > height - 32) continue
+    const length = i % 5 === 0 ? 9 : 4
+    ticks.push(`M0 ${y}h${length}M${width} ${y}h-${length}`)
+  }
+  return `<g aria-hidden="true" fill="none">
+    <path d="${lines.join("")}" stroke="${color.grid}" stroke-opacity=".27"/>
+    <path d="${ticks.join("")}" stroke="${color.muted}" stroke-opacity=".6"/>
+    <path d="M10 79v-13h13M${width - 23} 66h13v13M10 ${height - 23}v13h13M${width - 23} ${height - 10}h13v-13" stroke="${color.muted}" stroke-width="1.5"/>
+    <path d="M${cx - 5} 56h10l-5 7ZM${cx - 5} ${height}h10l-5 -7Z" fill="${color.accent}"/>
+  </g>`
 }
 
 /** Produce a self-contained SVG without accessing the DOM or a telemetry source. */
 export function renderSvg(
   input: Diagram,
-  { theme = "mission-control" }: RenderOptions = {},
+  { theme = "mission-control", target }: SvgOptions = {},
 ): string {
-  return draw(defineDiagram(input), theme)
+  return draw(defineDiagram(input), theme, undefined, target)
 }
 
 export function diagramCounts(diagram: Diagram) {
@@ -99,23 +138,35 @@ function titleBlock(diagram: Diagram, width: number, color: Palette) {
   const id = xml(diagram.id)
   return `<rect width="100%" height="56" fill="${color.header}"/>
   <path d="M0 56H${width}" stroke="${color.grid}"/>
-  <path d="M22 37l7 -18h6l-7 18Zm9 0 7 -18h6l-7 18Zm9 0 7 -18h6l-7 18Z" fill="${color.accent}"/>
+  <path d="M22 38l7 -20h6l-7 20Z" fill="${color.stripe}"/>
+  <path d="M31 38l7 -20h6l-7 20Z" fill="${color.accent}"/>
+  <path d="M40 38l7 -20h6l-7 20Z" fill="${color.gold}"/>
   <text x="66" y="35" font-size="20" font-weight="bold">${title}</text>
   ${showCounts ? `<text x="${keyX - 18}" y="33" font-family="monospace" font-size="12" fill="${color.muted}" text-anchor="end">${counts}</text>` : ""}
-  <path d="M${keyX} 0v56" stroke="${color.grid}"/>
-  <text x="${keyX + idWidth / 2}" y="33" font-family="monospace" font-weight="bold" font-size="13" text-anchor="middle">${id}</text>`
+  <path d="M${keyX} 12H${width - 12}v32H${keyX + 6}l-6 -6Z" fill="${color.text}"/>
+  <text x="${keyX + (idWidth - 12) / 2}" y="33" fill="${color.background}" font-family="monospace" font-weight="bold" font-size="13" text-anchor="middle">${id}</text>`
 }
 
 // Reserve space for live edge readings before placing any components.
-export function draw(diagram: Diagram, theme: Theme, live?: ReadonlySet<string>): string {
+export function draw(
+  diagram: Diagram,
+  theme: Theme,
+  live?: ReadonlySet<string>,
+  target?: string,
+): string {
+  const focused = target === undefined ? undefined : neighborhood(diagram, target)
+  const marked = new Set(focused ? [...focused.nodes, ...focused.edges].map((item) => item.id) : [])
   const color = palette(theme)
   const { width, height, centers, routes, halfWidth } = layout(diagram)
   const labels = placeLabels(routes, centers, halfWidth, width, height, live)
+  // Paint emphasized connections last so that they stay visible at crossings.
+  if (focused) routes.sort((a, b) => Number(marked.has(a.edge.id)) - Number(marked.has(b.edge.id)))
   // Mounted views put the title in the fixed path bar, outside the scrolling SVG.
   const offset = live ? 56 : 0
   const title = xml(diagram.title)
   const id = xml(diagram.id)
   const description = [
+    ...(target === undefined ? [] : ["Highlighted " + target]),
     ...diagram.nodes.map((n) => `${n.id}: ${n.label}${n.description ? " — " + n.description : ""}`),
     ...diagram.edges.map((e) => `${e.from} → ${e.to}${e.label ? " (" + e.label + ")" : ""}`),
   ].join(". ")
@@ -126,8 +177,8 @@ export function draw(diagram: Diagram, theme: Theme, live?: ReadonlySet<string>)
   ${grid(width, height, color)}
   ${live ? "" : titleBlock(diagram, width, color)}
   <g text-anchor="middle">
-    ${routes.map((r) => edgeMarkup(r, color)).join("\n    ")}
-    ${diagram.nodes.map((n) => nodeMarkup(n, centers.get(n.id)!, color)).join("\n    ")}
+    ${routes.map((r) => edgeMarkup(r, color, marked.has(r.edge.id))).join("\n    ")}
+    ${diagram.nodes.map((n) => nodeMarkup(n, centers.get(n.id)!, color, marked.has(n.id), n.id === target)).join("\n    ")}
     ${labels.map(({ x, y, text, id }) => `<text${live ? ` data-edge-label="${xml(id)}"` : ""} x="${x}" y="${y}" font-size="12" font-family="monospace" fill="${color.muted}" stroke="${color.background}" stroke-width="5" paint-order="stroke">${xml(text)}</text>`).join("\n    ")}
   </g>
 </svg>`

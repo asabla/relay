@@ -1,5 +1,5 @@
 import { defineDiagram, DiagramError, type Diagram } from "@relay/core"
-import { diagramCounts, type RenderOptions } from "./svg.js"
+import { renderSvg, diagramCounts, type RenderOptions, type SvgOptions } from "./svg.js"
 import type { Binding, Sample, Source } from "./telemetry.js"
 import { themes } from "./themes.js"
 import { createView, type View } from "./view.js"
@@ -26,6 +26,8 @@ export interface Display {
   /** Diagram IDs in order from the root to the current view. */
   readonly path: readonly string[]
   readonly selected: string | null
+  /** Export static artwork without live readings. Supply a target to highlight a component or link. */
+  exportSvg(options?: SvgOptions): string
   /** Scroll the current view horizontally to a node or edge. Defaults to the selection. */
   center(target?: string): boolean
   /** Cancel connection highlights without cancelling navigation. */
@@ -78,6 +80,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       bindings,
       hasDetail: (id) => linked.has(id),
       enter: open,
+      ...(options.showNavigator ? { saveTarget: download } : {}),
       onSelect: (id) => onSelect?.(id, diagram.id),
     })
     views.set(diagram.id, view)
@@ -98,24 +101,40 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   const palette = themes[theme]
   nav.dataset.relayPath = ""
   nav.style.cssText = `
-    display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;
-    padding:9px 16px;min-height:30px;box-sizing:content-box;
+    display:flex;align-items:center;gap:8px clamp(6px,1vw,14px);flex-wrap:wrap;
+    padding:9px clamp(8px,2vw,16px);min-height:30px;box-sizing:content-box;
     background:${palette.header};color:${palette.text};border-bottom:1px solid ${palette.grid};
     font:13px monospace;overflow-wrap:anywhere;container-type:inline-size
   `
+  nav.style.setProperty("--relay-focus", palette.accent)
   const mark = doc.createElement("i")
-  mark.style.cssText = `width:22px;height:16px;transform:skewX(-23deg);background:repeating-linear-gradient(90deg,${palette.accent} 0 5px,transparent 5px 8px)`
+  mark.style.cssText = `flex:none;width:21px;height:16px;transform:skewX(-20deg);
+    background:linear-gradient(90deg,${palette.stripe} 5px,transparent 5px 8px,${palette.accent} 8px 13px,transparent 13px 16px,${palette.gold} 16px)`
   const title = doc.createElement("strong")
-  title.style.cssText = "font:700 17px Arial,sans-serif;margin-right:auto"
+  title.setAttribute("aria-current", "page")
+  title.style.cssText =
+    "font:700 17px Arial,sans-serif;margin-right:auto;min-width:0;max-width:100%"
   const counts = doc.createElement("span")
   counts.dataset.counts = ""
   counts.style.cssText = `font:11px monospace;color:${palette.muted}`
   const identifier = doc.createElement("span")
   identifier.dataset.identifier = ""
-  identifier.style.cssText = `font:bold 12px monospace;border-left:1px solid ${palette.grid};padding:6px 0 6px 14px`
+  identifier.style.cssText = `font:bold 12px monospace;padding:6px 9px;
+    background:${palette.text};color:${palette.background};clip-path:polygon(0 0,100% 0,100% 100%,5px 100%,0 calc(100% - 5px))`
   const picker = doc.createElement("select")
   const fit = doc.createElement("button")
+  const save = doc.createElement("button")
   let observer: ResizeObserver | undefined
+  function download(target?: string) {
+    const link = doc.createElement("a")
+    const svg = display.exportSvg(target === undefined ? {} : { target })
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }))
+    const name = target === undefined ? active.diagram.id : active.diagram.id + "-" + target
+    link.href = url
+    link.download = (name.replace(/[^a-zA-Z0-9_-]+/g, "-") || "diagram") + ".svg"
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
   function updateFit() {
     fit.hidden =
       !active.root.hasAttribute("data-fit") &&
@@ -123,15 +142,20 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   }
   if (options.showNavigator) {
     observer = new ResizeObserver(updateFit)
-    picker.setAttribute("aria-label", "Find component")
+    picker.setAttribute("aria-label", "Find component or link")
     fit.type = "button"
     fit.textContent = "Fit"
     fit.setAttribute("aria-label", "Fit diagram to width")
     fit.setAttribute("aria-pressed", "false")
     fit.title = "Fit diagram to width"
-    const style = `border:1px solid ${palette.muted};border-radius:2px;background:${palette.board};color:${palette.text};font:600 12px Arial,sans-serif;cursor:pointer;min-height:32px;padding:4px 8px`
-    picker.style.cssText = style + ";max-width:155px"
+    const style = `border:1px solid ${palette.muted};border-radius:2px;background:${palette.board};color:${palette.text};font:600 12px Arial,sans-serif;cursor:pointer;min-height:36px;padding:4px 8px`
+    picker.style.cssText = style + ";max-width:min(100%,196px);min-width:0"
     fit.style.cssText = style
+    save.style.cssText = style
+    save.type = "button"
+    save.textContent = "Save SVG"
+    save.title = "Save this diagram without live readings"
+    save.onclick = () => download()
     picker.onchange = () => {
       const id = picker.value
       picker.selectedIndex = 0
@@ -158,7 +182,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     stack.forEach(({ view: parent }, i) => {
       const button = doc.createElement("button")
       button.type = "button"
-      button.style.cssText = `padding:6px 0;background:none;border:0;color:${palette.trace};font:inherit;cursor:pointer`
+      button.style.cssText = `padding:6px 0;max-width:100%;overflow-wrap:anywhere;white-space:normal;background:none;border:0;color:${palette.trace};font:inherit;cursor:pointer`
       button.textContent = "‹ " + parent.diagram.title
       button.onclick = () => returnTo(i)
       nav.append(button)
@@ -169,19 +193,34 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     nav.append(title)
     if (options.showNavigator) {
       const placeholder = doc.createElement("option")
-      placeholder.textContent = "Find component"
+      placeholder.textContent = "Find component or link"
       placeholder.value = ""
-      picker.replaceChildren(placeholder)
+      const components = doc.createElement("optgroup")
+      components.label = "Components"
+      picker.replaceChildren(placeholder, components)
       for (const node of view.diagram.nodes) {
         const option = doc.createElement("option")
         option.value = node.id
         option.textContent = node.label + " · " + node.id
-        picker.append(option)
+        components.append(option)
+      }
+      if (view.diagram.edges.length) {
+        const connections = doc.createElement("optgroup")
+        connections.label = "Connections"
+        for (const edge of view.diagram.edges) {
+          const option = doc.createElement("option")
+          option.value = edge.id
+          option.textContent = [edge.from + " → " + edge.to, edge.label, edge.id]
+            .filter(Boolean)
+            .join(" · ")
+          connections.append(option)
+        }
+        picker.append(connections)
       }
       active.fitWidth(fit.getAttribute("aria-pressed") === "true")
       observer?.disconnect()
       observer?.observe(active.viewport)
-      nav.append(picker, fit)
+      nav.append(picker, fit, save)
     } else nav.append(counts)
     nav.append(identifier)
     wrapper.replaceChildren(nav, active.root)
@@ -219,7 +258,8 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     const { view, node, scroll } = stack[index]!
     stack.length = index
     show(view)
-    view.viewport.scrollLeft = scroll
+    if (view.root.hasAttribute("data-fit")) view.viewport.scrollLeft = 0
+    else view.viewport.scrollLeft = scroll
     const control = view.controls.get(node)!
     control.focus({ preventScroll: true })
     const box = control.getBoundingClientRect()
@@ -240,6 +280,9 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   const display: Display = {
     get path() {
       return [...stack.map(({ view }) => view.diagram.id), active.diagram.id]
+    },
+    exportSvg(options = {}) {
+      return renderSvg(active.diagram, { ...options, theme: options.theme ?? theme })
     },
     center(target) {
       return active.center(target)
@@ -276,7 +319,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       for (const view of views.values()) view.destroy()
       nav.replaceChildren()
       observer?.disconnect()
-      picker.onchange = fit.onclick = null
+      picker.onchange = fit.onclick = save.onclick = null
       wrapper.onkeydown = null
       wrapper.remove()
       if (mounts.get(host) === display) mounts.delete(host)

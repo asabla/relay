@@ -9,6 +9,10 @@ npm run preview:pages
 
 Open [the showcase](http://127.0.0.1:8080/relay/). The preview serves only the generated site. The four views use relative URLs so the same files work at the project path on GitHub Pages. The simulator generates its data locally. Use `npm run demo:otel` separately to test an OpenTelemetry sender.
 
+## Follow a frame
+
+Choose **Play** on the system map. Each segment above a stage represents one connection. The taller orange segment marks the current step. The counter shows the step number and the source and destination IDs. Select **Decode** to pause at the first worker, then use **Step** to compare the two workers. **Slow decode** moves the latency reading past the white limit marker.
+
 ## Inspect an export
 
 Open [the pipeline diagram](http://127.0.0.1:8080/relay/exports.html#diagram=telemetry&theme=manual) or [the collector symbol](http://127.0.0.1:8080/relay/symbols.html#symbol=collector&theme=manual). The URL records your selection and theme. You can also link to a [symbol category](http://127.0.0.1:8080/relay/symbols.html#group=Pipelines). Filter by category and search by ID, name or keyword. Try `k8s`, `DLQ` or `OTLP`. Search text stays local. Without JavaScript, the symbol grid opens individual mission control SVGs and the diagram page lists both themes.
