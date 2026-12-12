@@ -24,10 +24,24 @@ function icon(d) {
   return `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`
 }
 
+// Keep the lettering as paths so the mark also works offline.
+const wordmark = `<svg aria-hidden="true" width="158" height="48" viewBox="0 0 158 48">
+  <circle cx="24" cy="24" r="17" fill="#ff6d36"/>
+  <path d="M8 29h32M10 33h28M13 37h22" stroke="#142327" stroke-width="2"/>
+  <g transform="rotate(-32 24 24)" fill="none">
+    <path d="M6 17.5C-14 21 1 32 24 32S62 21 42 17.5" stroke="#142327" stroke-width="5"/>
+    <path d="M6 17.5C-14 21 1 32 24 32S62 21 42 17.5" stroke="currentColor" stroke-width="2"/>
+  </g>
+  <path d="M39 2l1.2 4.8L45 8l-4.8 1.2L39 14l-1.2-4.8L33 8l4.8-1.2Z" fill="currentColor"/>
+  <g transform="translate(57 14) skewX(-11)" stroke="currentColor" fill="none" stroke-width="4.6">
+    <path d="M0 21V2H11a5 5 0 010 10H6l10 9M38 2H25q-3 0-3 4v9q0 4 3 4h13M22 10.5h14M44 0v15q0 4 4 4h10M61 21l8-18q1-2 2 0l8 18M79 0l9 12 9-12M88 12v9"/>
+  </g>
+</svg>`
+
 function header(active) {
   return `<div class="mast" role="banner">
     <div class="bar">
-      <a class="wordmark" href="./" aria-label="Relay home"><i></i>RELAY</a>
+      <a class="wordmark" href="./" aria-label="Relay home">${wordmark}</a>
       <nav aria-label="Showcase">${modes
         .map(
           ([mode, url, label, path], index) =>

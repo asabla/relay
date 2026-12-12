@@ -101,14 +101,15 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   const palette = themes[theme]
   nav.dataset.relayPath = ""
   nav.style.cssText = `
-    display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;
-    padding:9px 16px;min-height:30px;box-sizing:content-box;
+    display:flex;align-items:center;gap:8px clamp(6px,1vw,14px);flex-wrap:wrap;
+    padding:9px clamp(8px,2vw,16px);min-height:30px;box-sizing:content-box;
     background:${palette.header};color:${palette.text};border-bottom:1px solid ${palette.grid};
     font:13px monospace;overflow-wrap:anywhere;container-type:inline-size
   `
   nav.style.setProperty("--relay-focus", palette.accent)
   const mark = doc.createElement("i")
-  mark.style.cssText = `width:22px;height:16px;transform:skewX(-23deg);background:repeating-linear-gradient(90deg,${palette.accent} 0 5px,transparent 5px 8px)`
+  mark.style.cssText = `flex:none;width:21px;height:16px;transform:skewX(-20deg);
+    background:linear-gradient(90deg,${palette.stripe} 5px,transparent 5px 8px,${palette.accent} 8px 13px,transparent 13px 16px,${palette.gold} 16px)`
   const title = doc.createElement("strong")
   title.setAttribute("aria-current", "page")
   title.style.cssText =
@@ -118,7 +119,8 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   counts.style.cssText = `font:11px monospace;color:${palette.muted}`
   const identifier = doc.createElement("span")
   identifier.dataset.identifier = ""
-  identifier.style.cssText = `font:bold 12px monospace;border-left:1px solid ${palette.grid};padding:6px 0 6px 14px`
+  identifier.style.cssText = `font:bold 12px monospace;padding:6px 9px;
+    background:${palette.text};color:${palette.background};clip-path:polygon(0 0,100% 0,100% 100%,5px 100%,0 calc(100% - 5px))`
   const picker = doc.createElement("select")
   const fit = doc.createElement("button")
   const save = doc.createElement("button")

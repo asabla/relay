@@ -184,6 +184,25 @@ test("mobile navigation keeps overflow inside the diagrams", async (t) => {
   }
 })
 
+test("scale markers stay at the configured limits in both warning directions", async (t) => {
+  const page = await open(t)
+  for (const [id, marker, fraction] of [
+    ["DC-01", "[data-threshold]", 200 / 500],
+    ["ST-01", "[data-lower]", 900 / 1200],
+  ]) {
+    await page.getByRole("combobox", { name: "Find component or link" }).selectOption(id)
+    const scale = page.locator("[data-scale]")
+    await scale.waitFor()
+    const { left, height } = await page.locator(marker).evaluate((element) => {
+      const style = getComputedStyle(element, "::before")
+      return { left: parseFloat(style.left), height: parseFloat(style.height) }
+    })
+    const bounds = await scale.boundingBox()
+    assert.ok(Math.abs(left - bounds.width * fraction) < 1)
+    assert.ok(height > bounds.height)
+  }
+})
+
 test("pausing preserves the scenario and sample age across views", async (t) => {
   const page = await open(t)
   await page.clock.install()
@@ -251,21 +270,34 @@ test("the guided route loops across both services and keeps keyboard control", a
   await page.clock.pauseAt(new Date("2026-01-01T10:00:01Z"))
   const step = page.locator("#step")
   const pause = page.locator("#pause")
+  const segments = page.locator("#legs i")
+  async function checkPosition(position) {
+    const states = await segments.evaluateAll((items) => items.map((i) => i.dataset.position))
+    assert.equal(states.filter((s) => s === "current").length, 1)
+    assert.equal(states.indexOf("current"), position - 1)
+    assert.ok(states.slice(0, position - 1).every((s) => s === "past"))
+    assert.ok(states.slice(position).every((s) => s === "ahead"))
+  }
+  assert.equal(await segments.count(), 12)
   await page.locator("#play").click()
   await page.clock.runFor(1500)
+  await checkPosition(2)
   assert.match(await step.innerText(), /2\/12 · GW-IN/)
   assert.equal(await page.locator("[data-relay-path] strong").innerText(), "Frame gateway")
   assert.ok(await pause.evaluate((button) => document.activeElement === button))
   await page.clock.runFor(7000)
+  await checkPosition(7)
   assert.match(await step.innerText(), /7\/12 · DC-IN → DC-B/)
   assert.equal(await page.locator("[data-relay-path] strong").innerText(), "Frame decoder")
   await page.clock.runFor(8400)
+  await checkPosition(1)
   assert.match(await step.innerText(), /1\/12 · RX-01/)
   await pause.click()
   const stopped = await step.innerText()
   await page.clock.runFor(3000)
   assert.equal(await step.innerText(), stopped)
   await page.locator("#legs button", { hasText: "Decode" }).click()
+  await checkPosition(6)
   assert.match(await step.innerText(), /6\/12/)
   await page.locator('[data-view="decoder"]').click()
   await page.locator("#play").click()

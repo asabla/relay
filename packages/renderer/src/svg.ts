@@ -88,10 +88,31 @@ function grid(width: number, height: number, color: Palette) {
   // Bound the SVG size even for diagrams with very sparse grids.
   const step = Math.max(24, Math.ceil(Math.max(width, height) / 200))
   const lines = []
-  for (let x = (width / 2) % step; x < width; x += step) lines.push(`M${x} 56V${height}`)
-  for (let y = 56 + step; y < height; y += step) lines.push(`M0 ${y}H${width}`)
-  return `<path d="${lines.join("")}" stroke="${color.grid}" stroke-opacity=".22"/>
-    <path d="M16 76h10m-5 -5v10M${width - 26} 76h10m-5 -5v10M16 ${height - 20}h10m-5 -5v10M${width - 26} ${height - 20}h10m-5 -5v10" stroke="${color.muted}" stroke-opacity=".7"/>`
+  const ticks = []
+  const cx = width / 2
+  const cy = (height + 56) / 2
+  // Register the major divisions against the centre of the plotting area.
+  for (let i = -Math.floor(cx / step); i <= cx / step; i++) {
+    const x = cx + i * step
+    lines.push(`M${x} 56V${height}`)
+    if (x < 32 || x > width - 32) continue
+    const length = i % 5 === 0 ? 9 : 4
+    ticks.push(`M${x} 56v${length}M${x} ${height}v-${length}`)
+  }
+  const rows = Math.floor((cy - 56) / step)
+  for (let i = -rows; i <= rows; i++) {
+    const y = cy + i * step
+    lines.push(`M0 ${y}H${width}`)
+    if (y < 88 || y > height - 32) continue
+    const length = i % 5 === 0 ? 9 : 4
+    ticks.push(`M0 ${y}h${length}M${width} ${y}h-${length}`)
+  }
+  return `<g aria-hidden="true" fill="none">
+    <path d="${lines.join("")}" stroke="${color.grid}" stroke-opacity=".27"/>
+    <path d="${ticks.join("")}" stroke="${color.muted}" stroke-opacity=".6"/>
+    <path d="M10 79v-13h13M${width - 23} 66h13v13M10 ${height - 23}v13h13M${width - 23} ${height - 10}h13v-13" stroke="${color.muted}" stroke-width="1.5"/>
+    <path d="M${cx - 5} 56h10l-5 7ZM${cx - 5} ${height}h10l-5 -7Z" fill="${color.accent}"/>
+  </g>`
 }
 
 /** Produce a self-contained SVG without accessing the DOM or a telemetry source. */
@@ -117,11 +138,13 @@ function titleBlock(diagram: Diagram, width: number, color: Palette) {
   const id = xml(diagram.id)
   return `<rect width="100%" height="56" fill="${color.header}"/>
   <path d="M0 56H${width}" stroke="${color.grid}"/>
-  <path d="M22 37l7 -18h6l-7 18Zm9 0 7 -18h6l-7 18Zm9 0 7 -18h6l-7 18Z" fill="${color.accent}"/>
+  <path d="M22 38l7 -20h6l-7 20Z" fill="${color.stripe}"/>
+  <path d="M31 38l7 -20h6l-7 20Z" fill="${color.accent}"/>
+  <path d="M40 38l7 -20h6l-7 20Z" fill="${color.gold}"/>
   <text x="66" y="35" font-size="20" font-weight="bold">${title}</text>
   ${showCounts ? `<text x="${keyX - 18}" y="33" font-family="monospace" font-size="12" fill="${color.muted}" text-anchor="end">${counts}</text>` : ""}
-  <path d="M${keyX} 0v56" stroke="${color.grid}"/>
-  <text x="${keyX + idWidth / 2}" y="33" font-family="monospace" font-weight="bold" font-size="13" text-anchor="middle">${id}</text>`
+  <path d="M${keyX} 12H${width - 12}v32H${keyX + 6}l-6 -6Z" fill="${color.text}"/>
+  <text x="${keyX + (idWidth - 12) / 2}" y="33" fill="${color.background}" font-family="monospace" font-weight="bold" font-size="13" text-anchor="middle">${id}</text>`
 }
 
 // Reserve space for live edge readings before placing any components.

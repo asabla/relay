@@ -83,7 +83,14 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
   const style = doc.createElement("style")
   style.textContent = `
     @container (max-width:640px) { [data-relay-path] [data-counts] { display:none } }
-    @container (max-width:275px) { [data-relay-path] [data-identifier] { display:none } }
+    @container (max-width:540px) {
+      [data-relay-path] [aria-current] ~ :is(button,select) { order:1 }
+      [data-relay-path] select { flex:1 1 144px }
+    }
+    @container (max-width:300px) {
+      [data-relay-path] [data-identifier] { display:none }
+      [data-relay-path] [aria-current] ~ :is(button,select) { padding-inline:4px !important }
+    }
     [data-relay] [role=button], [data-relay] [data-edge-label] { cursor:pointer }
     [data-relay-path] :focus-visible, [data-relay] :focus-visible { outline:3px solid var(--relay-focus);outline-offset:2px }
     @media (forced-colors:active) {
@@ -96,17 +103,19 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     [data-relay] [data-node][data-state=warning] > [data-corners] { stroke:var(--relay-warning) }
     [data-relay] [data-limit] { color:var(--relay-muted);margin-inline-start:.6em }
     [data-relay] [data-scale]:not([hidden]) {
-      display:block;position:relative;height:5px;margin:6px 0 21px;
-      font:11px/28px monospace;letter-spacing:0;
-      background:linear-gradient(to right,currentColor var(--level),var(--relay-grid) var(--level));
+      display:block;position:relative;height:8px;margin:10px 0 23px;
+      font:11px/34px monospace;letter-spacing:0;
+      background:
+        repeating-linear-gradient(to right,transparent 0 calc(5% - 1px),${color.header} calc(5% - 1px) 5%),
+        linear-gradient(to right,currentColor var(--level),var(--relay-grid) var(--level));
     }
     [data-relay] [data-threshold]::before, [data-relay] [data-lower]::before {
       content:"";position:absolute;left:var(--threshold);top:-4px;
-      height:13px;border-left:2px solid var(--relay-text)
+      height:16px;border-left:2px solid var(--relay-text);box-shadow:0 0 0 1px ${color.background}
     }
     [data-relay] [data-lower]::before { left:var(--lower) }
     [data-relay] [data-scale]::after {
-      content:attr(data-max);position:absolute;right:0;top:8px;
+      content:attr(data-max);position:absolute;right:0;top:11px;
       font:11px monospace;letter-spacing:0;text-transform:none;color:var(--relay-muted)
     }
     [data-relay] [data-edge][data-connected] {fill:var(--relay-focus)}
