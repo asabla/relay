@@ -85,7 +85,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       bindings,
       hasDetail: (id) => linked.has(id),
       enter: open,
-      ...(options.showNavigator ? { saveTarget: download } : {}),
+      ...(options.showNavigator && !options.explorer ? { saveTarget: download } : {}),
       onSelect: (id) => {
         explorer?.update()
         onSelect?.(id, diagram.id)
@@ -228,10 +228,10 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       if (!options.explorer) active.fitWidth(fit.getAttribute("aria-pressed") === "true")
       observer?.disconnect()
       observer?.observe(active.viewport)
-      if (options.explorer) nav.append(picker, save)
-      else nav.append(picker, fit, save)
-    } else nav.append(counts)
-    nav.append(identifier)
+      if (!options.explorer) nav.append(picker, fit, save)
+    } else if (!options.explorer) nav.append(counts)
+    if (!options.explorer) nav.append(identifier)
+    if (explorer) nav.append(explorer.bar)
     wrapper.replaceChildren(nav, active.root)
     explorer?.changed()
   }
@@ -357,8 +357,16 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     mounts.get(host)?.destroy()
     host.replaceChildren(wrapper)
     if (options.explorer) {
-      explorer = createExplorer(display, views, input.id, palette, options.explorer === "links")
-      host.prepend(explorer.bar)
+      explorer = createExplorer(
+        display,
+        views,
+        input.id,
+        palette,
+        options.explorer === "links",
+        options.showNavigator ? download : undefined,
+      )
+      if (options.showNavigator) explorer.more.prepend(picker)
+      nav.append(explorer.bar)
       explorer.restore?.()
     }
     mounts.set(host, display)

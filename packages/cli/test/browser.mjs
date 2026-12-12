@@ -48,6 +48,9 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
     await page.locator("[data-edge][aria-pressed=true]").getAttribute("data-edge"),
     "edge-3",
   )
+  const tools = page.getByRole("button", { name: "Map tools" })
+  assert.equal(await tools.getAttribute("aria-expanded"), "false")
+  await tools.click()
   const marked = page.waitForEvent("download")
   await page.getByRole("button", { name: "Save highlighted SVG" }).click()
   const highlighted = await marked
@@ -93,11 +96,14 @@ test("standalone links restore nested selections without a server", async (t) =>
   await p.goto(pathToFileURL(file).href)
   await p.locator('[data-node="ORD"]').click()
   await p.locator('[data-node="VAL"]').click()
+  const tools = p.getByRole("button", { name: "Map tools" })
+  await tools.click()
   await p.getByRole("button", { name: "Link to view" }).click()
   const url = await p.getByLabel("View address").inputValue()
   await p.goto("about:blank")
   await p.goto(url)
   await p.locator('[data-node="VAL"][aria-pressed=true]').waitFor()
+  await tools.click()
   await p.getByRole("button", { name: "Previous selection" }).click()
   await p.locator('[data-node="ORD"]').waitFor()
 })

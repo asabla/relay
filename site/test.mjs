@@ -545,6 +545,8 @@ test("flight lab edits, searches, navigates, rewinds and separates demo readings
   await search.fill("validator")
   await search.press("Enter")
   await host.locator('[data-node="VAL"][aria-pressed=true]').waitFor()
+  const tools = p.getByRole("button", { name: "Map tools" })
+  await tools.click()
   await p.getByRole("button", { name: "Previous selection" }).click()
   await host.locator('[data-node="ORD"][aria-pressed=true]').waitFor()
   await p.getByRole("button", { name: "Next selection" }).click()
@@ -557,10 +559,15 @@ test("flight lab edits, searches, navigates, rewinds and separates demo readings
   assert.ok((await width()) > initial)
   await p.getByRole("button", { name: "Fit selection" }).click()
   await p.getByRole("button", { name: "Overview" }).click()
+  await p.keyboard.press("Escape")
+  assert.equal(await tools.getAttribute("aria-expanded"), "false")
+  assert.equal(await host.locator("svg").getAttribute("data-diagram"), "order-internals")
+  await p.getByRole("button", { name: "Edit", exact: true }).click()
   await p.locator("#caption").fill("Inspection")
   await p.locator("#apply").click()
   assert.match(await host.locator('[data-node="VAL"]').textContent(), /Inspection/)
   await p.locator("#undo").click()
+  await p.locator("#filters summary").click()
   await p.locator("#request").selectOption({ index: 20 })
   await p.locator("#filter-log").fill("WARN")
   assert.equal(await p.locator("#waterfall button").count(), 3)
@@ -570,13 +577,12 @@ test("flight lab edits, searches, navigates, rewinds and separates demo readings
   assert.equal(await p.locator("#waterfall button").count(), 0)
   assert.equal(await p.locator("#evidence-log").textContent(), "")
   const upload = async (id, value) =>
-    p
-      .locator(id)
-      .setInputFiles({
-        name: "local.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(JSON.stringify(value)),
-      })
+    p.locator(id).setInputFiles({
+      name: "local.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(value)),
+    })
+  await p.getByRole("button", { name: "Project", exact: true }).click()
   await upload("#project-file", {
     version: "1.0",
     id: "app",
@@ -611,4 +617,30 @@ test("the lab opens on the selected service on a narrow phone and loops the demo
   assert.equal(await page.locator("#playback").textContent(), "Pause")
   await page.locator("#playback").click()
   assert.equal(await page.locator("#playback").textContent(), "Play")
+})
+
+test("the lab keeps editing, files and map tools out of the default reading view", async (t) => {
+  const page = await open(t, "lab.html", {
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  })
+  const edit = page.getByRole("button", { name: "Edit", exact: true })
+  const files = page.getByRole("button", { name: "Project", exact: true })
+  for (const id of ["#edit", "#files", "#source", "#request", "#filter-log", "[data-more]"])
+    assert.ok(await page.locator(id).isHidden())
+  assert.ok(await page.getByRole("searchbox", { name: "Search all views" }).isVisible())
+  assert.ok(await page.locator("#waterfall button").first().isVisible())
+  assert.ok((await page.locator('[aria-label="Map viewport"]').boundingBox()).y < 330)
+  await files.press("Enter")
+  assert.ok(await page.locator("#open-project").evaluate((el) => el === document.activeElement))
+  await edit.press("Space")
+  assert.ok(await page.locator("#files").isHidden())
+  await page.locator("#caption").press("Escape")
+  assert.ok(await edit.evaluate((el) => el === document.activeElement))
+  assert.ok(await page.locator("#edit").isHidden())
+  for (const kind of ["dial", "segments", "scope"]) {
+    await page.locator("#instrument").selectOption(kind)
+    assert.equal(await page.locator("#meters svg").count(), 1)
+    assert.match(await page.locator("#meters svg").getAttribute("aria-label"), /438 ms/)
+  }
 })

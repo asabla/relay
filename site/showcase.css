@@ -496,10 +496,17 @@ body.map [data-reading] + [data-reading] b { font-size:20px }
 }
 
 /* Flight lab */
-.lab .housing { padding-top:0 }
+.lab .heading { padding-block:16px;gap:8px }
+.lab .heading button[aria-expanded]::after { content:" ▾" / "" }
+.lab .heading button[aria-expanded=true]::after { content:" ▴" / "" }
+.lab .heading button[aria-expanded=true] { background:var(--ink);color:var(--paper) }
+.lab :is(#files,#edit) { padding:14px; margin-bottom:16px; background:var(--metal);border:1px solid var(--edge);border-radius:4px }
+.lab #files p { font:13px Arial,sans-serif; margin:0 }
+.lab #files details[open] { margin-bottom:16px }
+.lab #files details summary, #record summary { cursor:pointer }
+.lab #files details summary:focus-visible, #record summary:focus-visible { outline:2px solid currentColor }
+.lab #edit .lab-keys label { flex:1 1 124px }
 .lab-keys { display:flex; flex-wrap:wrap; gap:8px; align-items:end }
-.lab .housing>.lab-keys { padding:13px 0 }
-.lab .housing>.lab-keys label { flex:1 1 124px }
 .lab :where(.lab-keys,#source,#record) :is(button,input,select,textarea) {
   color:inherit; background:var(--paper); border:1px solid #71817e;
   min-height:36px; border-radius:2px; padding:6px 10px; font:600 13px Arial,sans-serif; min-width:0; max-width:100%;
@@ -516,11 +523,15 @@ body.map [data-reading] + [data-reading] b { font-size:20px }
 #record #seek { width:100%; margin:0; accent-color:var(--trace); padding:0; cursor:pointer }
 #record .lab-keys { align-items:center; justify-content:space-between }
 #record #playback { background:var(--trace); color:var(--screen); min-width:72px }
-#record #meters { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; margin:10px 0 14px }
-#meters svg { width:100%; height:auto; border:1px solid var(--line) }
-#meters svg:first-child { grid-column:1/-1 }
+#record .signal-line { display:flex; gap:7px; margin:14px 0 8px }
+#record #signal { flex:1 }
+#record #meters { margin:8px 0 16px }
+#meters svg { display:block;width:100%;height:auto;border:1px solid var(--line) }
+#record #filters { margin:12px 0; border-top:1px solid var(--line); padding-top:14px }
+#filters summary { font-weight:bold; color:var(--trace) }
+#record[data-empty] > :not(h2,#origin) { display:none }
+#record #origin { margin:0 }
 #workspace #drawing { min-width:0; align-self:start }
-#drawing [data-explorer]~div { min-width:0 }
 #record #waterfall { max-height:310px; overflow:auto }
 #waterfall button { display:grid; grid-template-columns:43% minmax(0,1fr) auto; gap:6px; width:100%; text-align:left; align-items:center; margin-bottom:3px; outline-offset:-3px }
 #waterfall button[aria-pressed=true] { border-color:var(--trace) }
@@ -534,12 +545,10 @@ body.map [data-reading] + [data-reading] b { font-size:20px }
 @media(max-width:980px) {
   #workspace { grid-template-columns:100% }
   #record { border-left:0; border-top:1px solid var(--line) }
-  #record #meters { grid-template-columns:repeat(3,minmax(0,1fr)) }
-  #meters svg:first-child { grid-column:auto }
+  #record #meters { max-width:360px; margin-inline:auto }
 }
 @media(max-width:630px) {
-  #record #meters { grid-template-columns:repeat(2,minmax(0,1fr)) }
-  #meters svg:first-child { grid-column:1/-1 }
+
   .bar nav { gap:0 }
   .bar nav a { padding-inline:2px }
   .lab main .lab-keys { gap:6px }
@@ -551,5 +560,12 @@ body.map [data-reading] + [data-reading] b { font-size:20px }
 
 .lab main #drawing [data-explorer] :is(button,input,select) { font-size:12px }
 #drawing [data-explorer] input::placeholder,#filter-log::placeholder { color:inherit; opacity:.8 }
-#drawing [data-explorer] canvas { width:96px; height:42px }
+#drawing [data-related] button:not(:first-child) { background:none!important; border-color:transparent!important; padding-inline:4px!important }
+#drawing [data-related] button:hover { text-decoration:underline }
+.lab .readout { justify-content:center }
+@media (max-width:480px) {
+  .lab .heading h1 { font-size:23px }
+  .lab .housing { padding:6px 6px 0 }
+  .lab .heading button { padding-inline:6px }
+}
 #record #meters svg text { letter-spacing:0 }

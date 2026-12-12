@@ -10,19 +10,21 @@ npm run preview:pages
 
 The recorder starts a loopback receiver, sends three requests with the OpenTelemetry SDK and closes the receiver. It delays Worker B on the second request. Each run creates a directory under `dist/recordings` with a database, a diagram and a JSON recording.
 
-1. Open [Flight lab](http://127.0.0.1:8080/relay/lab.html). Use **Open project** to select `station.relay.json`.
+1. Open [Flight lab](http://127.0.0.1:8080/relay/lab.html). Choose **Project**, then **Open project**. Select `station.relay.json`.
 2. Use **Load history** to select `station.history.json` from the same directory. The browser reads the two files locally. Each file can contain up to 5 MB.
-3. Under **Request**, select the second trace ID. Select **decode.worker_b** in the waterfall. Relay opens the decoder and selects Worker B. Check its warning and compare the width of the two worker spans.
+3. Expand **Latest request** and select the second trace ID under **Request**. Select **decode.worker_b** in the waterfall. Relay opens the decoder and selects Worker B. Check its warning and compare the width of the two worker spans.
 4. Drag the playback control to the start. Only completed spans and available readings appear. Select **Play** to advance. The request selector keeps the chosen trace in view. **Latest request** follows the latest completed span.
-5. Select **Drawing with notes** to download the current view. **Save project** saves the editable diagram. Store the recording separately. Check the log text before you share a recording.
+5. Open **Project** and select **Drawing with notes** to download the current view. **Save project** saves the editable diagram. Store the recording separately. Check the log text before you share a recording.
+
+Choose **Trend**, **Dial** or **Level** beside the signal to change how the reading appears. Use **Edit** to change the selected component. Press Escape in either panel to close it.
 
 The built-in demo repeats until paused. An imported recording stops at the last event. The lab accepts [Relay snapshots](../packages/otlp#read-a-recording) with `samples` and `spans`. Give each route the ID of its diagram component or connection. Use unique IDs across views for direct navigation. When an ID occurs more than once, Relay prefers the current view. It will not guess between two other views.
 
 ## Navigate an offline export
 
-Open a CLI HTML export. Search all reachable views by label, ID, zone or connection. Press Enter to open the first result. Select a component and choose **Upstream** for callers or **Downstream** for dependencies. The arrows return to earlier and later selections. **Link to view** selects an address that restores the view and selection. The recipient needs access to the same HTML file. A local file address works only on a machine with that path.
+Open a CLI HTML export. Search all reachable views by label, ID, zone or connection. Press Enter to open the first result. Select a component, open **Map tools** and choose **Upstream** for callers or **Downstream** for dependencies. The arrows in **Map tools** return to earlier and later selections. Press Escape within the tools to close them. **Link to view** selects an address that restores the view and selection. The recipient needs access to the same HTML file. A local file address works only on a machine with that path.
 
-Drag the grid to pan. Click the minimap to move to another region. Pinch or use Alt and the mouse wheel to zoom. With the viewport focused, use + and - to zoom and 0 for an overview. **Fit selection** centers the selected item.
+Drag the grid to pan. Open **Map tools** and click the minimap to move to another region. Pinch or use Alt and the mouse wheel to zoom. With the viewport focused, use + and - to zoom and 0 for an overview. **Fit selection** centers the selected item.
 
 ## Arrange and print a map
 

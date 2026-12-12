@@ -12,59 +12,113 @@ export function createExplorer(
   root: string,
   c: Palette,
   links: boolean,
+  download?: (target?: string) => void,
 ) {
   const current = () => views.get(display.diagramId)!
   const doc = current().root.ownerDocument
   const win = doc.defaultView!
   const events = new AbortController()
   const signal = events.signal
-  const bar = doc.createElement("section")
-  bar.setAttribute("aria-label", "Explore system")
+  const bar = doc.createElement("div")
   bar.dataset.explorer = ""
-  bar.style.cssText = `background:${c.background};color:${c.text};font:13px monospace;display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:10px 14px;border-bottom:1px solid ${c.grid}`
+  bar.style.display = "contents"
   bar.style.setProperty("--explorer-edge", c.shade)
-  bar.style.setProperty("--explorer-panel", c.header)
+  bar.style.setProperty("--explorer-panel", c.background)
   bar.style.setProperty("--explorer-trace", c.trace)
-  bar.style.setProperty("--explorer-accent", c.accent)
   bar.innerHTML = `<style>
- [data-explorer] :is(button,input,select){min-height:34px;max-width:100%;border:1px solid var(--explorer-edge);background:var(--explorer-panel);color:inherit;padding:5px 9px;border-radius:2px;font:600 13px Arial,sans-serif}
+ [data-explorer] :is(button,input,select){box-sizing:border-box;min-height:36px;max-width:100%;border:1px solid var(--explorer-edge);background:var(--explorer-panel);color:inherit;padding:5px 9px;border-radius:2px;font:600 13px Arial,sans-serif}
  [data-explorer] button{cursor:pointer}
- [data-explorer] button:enabled:hover{border-color:var(--explorer-trace);color:var(--explorer-trace)}
+ [data-explorer] button:is([aria-expanded=true],:enabled:hover){border-color:var(--explorer-trace);color:var(--explorer-trace)}
  [data-explorer] :disabled{opacity:.55;cursor:default}
- [data-explorer] :focus-visible{outline:2px solid var(--explorer-accent);outline-offset:2px}
- [data-explorer] input{min-width:0;flex:1 1 152px}
+ [data-explorer] input{min-width:0;flex:1}
  [data-explorer] select{min-width:0}
  [data-explorer] canvas{display:block;width:120px;height:52px}
  [data-explorer] button:has(canvas){padding:0;margin-left:auto}
  [data-explorer] input::placeholder{color:inherit;opacity:.8}
+ [data-explorer] :is([data-main],[data-more]:not([hidden])){display:flex;align-items:center;gap:7px;min-width:0}
+ [data-explorer] [data-main]{flex:1 1 345px;max-width:410px}
+ [data-explorer] [data-main] button{min-width:36px}
+ [data-explorer] [data-main] button:last-child::after{content:" ▾" / ""}
+ [data-explorer] [data-main] button[aria-expanded=true]::after{content:" ▴" / ""}
+ [data-explorer] [data-more]{flex:1 1 100%;flex-wrap:wrap;border-top:1px solid var(--explorer-edge);padding-top:8px}
  [data-explorer] [role=status]{flex-basis:100%;overflow-wrap:anywhere}
  [data-explorer] [role=status]:empty{display:none}
- [data-explorer] ~ div [data-faded]{opacity:.25}
- [data-explorer] ~ div [data-faded]:is(:focus,:hover){opacity:1}
+ [data-explorer] [data-results]{flex:1 1 100%}
+ @container (max-width:460px){
+   [data-explorer] [data-main]{max-width:none;flex-basis:100%;gap:4px}
+   [data-explorer] [data-main] button{padding-inline:6px}
+   [data-explorer] output{display:none}
+ }
+ @container (max-width:305px){
+   [data-explorer] [data-main] input{font-size:12px;padding-inline:4px}
+   [data-explorer] [data-main] button:last-child::after{content:none}
+ }
+ [data-relay] [data-faded]{opacity:.25}
+ [data-relay] [data-faded]:is(:focus,:hover){opacity:1}
  </style>
- <button type="button" aria-label="Previous selection">←</button><button type="button" aria-label="Next selection">→</button>
- <input type="search" placeholder="Search all views" aria-label="Search all views">
- <select aria-label="Search results" hidden></select>
- <select aria-label="Dependency direction"><option value="">All connections</option><option value="upstream">Upstream</option><option value="downstream">Downstream</option></select>
- <button type="button" aria-label="Zoom out">−</button><output>100%</output><button type="button" aria-label="Zoom in">+</button>
- <button type="button">Overview</button><button type="button">Fit selection</button>
- <button type="button" title="Click to pan. Use arrow keys on the map for keyboard navigation." aria-label="Center map"><canvas width="240" height="104" aria-hidden="true"></canvas></button>
+ <div data-main>
+   <input type="search" placeholder="Search" aria-label="Search all views" title="Search all views">
+   <button type="button" data-out aria-label="Zoom out">−</button><output>100%</output><button type="button" data-in aria-label="Zoom in">+</button>
+   <button type="button" aria-expanded="false">Map tools</button>
+ </div>
+ <select aria-label="Search results" data-results hidden></select>
+ <div data-more hidden>
+   <button type="button" data-prev aria-label="Previous selection" title="Previous selection">←</button>
+   <button type="button" data-next aria-label="Next selection" title="Next selection">→</button>
+   <select aria-label="Dependency direction"><option value="">All connections</option><option value="upstream">Upstream</option><option value="downstream">Downstream</option></select>
+   <button type="button" data-overview>Overview</button><button type="button" data-fit>Fit selection</button>
+   <button type="button" title="Click to pan. Use arrow keys on the map for keyboard navigation." aria-label="Center map"><canvas width="240" height="104" aria-hidden="true"></canvas></button>
+ </div>
  <span role="status"></span>`
-  const buttons = bar.querySelectorAll("button")
-  const prev = buttons.item(0),
-    next = buttons.item(1),
-    out = buttons.item(2),
-    plus = buttons.item(3),
-    overview = buttons.item(4),
-    fit = buttons.item(5),
-    mini = buttons.item(6)
+  const button = (selector: string) => bar.querySelector<HTMLButtonElement>(selector)!
+  const prev = button("[data-prev]"),
+    next = button("[data-next]")
+  const out = button("[data-out]"),
+    plus = button("[data-in]")
+  const overview = button("[data-overview]"),
+    fit = button("[data-fit]")
+  const toggle = button("[aria-expanded]")
+  const more = bar.querySelector<HTMLElement>("[data-more]")!
   const canvas = bar.querySelector("canvas")!
+  const mini = canvas.closest("button")!
   const ctx = canvas.getContext("2d")!
   const status = bar.querySelector<HTMLElement>("[role=status]")!
   const label = bar.querySelector("output")!
   const input = bar.querySelector("input")!
   const results = bar.querySelector("select")!
-  const mode = bar.querySelectorAll("select")[1]!
+  const mode = more.querySelector("select")!
+  toggle.onclick = () => {
+    more.hidden = !more.hidden
+    toggle.setAttribute("aria-expanded", String(!more.hidden))
+    if (!more.hidden) map()
+  }
+  bar.onkeydown = (event) => {
+    if (event.key !== "Escape") return
+    if (input.value) {
+      input.value = ""
+      results.hidden = true
+      input.focus()
+      update()
+    } else if (!more.hidden) {
+      toggle.click()
+      toggle.focus()
+    } else return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  const highlighted = doc.createElement("button")
+  if (download) {
+    const save = doc.createElement("button")
+    save.type = highlighted.type = "button"
+    save.textContent = "Save SVG"
+    highlighted.textContent = "Save highlighted SVG"
+    save.onclick = () => download()
+    highlighted.onclick = () => {
+      if (display.selected) download(display.selected)
+    }
+    more.insertBefore(save, mini)
+    more.insertBefore(highlighted, mini)
+  }
   const paths = new Map<string, string[]>([[root, []]])
   for (const [id, path] of paths) {
     for (const n of views.get(id)!.diagram.nodes)
@@ -96,6 +150,8 @@ export function createExplorer(
     const box = svg().viewBox.baseVal
     const x = canvas.width / box.width,
       y = canvas.height / box.height
+    label.value = Math.round((100 * svg().clientWidth) / Math.max(1, v.clientWidth)) + "%"
+    if (more.hidden) return
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.fillStyle = c.grid
     ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -120,7 +176,6 @@ export function createExplorer(
       Math.max(3, v.clientWidth * sx - 2),
       Math.max(3, v.clientHeight * sy - 2),
     )
-    label.value = Math.round((100 * svg().clientWidth) / Math.max(1, v.clientWidth)) + "%"
   }
   function zoom(width: number, ax = 0.5, ay = 0.5) {
     const v = current().viewport,
@@ -156,8 +211,9 @@ export function createExplorer(
     for (const el of svg().querySelectorAll<SVGElement>("[data-edge-label]"))
       el.toggleAttribute("data-faded", !!focus && !ids.has(el.dataset.edgeLabel!))
     status.textContent = focus
-      ? `${focus.nodes.length} components · ${focus.edges.length} connections`
+      ? `${mode.selectedOptions[0]!.text} · ${focus.nodes.length} components · ${focus.edges.length} connections`
       : ""
+    highlighted.hidden = !selected
     fit.disabled = mode.disabled = !selected
     if (
       !restoring &&
@@ -201,9 +257,12 @@ export function createExplorer(
       results.append(option)
     }
     results.hidden = !matches.length
-    status.textContent = term
-      ? matches.length + " matches" + (matches.length > 80 ? " · First 80 shown" : "")
-      : ""
+    if (term)
+      status.textContent =
+        matches.length +
+        (matches.length === 1 ? " match" : " matches") +
+        (matches.length > 80 ? " · First 80 shown" : "")
+    else update()
     const choose = () => {
       const hit = matches[Math.max(0, results.selectedIndex - 1)]
       if (hit) {
@@ -252,8 +311,8 @@ export function createExplorer(
     const address = doc.createElement("input")
     address.setAttribute("aria-label", "View address")
     address.readOnly = address.hidden = true
-    bar.insertBefore(share, mini)
-    bar.append(address)
+    more.insertBefore(share, mini)
+    more.append(address)
     share.onclick = () => {
       const url = new URL(win.location.href)
       url.hash = "relay=" + encodeURIComponent(JSON.stringify(history[cursor]))
@@ -386,6 +445,7 @@ export function createExplorer(
   changed()
   return {
     bar,
+    more,
     update,
     changed,
     restore,

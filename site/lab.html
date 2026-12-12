@@ -1,21 +1,31 @@
 <main>
   <div class="heading">
-    <div>
-      <h1>Flight lab</h1>
-      <p>
-        Explore a system, edit its components and replay a local recording. Files stay in this
-        browser.
-      </p>
+    <h1>Flight lab</h1>
+    <div class="lab-keys">
+      <button aria-controls="files" aria-expanded="false">Project</button>
+      <button aria-controls="edit" aria-expanded="false">Edit</button>
     </div>
+  </div>
+  <div id="files" hidden>
     <div class="lab-keys">
       <button id="open-project">Open project</button>
       <input id="project-file" type="file" accept=".json" hidden />
+
+      <button id="open-data">Load history</button>
+      <input id="data-file" type="file" accept=".json" hidden />
+      <button id="sample">Reset demo</button>
       <button id="save-project">Save project</button>
       <button id="notes">Drawing with notes</button>
     </div>
+    <details id="source">
+      <summary>Project source</summary>
+      <textarea id="editor" aria-label="Project JSON" spellcheck="false"></textarea>
+      <button id="compile">Validate and draw</button>
+      <button id="reload">Revert text</button>
+    </details>
+    <p>Project files and recordings stay in this browser.</p>
   </div>
-  <div id="problem" role="alert"></div>
-  <div class="housing">
+  <div id="edit" hidden>
     <div class="lab-keys">
       <label>
         Component
@@ -36,49 +46,47 @@
       <button id="apply">Apply</button>
       <button id="undo" disabled>Undo</button>
     </div>
+  </div>
+  <div id="problem" role="alert"></div>
+  <div class="housing">
     <div id="workspace">
       <div id="drawing"></div>
       <aside id="record">
         <h2>Flight recorder</h2>
-        <div class="lab-keys">
-          <button id="open-data">Load history</button>
-          <input id="data-file" type="file" accept=".json" hidden />
-          <button id="sample">Reset demo</button>
-        </div>
         <p id="origin"></p>
-        <label>
-          Signal
-          <select id="signal"></select>
-        </label>
+        <div class="signal-line">
+          <select aria-label="Signal" id="signal"></select>
+          <select aria-label="Instrument" id="instrument">
+            <option value="scope">Trend</option>
+            <option value="dial">Dial</option>
+            <option value="segments">Level</option>
+          </select>
+        </div>
         <div id="meters"></div>
         <div class="lab-keys">
           <button id="playback">Play</button>
           <output id="timestamp" for="seek"></output>
         </div>
         <input id="seek" type="range" min="0" step="1" aria-label="Playback position" />
-        <label>
-          Request
-          <select id="request"></select>
-        </label>
-        <label>
-          Log filter
-          <input type="search" id="filter-log" placeholder="Severity or message" />
-        </label>
+        <details id="filters">
+          <summary>Trace filters</summary>
+          <label>
+            Request
+            <select id="request"></select>
+          </label>
+          <label>
+            Log filter
+            <input type="search" id="filter-log" placeholder="Severity or message" />
+          </label>
+        </details>
         <div id="waterfall"></div>
         <div id="evidence-log" role="status"></div>
       </aside>
     </div>
     <div class="readout">
       <span id="summary"></span>
-      <span>Alt + wheel to zoom · Drag the grid to pan</span>
     </div>
   </div>
-  <details id="source">
-    <summary>Project source</summary>
-    <textarea id="editor" aria-label="Project JSON" spellcheck="false"></textarea>
-    <button id="compile">Validate and draw</button>
-    <button id="reload">Revert text</button>
-  </details>
   <noscript>Enable JavaScript to run the lab.</noscript>
 </main>
 <script type="module" src="./lab.js"></script>

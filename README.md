@@ -22,7 +22,7 @@ npm run relay -- init --template microservices
 npm run relay -- render architecture.relay.json -o architecture.html
 ```
 
-Open `architecture.html` in a browser. Use **Find component or link** to inspect **Order service** and see the calls to the database and broker. Select **Open detail** to see how a request moves through the validator and transaction worker. Select **Checkout platform** to return.
+Open `architecture.html` in a browser. Search for `ORD` and press Enter to inspect **Order service** and see its connections to the database and broker. Select **Open detail** to see how a request moves through the validator and transaction worker. Select **Checkout platform** to return.
 
 ### Modify the map and export an image
 
@@ -49,7 +49,7 @@ node packages/cli/dist/relay.mjs discover . -o packages.relay.json
 node packages/cli/dist/relay.mjs render packages.relay.json -o packages.html
 ```
 
-Open `packages.html`, search for a package and choose **Downstream** to see its dependencies. Use a trace export to map observed service calls. See [discovery](packages/cli#discover-a-system) for supported inputs.
+Open `packages.html`, search for a package and choose **Map tools** then **Downstream** to see its dependencies. Use a trace export to map observed service calls. See [discovery](packages/cli#discover-a-system) for supported inputs.
 
 Run `npm run preview:pages` and open [Flight lab](http://127.0.0.1:8080/relay/lab.html). Select **insert** to inspect the slow database call. [Record your own example, embed an explorer or prepare local packages](docs/exploration.md).
 

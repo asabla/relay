@@ -79,6 +79,28 @@ function save(filename, text, type) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
+// Keep the workspace visible while a project or edit panel is open.
+const panels = document.querySelectorAll(".lab .heading button[aria-controls]")
+function showPanel(active) {
+  for (const button of panels) {
+    button.setAttribute("aria-expanded", String(active === button))
+    el(button.getAttribute("aria-controls")).hidden = active !== button
+  }
+}
+for (const button of panels) {
+  const panel = el(button.getAttribute("aria-controls"))
+  button.onclick = () => {
+    showPanel(panel.hidden ? button : null)
+    if (!panel.hidden) panel.querySelector("button,select").focus()
+  }
+  panel.onkeydown = (event) => {
+    if (event.key === "Escape") {
+      showPanel(null)
+      button.focus()
+    }
+  }
+}
+
 function fields() {
   const view = findView(source, display.diagramId)
   const item = view.nodes.find((n) => n.id === el("component").value)
@@ -171,6 +193,7 @@ function load(dataSet, demo = false) {
   last = times.reduce((a, b) => Math.max(a, b))
   stop()
   data = dataSet
+  el("record").removeAttribute("data-empty")
   el("playback").disabled = seek.disabled = first === last
   signal.replaceChildren(...Array.from(units, ([key, unit]) => option(key + " · " + unit, key)))
   if (units.has(display.selected)) signal.value = display.selected
@@ -200,23 +223,16 @@ function meters() {
   const points = values.map((s) => s.value)
   const min = Math.min(0, ...points),
     max = Math.max(data === fixture ? 500 : 1, ...points)
-  box.innerHTML = [
-    ["scope", "RECENT SAMPLES"],
-    ["dial", "AT CURSOR"],
-    ["segments", "LEVEL"],
-  ]
-    .map(([kind, label]) =>
-      renderInstrument({
-        kind,
-        label,
-        values: points,
-        unit,
-        min,
-        max,
-        warningAbove: data === fixture ? 200 : undefined,
-      }),
-    )
-    .join("")
+  const kind = el("instrument").value
+  box.innerHTML = renderInstrument({
+    kind,
+    label: { scope: "RECENT SAMPLES", dial: "AT CURSOR", segments: "LEVEL" }[kind],
+    values: points,
+    unit,
+    min,
+    max,
+    warningAbove: data === fixture ? 200 : undefined,
+  })
 }
 // Keep a local selection when an ID is reused. Otherwise only follow a unique match.
 function inspectSpan(key) {
@@ -247,6 +263,9 @@ function paint() {
       ?.traceId
   const spans = snapshot.spans.filter((s) => s.traceId === id)
   const filter = el("filter-log").value.trim().toLowerCase()
+  const filters = el("filters")
+  filters.querySelector("summary").textContent =
+    (request.value ? "Pinned request" : "Latest request") + (filter ? " · Filtered" : "")
   const area = el("waterfall")
   area.replaceChildren()
   el("evidence-log").textContent = ""
@@ -296,7 +315,8 @@ function detach() {
   request.replaceChildren()
   el("timestamp").textContent = ""
   el("meters").replaceChildren()
-  el("origin").textContent = "Load a local recording for this project."
+  el("record").dataset.empty = ""
+  el("origin").textContent = "Choose Project and Load history to replay a recording."
   el("waterfall").replaceChildren()
   el("evidence-log").textContent = ""
 }
@@ -370,7 +390,7 @@ seek.oninput = () => {
   stop()
   paint()
 }
-signal.onchange = meters
+signal.onchange = el("instrument").onchange = meters
 el("filter-log").oninput = paint
 request.onchange = () => {
   stop()
