@@ -8,6 +8,7 @@ const assets = new Set([
   "/live.mjs",
   "/signals.mjs",
   "/station.mjs",
+  "/viewport.mjs",
   "/simulation.css",
   "/console.mjs",
   "/mission.mjs",

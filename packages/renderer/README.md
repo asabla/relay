@@ -25,7 +25,7 @@ The default theme is `mission-control`. Both themes use the same positions and c
 ## Authoring
 
 - Assign one component to each occupied grid cell. Use `at: [column, row]` to control the layout. Column numbers increase to the right. Row numbers increase downwards.
-- Choose a symbol from `antenna`, `server`, `processor`, `storage`, `queue` and `monitor`. Other names use a generic module.
+- Choose a symbol from `antenna`, `server`, `processor`, `storage`, `queue`, `monitor` and `external`. Other names use a generic module.
 - Use short labels and put additional information in the node description. The SVG contains a title and a description of the components and connections. Node descriptions also appear in the node titles.
 - A square marks the sender. An arrow points to the recipient. The renderer routes connections around intervening components. A crossing does not join two connections.
 - `renderSvg` produces a static image. A detail reference only enables navigation when the browser host supplies the matching diagram.
@@ -49,7 +49,7 @@ const decoder = defineDiagram({
 
 const latency = {
   key: "decode.p95", label: "P95 latency", unit: "ms",
-  warningAbove: 200, staleAfterMs: 30_000,
+  warningAbove: 200, scaleMax: 500, staleAfterMs: 30_000,
 }
 const display = mount(document.getElementById("map")!, diagram, {
   bindings: [{ ...latency, target: "decoder" }],
@@ -76,6 +76,8 @@ A corner arrow marks a service with a detail diagram. Click it or press Enter or
 ## Bind measurements
 
 Bind a numeric key to a node or edge. The first binding appears on the map. The selection panel shows all bindings. The state starts as unknown. A fresh value is nominal unless it exceeds `warningAbove`. At `staleAfterMs`, Relay marks the last value as stale and shows its age.
+
+Set `scaleMax` to a positive finite number to show a scale from zero to that value in the selection panel. A marker indicates `warningAbove` when it falls within the scale. Relay hides the bar for stale, missing or out-of-range samples. The numeric value remains visible when available.
 
 Use `update(sample)` or pass a `source` to `mount`. Relay calls `source.subscribe(emit)` once for all bound diagrams, including hidden views. Return a function that stops the feed. The manual theme ignores telemetry.
 

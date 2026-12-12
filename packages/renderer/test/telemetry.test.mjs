@@ -123,6 +123,9 @@ test("invalid binding definitions identify the offending field", () => {
     ["key", " "],
     ["label", null],
     ["warningAbove", NaN],
+    ["scaleMax", Infinity],
+    ["scaleMax", 0],
+    ["scaleMax", -5],
     ["staleAfterMs", 0],
     ["staleAfterMs", 1.5],
   ]) {

@@ -90,6 +90,7 @@ test("a silent source expires without moving the diagram or losing selection", a
           label: "P95 latency",
           unit: "ms",
           warningAbove: 200,
+          scaleMax: 500,
           staleAfterMs: 30000,
         },
         { key: "errors", target: "DC-01", label: "Error rate", unit: "%", staleAfterMs: 60000 },
@@ -106,19 +107,32 @@ test("a silent source expires without moving the diagram or losing selection", a
   const original = await other.innerHTML()
   const location = () => decoder.getAttribute("transform")
   const position = await location()
+  const scale = panel.locator("[data-scale]")
+  assert.equal(await scale.count(), 1)
+  assert.equal(await scale.isVisible(), false)
   assert.equal(await state(), "unknown")
   await page.evaluate(() => window.emit(38))
   assert.equal(await state(), "nominal")
   await page.clock.runFor(1)
   await page.evaluate(() => window.emit(482))
   assert.equal(await state(), "warning")
+  assert.ok(await scale.isVisible())
   assert.match(await panel.innerText(), /Warning · 482 ms/)
   assert.match(await panel.innerText(), /Error rate · Unknown/)
   await page.clock.fastForward(30000)
   assert.equal(await state(), "stale")
   assert.match(await panel.innerText(), /30s old/)
+  assert.equal(await scale.isVisible(), false)
+  for (const value of [-1, 501]) {
+    await page.clock.runFor(1)
+    await page.evaluate((sample) => window.emit(sample), value)
+    assert.equal(await scale.isVisible(), false)
+    assert.ok((await panel.innerText()).includes(value + " ms"))
+  }
+  await page.clock.runFor(1)
   await page.evaluate(() => window.emit(0))
   assert.equal(await state(), "nominal")
+  assert.ok(await scale.isVisible())
   assert.equal(await location(), position)
   assert.equal(await other.innerHTML(), original)
   assert.equal(await decoder.getAttribute("aria-pressed"), "true")

@@ -27,8 +27,8 @@ function header(active) {
       <a class="wordmark" href="./" aria-label="Relay home"><i></i>RELAY</a>
       <nav aria-label="Showcase">${modes
         .map(
-          ([mode, url, label, path]) =>
-            `<a href="${url}" ${active === mode ? 'aria-current="page"' : ""}>${icon(path)}${label}</a>`,
+          ([mode, url, label, path], index) =>
+            `<a href="${url}" data-index="0${index + 1}" ${active === mode ? 'aria-current="page"' : ""}>${icon(path)}${label}</a>`,
         )
         .join("")}</nav>
       <a class="repository" href="${repo}">GitHub ${icon("M6 18 18 6 M7 6h11v11")}</a>
@@ -78,6 +78,7 @@ for (const [pkg, files] of Object.entries(modules)) {
 for (const file of [
   "interactive.mjs",
   "station.mjs",
+  "viewport.mjs",
   "simulation.css",
   "console.mjs",
   "mission.mjs",

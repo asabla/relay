@@ -1,5 +1,5 @@
 import { defineDiagram, DiagramError, type Diagram } from "@relay/core"
-import type { RenderOptions } from "./svg.js"
+import { diagramCounts, type RenderOptions } from "./svg.js"
 import type { Binding, Sample, Source } from "./telemetry.js"
 import { themes } from "./themes.js"
 import { createView, type View } from "./view.js"
@@ -86,19 +86,38 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   }
 
   const palette = themes[theme]
-  nav.style.cssText = `background:${palette.header};color:${palette.text};font:13px monospace`
+  nav.dataset.relayPath = ""
+  nav.style.cssText = `
+    display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;
+    padding:9px 16px;min-height:30px;box-sizing:content-box;
+    background:${palette.header};color:${palette.text};border-bottom:1px solid ${palette.grid};
+    font:13px monospace;overflow-wrap:anywhere;container-type:inline-size
+  `
+  const mark = doc.createElement("i")
+  mark.style.cssText = `width:22px;height:16px;transform:skewX(-23deg);background:repeating-linear-gradient(90deg,${palette.accent} 0 5px,transparent 5px 8px)`
+  const title = doc.createElement("strong")
+  title.style.cssText = "font:700 17px Arial,sans-serif;margin-right:auto"
+  const counts = doc.createElement("span")
+  counts.dataset.counts = ""
+  counts.style.cssText = `font:11px monospace;color:${palette.muted}`
+  const identifier = doc.createElement("span")
+  identifier.style.cssText = `font:bold 12px monospace;border-left:1px solid ${palette.grid};padding:6px 0 6px 14px`
   function show(view: View) {
     active = view
     nav.replaceChildren()
+    if (!stack.length) nav.append(mark)
     stack.forEach(({ view: parent }, i) => {
       const button = doc.createElement("button")
       button.type = "button"
-      button.style.cssText = `padding:10px 14px;background:none;border:0;color:${palette.accent};font:inherit;cursor:pointer`
+      button.style.cssText = `padding:6px 0;background:none;border:0;color:${palette.trace};font:inherit;cursor:pointer`
       button.textContent = "‹ " + parent.diagram.title
       button.onclick = () => returnTo(i)
       nav.append(button)
     })
-    if (stack.length) nav.append(doc.createTextNode(active.diagram.title))
+    title.textContent = view.diagram.title
+    counts.textContent = diagramCounts(view.diagram)
+    identifier.textContent = view.diagram.id
+    nav.append(title, counts, identifier)
     wrapper.replaceChildren(nav, active.root)
   }
 
