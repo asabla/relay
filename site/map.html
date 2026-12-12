@@ -2,7 +2,7 @@
   <div class="heading">
     <div>
       <h1>Interactive system map</h1>
-      <p>Follow a frame through the gateway, parallel workers and archive. Select a service to explore it.</p>
+      <p>Play a frame or open a service to inspect it.</p>
     </div>
     <svg class="horizon" viewBox="0 0 496 112" aria-hidden="true" fill="none">
       <!-- Ground track and sunset over the receiving station. -->
@@ -46,13 +46,13 @@
           <button id="feed">Pause feed</button>
         </div>
       </div>
+    </div>
+    <div class="route" id="route">
       <div id="transport" role="group" aria-label="Flow">
         <button id="play">Play</button>
         <button id="pause" disabled>Pause</button>
         <button id="next">Step</button>
       </div>
-    </div>
-    <div class="route" id="route">
       <div id="legs" role="group" aria-label="Jump to flow stage"></div>
       <span id="step"></span>
     </div>

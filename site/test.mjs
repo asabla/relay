@@ -244,6 +244,89 @@ test("pinned trace time stays distinct from replay time", async (t) => {
   assert.match(await time.innerText(), /Following .*T\+0.000 s/)
 })
 
+test("the compact replay controls follow the current event across scenario and width changes", async (t) => {
+  const page = await open(t, "simulation.html", { viewport: { width: 390, height: 844 } })
+  const scenario = page.getByRole("combobox", { name: "Scenario" })
+  const event = page.getByRole("combobox", { name: "Jump to event" })
+  const selectedEvent = event.locator("option:checked")
+  assert.equal(await scenario.inputValue(), "outage")
+  assert.match(await selectedEvent.innerText(), /^Retry/)
+  await scenario.selectOption("cascade")
+  assert.match(await selectedEvent.innerText(), /^Surge/)
+  await event.press("ArrowDown")
+  assert.match(await selectedEvent.innerText(), /^Tile B late/)
+  assert.equal(await page.locator("#phase").innerText(), "Slow worker")
+  await page.locator("#play").click()
+  await event.selectOption({ index: 1 })
+  assert.ok(await page.locator("#play").isVisible())
+  assert.ok(await page.locator("#pause").isHidden())
+  assert.match(await selectedEvent.innerText(), /^Baseline/)
+  assert.equal(
+    await page.locator("#seek").getAttribute("aria-valuetext"),
+    await page.locator("#clock").innerText(),
+  )
+  await page.setViewportSize({ width: 1440, height: 900 })
+  assert.ok(await event.isHidden())
+  assert.match(await page.locator("#cues [aria-current]").innerText(), /Baseline/)
+  assert.equal(await page.locator("[data-scenario][aria-pressed=true]").innerText(), "Cascade")
+})
+
+test("inspecting a retry pauses the clock and keeps keyboard focus through service changes", async (t) => {
+  const page = await open(t, "simulation.html", { reducedMotion: "reduce" })
+  await page.clock.install({ time: new Date("2026-01-01T10:00:00Z") })
+  await page.clock.pauseAt(new Date("2026-01-01T10:00:01Z"))
+  const seek = page.locator("#seek")
+  const operation = page.locator("#operation")
+  assert.equal(await operation.innerText(), "Orbit EXT #2")
+  await page.locator("#play").click()
+  await page.clock.runFor(100)
+  const first = page.getByRole("button", { name: /Orbit EXT #1 45 ms/ })
+  await first.press("Enter")
+  const frozen = await seek.inputValue()
+  await page.clock.runFor(500)
+  assert.equal(await seek.inputValue(), frozen)
+  assert.equal(await operation.innerText(), "Orbit EXT #1")
+  assert.match(await page.locator("#log").innerText(), /Retry in 220 ms/)
+  await page.locator("#parent").press("Enter")
+  assert.equal(await operation.innerText(), "Resolver")
+  const worker = page.locator('#rows [data-key="verify"]')
+  await worker.press("Enter")
+  assert.ok(await worker.evaluate((row) => row === document.activeElement))
+  await first.press("Enter")
+  assert.ok(await first.evaluate((row) => row === document.activeElement))
+  await page.locator("#cues button", { hasText: "Complete" }).click()
+  assert.equal(await operation.innerText(), "Orbit EXT #1")
+  await page.getByRole("button", { name: /Orbit EXT #3/ }).click()
+  assert.match(await page.locator("#log").innerText(), /returned 200/)
+  await seek.fill("250")
+  assert.equal(await operation.innerText(), "Orbit EXT #1")
+  assert.equal(await page.locator("#duration").innerText(), "30 ms")
+  assert.equal(await page.locator("#log").innerText(), "In progress")
+  assert.equal(await page.locator('#rows [data-key="orbit"]').count(), 1)
+})
+
+test("the standard navigator keeps the selection in view after rotation", async (t) => {
+  const page = await open(t, "", {
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+  })
+  for (const path of ["", "simulation.html"]) {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(base + path)
+    const selected = page.locator("[data-node][aria-pressed=true]")
+    await selected.waitFor()
+    await page.getByRole("button", { name: "Fit diagram to width" }).waitFor({ state: "hidden" })
+    await page.setViewportSize({ width: 320, height: 740 })
+    await page.waitForFunction(() => {
+      const node = document.querySelector("[data-node][aria-pressed=true]")
+      const box = node.getBoundingClientRect()
+      const frame = node.closest("svg").parentElement.getBoundingClientRect()
+      return box.left >= frame.left && box.right <= frame.right
+    })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+})
+
 test("the selected component and path remain visible on narrow screens", async (t) => {
   const page = await open(t, "", { viewport: { width: 360, height: 800 }, reducedMotion: "reduce" })
   const title = page.locator("[data-relay-path] strong")

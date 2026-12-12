@@ -150,7 +150,25 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       active.viewport.scrollWidth <= active.viewport.clientWidth
   }
   if (options.showNavigator) {
-    if (!options.explorer) observer = new ResizeObserver(updateFit)
+    if (!options.explorer) {
+      // Ignore height changes and initial layout so Back preserves the saved pan.
+      const widths = new WeakMap<Element, number>()
+      observer = new ResizeObserver(() => {
+        updateFit()
+        const viewport = active.viewport
+        const previous = widths.get(viewport)
+        const width = viewport.clientWidth
+        widths.set(viewport, width)
+        if (
+          previous !== undefined &&
+          previous !== width &&
+          !fit.hidden &&
+          !active.root.hasAttribute("data-fit")
+        ) {
+          active.center()
+        }
+      })
+    }
     picker.setAttribute("aria-label", "Find component or link")
     fit.type = "button"
     fit.textContent = "Fit"

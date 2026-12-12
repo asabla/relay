@@ -28,6 +28,7 @@
         <button data-scenario="burst">Traffic burst</button>
         <button data-scenario="cascade">Cascade</button>
       </div>
+      <label class="compact">Scenario <select id="scenario"></select></label>
       <a href="./">Ground station</a>
     </header>
     <div class="screen">
@@ -41,9 +42,10 @@
         <button id="play">Play</button>
         <button id="pause" disabled>Pause</button>
         <button id="step">Step</button>
+        <select id="event" aria-label="Jump to event"></select>
         <span id="cycle"></span>
         <input type="range" id="seek" min="0" aria-label="Simulation time in milliseconds">
-        <output id="clock" for="seek"></output>
+        <output id="clock" for="seek" aria-live="off"></output>
         <select id="speed" aria-label="Playback speed">
           <option value="0.05">0.05×</option>
           <option value="0.1" selected>0.1×</option>
@@ -62,16 +64,20 @@
             <h1>Trace</h1>
             <select id="frame" aria-label="Inspect frame"></select>
           </div>
-          <div id="trace"></div>
           <div id="trace-time"></div>
+          <section id="evidence" aria-label="Span details">
+            <div class="summary"><strong id="operation"></strong><span id="duration"></span></div>
+            <div id="log"></div>
+            <button id="parent" title="Inspect parent span"></button>
+            <details>
+              <summary>Trace and span IDs</summary>
+              <div id="trace" aria-label="Trace ID"></div>
+              <div id="span"></div>
+              <div id="parent-id"></div>
+            </details>
+          </section>
           <div class="scale"><span>Operation</span><span id="scale"></span><span>ms</span></div>
           <div id="rows"></div>
-          <section id="evidence" aria-label="Span details">
-            <strong id="operation"></strong>
-            <div id="span"></div>
-            <button id="parent" title="Inspect parent span"></button>
-            <div id="log"></div>
-          </section>
         </aside>
       </div>
     </div>

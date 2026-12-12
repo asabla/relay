@@ -128,24 +128,26 @@ button,select { cursor:pointer; font:600 14px Arial,sans-serif }
   box-shadow:inset 4px 0 var(--orange),0 2px #949d93;
 }
 .controls button:disabled { cursor:default; opacity:.72 }
-@media(min-width:761px) {
-  .controls #transport button::before {
-    content:""; display:inline-block; margin-right:8px;
-    width:10px; height:10px; background:currentColor;
-    clip-path:polygon(0 0,95% 50%,0 100%);
-  }
-  .controls #transport #pause::before { clip-path:inset(0); background:linear-gradient(90deg,currentColor 34%,transparent 34% 66%,currentColor 66%) }
-  .controls #transport #next::before { clip-path:polygon(0 0,75% 50%,0 100%,0 0,80% 0,80% 100%,100% 100%,100% 0) }
+#transport { gap:6px }
+#transport button {
+  background:#233336; color:var(--paper); border:1px solid #687c7e; border-radius:2px;
+  min-height:36px; width:84px; font:600 14px Arial,sans-serif
 }
-#transport button:disabled { box-shadow:none; background:#c9ccc2; opacity:1; color:#525c59 }
-#transport :is(#play,#pause):enabled {
-  background:var(--ink); color:var(--paper); box-shadow:inset 4px 0 var(--orange),0 2px #949d93
+#transport button:disabled { display:none }
+#transport button:enabled:hover { border-color:currentColor }
+#transport button::before {
+  content:""; display:inline-block; margin-right:8px;
+  width:10px; height:10px; background:currentColor;
+  clip-path:polygon(0 0,95% 50%,0 100%);
 }
+#transport #pause::before { clip-path:inset(0); background:linear-gradient(90deg,currentColor 34%,transparent 34% 66%,currentColor 66%) }
+#transport #next::before { clip-path:polygon(0 0,75% 50%,0 100%,0 0,80% 0,80% 100%,100% 100%,100% 0) }
+#transport :is(#play,#pause) { background:var(--trace); color:var(--ink); border-color:transparent }
 .route:not([hidden]) {
   display:flex; flex-wrap:wrap; gap:9px 16px; align-items:center;
-  padding:9px 13px; background:#253638; color:var(--paper); border:4px solid #222b2c; border-bottom:0
+  padding:9px 13px; background:var(--panel); color:var(--paper); border:4px solid #222b2c; border-bottom:0
 }
-.route #step { margin-left:auto; font:12px var(--mono); white-space:nowrap; color:var(--trace) }
+.route #step { margin-left:auto; min-width:22ch; text-align:right; font:12px var(--mono); white-space:nowrap; color:var(--trace) }
 #legs:not([hidden]) { display:flex; flex:1; gap:5px; counter-reset:stage }
 #legs button {
   flex:1; border:none; text-align:left; color:#c0cfcc; background:none; padding:11px 5px 6px;
@@ -157,9 +159,10 @@ button,select { cursor:pointer; font:600 14px Arial,sans-serif }
 #legs button i[data-position=current] { background:#ff8650; height:7px }
 #legs button::before { content:counter(stage,decimal-leading-zero) " " / ""; font:11px var(--mono); color:var(--trace) }
 #legs button:is(:hover,[aria-pressed=true]) { color:white; background:#34494a }
-@media(max-width:940px) {
-  #legs:not([hidden]) { flex-basis:100% }
-  .route #step { margin-left:0 }
+@media(max-width:1020px) {
+  #legs:not([hidden]) { order:1; flex-basis:100% }
+  .route #step { min-width:0 }
+  #transport button { min-height:40px }
 }
 @media(max-width:650px) {
   #legs:not([hidden]) { display:grid; grid-template-columns:repeat(3,1fr) }
@@ -182,7 +185,7 @@ button,select { cursor:pointer; font:600 14px Arial,sans-serif }
   border-radius:2px;
   overflow:hidden;
 }
-.simulation .screen { padding:0 }
+.simulation .screen { padding:0; overflow:clip }
 .simulation main footer { padding-inline:0 }
 .console {
   display:grid;
@@ -343,9 +346,7 @@ body.map [data-reading] + [data-reading] b { font-size:20px }
   .inspector { grid-column:1; grid-row:5; border:0 }
   .controls .views { max-width:none }
   .controls:has([data-view="manual"][aria-pressed=true]) .views { grid-column:1/-1; max-width:440px }
-  .controls { display:grid; grid-template-columns:1fr 1fr; gap:14px }
-  .controls #scenarios { display:contents !important }
-  .controls:has([data-view="manual"][aria-pressed=true]) #scenarios { display:none !important }
+  .controls { gap:14px }
   .bar nav a { height:64px }
   .readout { gap:3px 14px }
 }
@@ -356,25 +357,29 @@ body.map [data-reading] + [data-reading] b { font-size:20px }
   .bar .repository { padding:6px 9px; font-size:13px }
   .bar .wordmark svg { height:38px }
   .showcase .switches { width:100% }
-  .showcase .switches button,.views button,#transport button { flex:1; padding-inline:7px; min-height:40px }
+  .showcase .switches button,.views button { flex:1; padding-inline:7px; min-height:40px }
   .housing { padding:5px 5px 0 }
-  .views,#transport { width:100% }
-  .controls { gap:14px; margin:5px 4px 15px }
+  .views { width:100% }
+  .showcase.map .heading,.simulation main header { padding:14px 0; gap:10px }
+  .controls { display:grid; grid-template-columns:100%; gap:10px; margin:3px 4px 12px }
+  .controls #scenarios { gap:10px }
+  .controls #scenarios .switches { flex:2 }
+  .controls [role=group] { padding-top:0 }
+  .controls [role=group]::before,.controls [role=group]::after { display:none }
   .file-controls label,.snippet label { width:100% }
   .file-controls select { width:100%; min-width:0 }
   .showcase.map:not(:has([data-fit])) .map-key::after { content:"Scroll horizontally to explore"; flex-basis:100% }
   .map-key { padding:8px 10px; font-size:11px; gap:5px 10px }
   .map-key b { margin-right:1px; font-size:13px }
   .controls #feed { padding-inline:4px; font-size:12px }
-  .showcase.map #transport button { font-size:12px; padding-inline:4px }
+  #transport button { font-size:13px; padding-inline:2px; width:72px }
   .showcase.map .heading p { font-size:14px }
   .heading h1,.simulation .brand h1 { font-size:clamp(21px,6.6vw,28px); letter-spacing:-.7px }
   .colophon { padding-top:17px }
 }
 @media(max-width:650px){
-  .controls { grid-template-columns:1fr 1.65fr }
-  .controls .views,.controls .switches { grid-column:1/-1 }
-  .controls { gap:10px }
+  .route:not([hidden]) { column-gap:4px }
+  .route #step { font-size:11px }
   .controls button { padding-inline:5px; min-height:40px }
   .bar nav a::before { display:none }
   .bar nav a { padding-inline:5px }
@@ -386,6 +391,13 @@ body.map [data-reading] + [data-reading] b { font-size:20px }
   .bar nav svg { display:none }
   .bar nav { gap:5px; justify-content:space-around }
   .bar nav a,.showcase .switches button { font-size:12px }
+}
+@media(max-width:370px) {
+  #transport button { width:58px }
+  #transport button::before,.controls #feed::before { display:none }
+  .controls #scenarios { gap:5px }
+  .controls #scenarios button { padding-inline:2px }
+  #legs button::before { display:none }
 }
 @media print {
   .exports :is(.mast,.heading,.file-controls,.readout,.snippet,.colophon) { display:none }

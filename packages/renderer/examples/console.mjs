@@ -13,6 +13,8 @@ const pauseButton = element("pause")
 const speed = element("speed")
 const cues = element("cues")
 const rows = element("rows")
+const scenarioPicker = element("scenario")
+const eventPicker = element("event")
 const scenarioButtons = document.querySelectorAll("[data-scenario]")
 const pad = (n) => String(n).padStart(2, "0")
 let run, scenario, time, state, focus, display, inspected, animation
@@ -47,11 +49,13 @@ function mountMap() {
     showNavigator: true,
     onSelect(id) {
       if (updating) return
+      pause()
       choose(id)
     },
     onNavigate() {
       markActive()
       if (updating) return
+      pause()
       const key =
         current() === network
           ? null
@@ -73,6 +77,8 @@ function markActive() {
 }
 
 function inspectSpan(record) {
+  pause()
+  const control = document.activeElement
   updating = true
   if (!current().nodes.some((n) => n.id === record.key)) {
     display.back()
@@ -82,6 +88,7 @@ function inspectSpan(record) {
   display.select(record.key)
   updating = false
   display.center()
+  control?.focus({ preventScroll: true })
   selector.value = String(record.frame)
   traceTime()
   inspected = record
@@ -89,19 +96,34 @@ function inspectSpan(record) {
 }
 
 function showEvidence() {
-  for (const row of rows.children)
-    row.setAttribute("aria-pressed", row.dataset.id === inspected?.spanId)
+  for (const row of rows.children) {
+    const selected = row.dataset.id === inspected?.spanId
+    if (row.getAttribute("aria-pressed") === String(selected)) continue
+    row.setAttribute("aria-pressed", selected)
+    // Keep the selected operation in the waterfall without scrolling the page.
+    if (selected && rows.scrollHeight > rows.clientHeight) {
+      const top = row.offsetTop
+      if (top < rows.scrollTop) rows.scrollTop = top
+      else if (top + row.offsetHeight > rows.scrollTop + rows.clientHeight)
+        rows.scrollTop = top + row.offsetHeight - rows.clientHeight
+    }
+  }
   const record = inspected
   const ended = record && record.end <= time
   const log = ended ? record.log : undefined
-  element("operation").textContent = record
-    ? labels.get(record.key) + " · " + record.name
-    : "No span at this point"
-  element("span").textContent = record ? "SPAN   " + record.spanId : ""
+  element("operation").textContent = record ? operationLabel(record) : "No span at this point"
+  element("duration").textContent = record ? Math.min(time, record.end) - record.start + " ms" : ""
+  element("span").textContent = record ? record.name + " · Span " + record.spanId : ""
   const parent = focus.find((s) => s.spanId === record?.parentSpanId)
-  element("parent").textContent = record ? "PARENT " + (record.parentSpanId ?? "Root") : ""
-  element("parent").disabled = !parent
-  element("parent").onclick = parent ? () => inspectSpan(parent) : null
+  element("parent-id").textContent = parent ? "Parent " + parent.spanId : ""
+  element("parent").textContent = parent ? "Parent · " + labels.get(parent.key) : ""
+  element("parent").hidden = !parent
+  element("parent").onclick = parent
+    ? () => {
+        inspectSpan(parent)
+        rows.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true })
+      }
+    : null
   element("log").textContent = log
     ? log.severity + " · " + log.message
     : record
@@ -122,6 +144,14 @@ function traceTime() {
   }
 }
 
+// Only count calls that have started. Later retries must stay hidden on rewind.
+function operationLabel(record) {
+  const name = labels.get(record.key)
+  if (record.key !== "orbit") return name
+  const attempt = focus.filter((s) => s.key === record.key && s.start <= record.start).length
+  return name + " #" + attempt
+}
+
 // Reuse attempt buttons so playback preserves keyboard focus.
 function waterfall() {
   const start = focus[0].start
@@ -130,10 +160,11 @@ function waterfall() {
     Math.ceil((Math.min(time, Math.max(...focus.map((s) => s.end))) - start) / 100) * 100,
   )
   element("scale").textContent = "0 – " + scale
-  element("trace").textContent = focus[0].traceId
   traceTime()
   if (rows.dataset.trace !== focus[0].traceId) {
+    element("trace").textContent = focus[0].traceId
     rows.replaceChildren()
+    rows.scrollTop = 0
     rows.dataset.trace = focus[0].traceId
   }
   while (rows.childElementCount > focus.length) rows.lastChild.remove()
@@ -143,7 +174,7 @@ function waterfall() {
       row = document.createElement("button")
       row.dataset.id = s.spanId
       row.innerHTML = "<span></span> <i><b></b></i> <span></span>"
-      row.firstChild.textContent = labels.get(s.key)
+      row.firstChild.textContent = operationLabel(s)
       row.dataset.key = s.key
       row.onclick = () => inspectSpan(s)
       rows.append(row)
@@ -158,7 +189,10 @@ function waterfall() {
     row.classList.toggle("fault", !running && s.log.severity === "ERROR")
     row.classList.toggle("warn", running ? elapsed > 200 : s.log.severity !== "INFO")
     row.title = running ? "In progress" : s.log.message
-    row.setAttribute("aria-label", labels.get(s.key) + " " + elapsed + " ms · " + row.title)
+    row.setAttribute(
+      "aria-label",
+      row.firstChild.textContent + " " + elapsed + " ms · " + row.title,
+    )
   })
   showEvidence()
 }
@@ -216,7 +250,14 @@ function readings() {
     if (i === active) button.setAttribute("aria-current", "step")
     else button.removeAttribute("aria-current")
   }
-  element("clock").textContent = "T+" + (time / 1000).toFixed(3) + " s"
+  const clock = "T+" + (time / 1000).toFixed(3) + " s"
+  element("clock").textContent = clock
+  seek.setAttribute("aria-valuetext", clock)
+  // Between events the current stage remains a valid destination.
+  const cue = run.cues[active]
+  if (eventPicker.options[0].textContent !== cue.label)
+    eventPicker.options[0].textContent = cue.label
+  eventPicker.selectedIndex = cue.at === time ? active + 1 : 0
 }
 
 // Deliver a changed measurement once. Two input events can share a millisecond,
@@ -279,24 +320,30 @@ function jump(next) {
   draw(next)
 }
 
+function jumpToEvent({ at, target }, control) {
+  if (at === run.finish && selector.value) return jump(at)
+  pause()
+  selector.value = ""
+  if (current() !== network) display.back()
+  draw(at)
+  display.select(target)
+  choose(target)
+  display.center()
+  control.focus({ preventScroll: true })
+}
+
 function showCues() {
+  eventPicker.replaceChildren(new Option("", ""))
+  eventPicker.options[0].disabled = true
+  eventPicker.options[0].hidden = true
   cues.replaceChildren(
-    ...run.cues.map(({ label, at, target }) => {
+    ...run.cues.map((cue) => {
       const button = document.createElement("button")
       const stamp = document.createElement("span")
-      stamp.textContent = "T+" + (at / 1000).toFixed(3)
-      button.append(stamp, label)
-      button.onclick = () => {
-        if (at === run.finish && selector.value) return jump(at)
-        pause()
-        selector.value = ""
-        if (current() !== network) display.back()
-        draw(at)
-        display.select(target)
-        choose(target)
-        display.center()
-        button.focus({ preventScroll: true })
-      }
+      stamp.textContent = "T+" + (cue.at / 1000).toFixed(3)
+      button.append(stamp, cue.label)
+      eventPicker.add(new Option(cue.label, String(cue.at)))
+      button.onclick = () => jumpToEvent(cue, button)
       return button
     }),
   )
@@ -307,6 +354,7 @@ function load(next) {
   pause()
   cycle = 1
   scenario = next
+  scenarioPicker.value = next
   for (const button of scenarioButtons)
     button.setAttribute("aria-pressed", button.dataset.scenario === next)
   run = simulate(next)
@@ -358,7 +406,15 @@ function start() {
   animation = requestAnimationFrame(tick)
 }
 
-for (const button of scenarioButtons) button.onclick = () => load(button.dataset.scenario)
+for (const button of scenarioButtons) {
+  scenarioPicker.add(new Option(button.textContent, button.dataset.scenario))
+  button.onclick = () => load(button.dataset.scenario)
+}
+scenarioPicker.onchange = () => load(scenarioPicker.value)
+eventPicker.onchange = () => {
+  const cue = run.cues[eventPicker.selectedIndex - 1]
+  if (cue) jumpToEvent(cue, eventPicker)
+}
 selector.onchange = () => draw(time)
 seek.oninput = () => jump(Number(seek.value))
 element("step").onclick = () => {

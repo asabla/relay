@@ -156,7 +156,7 @@ await emit(
     .replace("</head>", '<link rel="stylesheet" href="./showcase.css">\n</head>')
     .replace(
       heading,
-      '<div class="brand"><h1>Distributed simulation</h1><span>Play 18 frames on a loop. Select an event to pause and inspect it.</span></div>',
+      '<div class="brand"><h1>Distributed simulation</h1><span>Play 18 frames on a loop. Select a span to pause.</span></div>',
     )
     .replace("<body>", () => '<body class="showcase simulation">' + header("simulation"))
     .replace("</body>", () => footer("packages/renderer/examples/simulation.mjs") + "</body>"),

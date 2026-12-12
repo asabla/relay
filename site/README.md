@@ -17,6 +17,10 @@ Open [Flight lab](http://127.0.0.1:8080/relay/lab.html). Select a component. Ope
 
 Choose **Play** on the system map. Each segment above a stage represents one connection. The taller orange segment marks the current step. The counter shows the step number and the source and destination IDs. Select **Decode** to pause at the first worker, then use **Step** to compare the two workers. **Slow decode** moves the latency reading past the white limit marker.
 
+## Compare retries
+
+Open [Simulation](http://127.0.0.1:8080/relay/simulation.html) and select **Orbit EXT #1** in the trace. The clock stops and frame 02 stays selected. Compare the retry delays for **Orbit EXT #1** and **Orbit EXT #2**. Select **Complete** to see the third call succeed. On a phone, use the event menu beside **Step**. Choose **Follow** in the trace menu to track the active frame again.
+
 ## Inspect an export
 
 Open [the pipeline diagram](http://127.0.0.1:8080/relay/exports.html#diagram=telemetry&theme=manual) or [the collector symbol](http://127.0.0.1:8080/relay/symbols.html#symbol=collector&theme=manual). The URL records your selection and theme. You can also link to a [symbol category](http://127.0.0.1:8080/relay/symbols.html#group=Pipelines). Filter by category and search by ID, name or keyword. Try `k8s`, `DLQ` or `OTLP`. Search text stays local. Without JavaScript, the symbol grid opens individual mission control SVGs and the diagram page lists both themes.
