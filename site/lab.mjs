@@ -58,7 +58,7 @@ for (const [i, ms] of times.entries()) {
     })
   }
 }
-let source, previous, display, data, timer, first, last
+let source, previous, display, data, timer, first, last, marks, model
 const editor = el("editor"),
   signal = el("signal"),
   seek = el("seek"),
@@ -109,15 +109,40 @@ function fields() {
   el("symbol").value = item.symbol
   el("boundary").value = item.zone ?? ""
 }
+function clearEvidence() {
+  el("evidence-log").replaceChildren()
+  el("waterfall").querySelector("[aria-pressed=true]")?.setAttribute("aria-pressed", "false")
+}
 function select(id, view) {
   const diagram = findView(source, view)
   el("component").replaceChildren(...diagram.nodes.map((n) => option(n.id, n.id)))
   if (diagram.nodes.some((n) => n.id === id)) el("component").value = id
-  if (data?.samples.some((s) => s.key === id)) {
-    signal.value = id
+  clearEvidence()
+  if (id && data?.samples.length) {
+    followSignal(id)
     meters()
   }
   fields()
+}
+function followSignal(id) {
+  signal.querySelector("[data-missing]")?.remove()
+  signal.value = id
+  if (signal.selectedIndex === -1) {
+    const blank = option(id + " · No signal", "")
+    blank.dataset.missing = ""
+    signal.prepend(blank)
+    signal.value = ""
+  }
+}
+function refreshSignals() {
+  const labels = new Map()
+  for (const view of [model, ...model.details]) {
+    for (const node of view.nodes) labels.set(node.id, labels.has(node.id) ? node.id : node.label)
+  }
+  for (const entry of signal.options) {
+    if (entry.value)
+      entry.textContent = (labels.get(entry.value) ?? entry.value) + " · " + entry.dataset.unit
+  }
 }
 function draw(next, remember = true) {
   const { project, issues } = readProject(next)
@@ -132,15 +157,18 @@ function draw(next, remember = true) {
   })
   display = mounted
   source = next
+  model = project
+  refreshSignals()
   if (remember) previous = old
   el("undo").disabled = !previous
-  el("summary").textContent =
-    project.title +
-    " · " +
-    (1 + project.details.length) +
-    " views · " +
-    issues.length +
-    " layout warnings"
+  const counts = (n, item) => n + " " + item + (n === 1 ? "" : "s")
+  el("summary").textContent = [
+    counts(project.nodes.length, "component"),
+    counts(project.edges.length, "connection"),
+    counts(1 + project.details.length, "view"),
+    ...(issues.length ? [counts(issues.length, "layout warning")] : []),
+  ].join("   /   ")
+  el("summary").toggleAttribute("data-warning", issues.length > 0)
   editor.value = JSON.stringify(source, null, 2)
   select(null, project.id)
   if (next === sample) {
@@ -152,6 +180,7 @@ function stop() {
   clearInterval(timer)
   timer = undefined
   el("playback").textContent = "Play"
+  el("playback").removeAttribute("data-running")
 }
 function load(dataSet, demo = false) {
   if (!Array.isArray(dataSet?.samples) || !Array.isArray(dataSet.spans))
@@ -189,24 +218,38 @@ function load(dataSet, demo = false) {
     ...spans.flatMap((s) => [s.startedAt, s.endedAt, s.log?.observedAt ?? s.endedAt]),
   ]
   if (!times.length) throw Error("The recording is empty.")
-  first = times.reduce((a, b) => Math.min(a, b))
-  last = times.reduce((a, b) => Math.max(a, b))
+  marks = [...new Set(times)].sort((a, b) => a - b)
+  first = demo ? 0 : marks[0]
+  last = marks.at(-1)
   stop()
   data = dataSet
   el("record").removeAttribute("data-empty")
   el("playback").disabled = seek.disabled = first === last
-  signal.replaceChildren(...Array.from(units, ([key, unit]) => option(key + " · " + unit, key)))
-  if (units.has(display.selected)) signal.value = display.selected
+  signal.replaceChildren(
+    ...Array.from(units, ([key, unit]) => {
+      const entry = option(key, key)
+      entry.dataset.unit = unit
+      return entry
+    }),
+  )
+  refreshSignals()
+  el("record").toggleAttribute("data-traces-only", !samples.length)
+  el("record").toggleAttribute("data-metrics-only", !spans.length)
+  el("filters").open = false
+  if (samples.length && display.selected) followSignal(display.selected)
   request.replaceChildren(
     option("Latest request", ""),
-    ...Array.from(new Set(spans.map((s) => s.traceId)), (id) => option(id, id)),
+    ...Array.from(new Set(spans.map((s) => s.traceId)), (id, i) =>
+      option("#" + (i + 1) + " · " + id, id),
+    ),
   )
   seek.max = last - first
   seek.value = demo ? 20000 - first : last - first
   el("filter-log").value = ""
-  el("origin").textContent = demo
-    ? "Simulated checkout · 30 s"
-    : "Local history · " + samples.length + " samples"
+  el("origin").textContent = demo ? "Demo · 30 s" : "Recording"
+  el("origin").title = demo
+    ? "Simulated checkout"
+    : samples.length + " samples · " + spans.length + " spans"
   paint()
 }
 function meters() {
@@ -216,7 +259,9 @@ function meters() {
     .sort((a, b) => a.observedAt - b.observedAt)
     .slice(-120)
   if (!values.length) {
-    box.textContent = "No sample at this time."
+    box.textContent = signal.value
+      ? "No sample at this time."
+      : "No recorded signal for this selection."
     return
   }
   const unit = values.at(-1).unit
@@ -226,7 +271,11 @@ function meters() {
   const kind = el("instrument").value
   box.innerHTML = renderInstrument({
     kind,
-    label: { scope: "RECENT SAMPLES", dial: "AT CURSOR", segments: "LEVEL" }[kind],
+    label:
+      data === fixture
+        ? "LATENCY"
+        : { scope: "RECENT SAMPLES", dial: "AT CURSOR", segments: "LEVEL" }[kind],
+    times: values.map((s) => s.observedAt),
     values: points,
     unit,
     min,
@@ -237,24 +286,32 @@ function meters() {
 // Keep a local selection when an ID is reused. Otherwise only follow a unique match.
 function inspectSpan(key) {
   const includes = (d) => [...d.nodes, ...d.edges].some((item) => item.id === key)
-  if (!includes(findView(source, display.diagramId))) {
+  if (!includes(findView(model, display.diagramId))) {
     const paths = new Map([[source.id, []]])
     for (const [id, path] of paths) {
       for (const node of findView(source, id).nodes)
         if (node.detail && !paths.has(node.detail)) paths.set(node.detail, [...path, node.id])
     }
-    const matches = [...paths.keys()].filter((id) => includes(findView(source, id)))
-    if (matches.length !== 1) return
+    const matches = [...paths.keys()].filter((id) => includes(findView(model, id)))
+    if (matches.length !== 1) return false
     while (display.back()) {}
     for (const id of paths.get(matches[0])) display.open(id)
   }
   display.select(key)
   display.center()
+  return true
 }
 function paint() {
   const time = first + Number(seek.value)
   el("timestamp").textContent =
-    data === fixture ? "T+" + (time / 1000).toFixed(2) + " s" : new Date(time).toISOString()
+    data === fixture ? (time / 1000).toFixed(2) + " s" : new Date(time).toISOString().slice(11, 23)
+  const timestamp = data === fixture ? el("timestamp").textContent : new Date(time).toISOString()
+  seek.setAttribute("aria-valuetext", timestamp)
+  el("timestamp").title = timestamp
+  seek.style.setProperty(
+    "--progress",
+    (last === first ? 0 : (100 * (time - first)) / (last - first)) + "%",
+  )
   meters()
   const snapshot = replay(data, time)
   const id =
@@ -264,8 +321,11 @@ function paint() {
   const spans = snapshot.spans.filter((s) => s.traceId === id)
   const filter = el("filter-log").value.trim().toLowerCase()
   const filters = el("filters")
-  filters.querySelector("summary").textContent =
-    (request.value ? "Pinned request" : "Latest request") + (filter ? " · Filtered" : "")
+  const summary = filters.querySelector("summary")
+  summary.textContent =
+    (request.value ? "Request #" + request.selectedIndex : "Latest request") +
+    (filter ? " · Filtered" : "")
+  summary.title = id ?? ""
   const area = el("waterfall")
   area.replaceChildren()
   el("evidence-log").textContent = ""
@@ -275,16 +335,39 @@ function paint() {
     const button = document.createElement("button")
     const track = document.createElement("span"),
       mark = document.createElement("i")
-    mark.style.marginLeft = left * 100 + "%"
+    const name = document.createElement("span"),
+      duration = document.createElement("span")
+    const warning = /^(warn|error|fatal)/i.test(span.log?.severity ?? "")
+    name.textContent = span.name
+    duration.textContent = Number(span.durationMs.toFixed(2)) + " ms"
+    track.className = "interval"
+    track.setAttribute("aria-hidden", "true")
+    mark.style.left = left * 100 + "%"
     mark.style.width = width * 100 + "%"
     track.append(mark)
-    button.append(span.name, track, Number(span.durationMs.toFixed(2)) + " ms")
+    button.append(name, track, duration)
+    button.setAttribute("aria-pressed", "false")
+    if (warning) {
+      button.dataset.warning = ""
+      button.setAttribute("aria-description", span.log.severity)
+    }
+    button.title = span.name + " · " + duration.textContent + (log ? " · " + log : "")
     button.onclick = () => {
       stop()
-      for (const row of area.children) row.setAttribute("aria-pressed", row === button)
-      inspectSpan(span.key)
-      el("evidence-log").textContent =
-        span.key + " · " + (log || "No matching log") + " · Span " + span.spanId
+      clearEvidence()
+      if (!inspectSpan(span.key)) display.select(null)
+      if (data.samples.length) {
+        followSignal(span.key)
+        meters()
+      }
+      button.setAttribute("aria-pressed", "true")
+      const logBox = el("evidence-log")
+      logBox.toggleAttribute("data-warning", warning)
+      const title = document.createElement("strong")
+      title.textContent = span.key + " · " + (span.log?.severity || "Span")
+      const ref = document.createElement("small")
+      ref.textContent = "Span " + span.spanId
+      logBox.append(title, " ", span.log?.message || "No matching log", " ", ref)
     }
     area.append(button)
   }
@@ -317,6 +400,7 @@ function detach() {
   el("meters").replaceChildren()
   el("record").dataset.empty = ""
   el("origin").textContent = "Choose Project and Load history to replay a recording."
+  el("origin").title = ""
   el("waterfall").replaceChildren()
   el("evidence-log").textContent = ""
 }
@@ -374,6 +458,8 @@ el("playback").onclick = () => {
   if (timer) return stop()
   if (Number(seek.value) >= last - first) seek.value = 0
   el("playback").textContent = "Pause"
+  el("playback").dataset.running = ""
+  paint()
   timer = setInterval(() => {
     seek.value = Number(seek.value) + Math.max(1, Math.ceil((last - first) / 120))
     paint()
@@ -386,11 +472,34 @@ el("playback").onclick = () => {
     }
   }, 200)
 }
+// End playback before a focused trace row can be replaced by the next frame.
+el("waterfall").onfocusin = stop
+el("waterfall").onpointerdown = stop
+seek.onkeydown = (event) => {
+  const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]
+  if (!keys.includes(event.key) || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
+    return
+  event.preventDefault()
+  stop()
+  const at = first + Number(seek.value)
+  const next =
+    event.key === "ArrowLeft" || event.key === "ArrowDown"
+      ? marks.findLast((t) => t < at)
+      : marks.find((t) => t > at)
+  if (next !== undefined) {
+    seek.value = next - first
+    paint()
+  }
+}
 seek.oninput = () => {
   stop()
   paint()
 }
-signal.onchange = el("instrument").onchange = meters
+signal.onchange = () => {
+  clearEvidence()
+  meters()
+}
+el("instrument").onchange = meters
 el("filter-log").oninput = paint
 request.onchange = () => {
   stop()

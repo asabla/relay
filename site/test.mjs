@@ -644,3 +644,59 @@ test("the lab keeps editing, files and map tools out of the default reading view
     assert.match(await page.locator("#meters svg").getAttribute("aria-label"), /438 ms/)
   }
 })
+
+test("the recorder follows the selected component and clears unrelated evidence", async (t) => {
+  const p = await open(t, "lab.html", { reducedMotion: "reduce" })
+  const line = p.locator("#waterfall button").filter({ hasText: "insert" })
+  assert.equal(await line.getAttribute("aria-description"), "WARN")
+  await line.click()
+  assert.equal(await p.locator("#signal").inputValue(), "DB")
+  assert.match(await p.locator("#evidence-log").textContent(), /WARN/)
+  assert.match(await p.locator("#meters").textContent(), /433 ms/)
+  await p.locator('[data-node="WEB"]').click()
+  assert.match(await p.locator("#meters").textContent(), /No recorded signal/)
+  assert.equal(await p.locator("#evidence-log").textContent(), "")
+  assert.equal(await p.locator("#waterfall [aria-pressed=true]").count(), 0)
+  await p.locator("#seek").press("Home")
+  assert.equal(await p.locator("#seek").getAttribute("aria-valuetext"), "0.00 s")
+  await p.locator("#seek").press("ArrowRight")
+  assert.equal(await p.locator("#seek").inputValue(), "978")
+  await p.locator("#seek").press("End")
+  await p.locator("#waterfall button").first().focus()
+  assert.equal(await p.locator("#playback").textContent(), "Play")
+})
+
+test("connection picker follows endpoints and keeps the selected item on screen after resizing", async (t) => {
+  const p = await open(t, "lab.html", {
+    viewport: { width: 1440, height: 950 },
+    reducedMotion: "reduce",
+  })
+  const picker = p.getByRole("combobox", { name: "Follow a connection" })
+  assert.equal(await picker.locator("option").count(), 4)
+  await picker.selectOption("edge-3")
+  assert.equal(await p.locator("[data-edge]:focus").getAttribute("data-edge"), "edge-3")
+  assert.match(await p.locator("[data-edge]:focus").getAttribute("aria-label"), /SQL/)
+  await picker.selectOption("DB")
+  await p.setViewportSize({ width: 320, height: 800 })
+  await p.waitForFunction(() => {
+    const box = document.querySelector('[data-node="DB"]').getBoundingClientRect()
+    const frame = document.querySelector('[aria-label="Map viewport"]').getBoundingClientRect()
+    return (
+      box.width > 75 &&
+      box.x >= frame.x &&
+      box.right <= frame.right &&
+      box.y >= frame.y &&
+      box.bottom <= frame.bottom
+    )
+  })
+  const search = p.getByRole("searchbox", { name: "Search all views" })
+  await search.fill("order")
+  await search.press("ArrowDown")
+  await search.press("ArrowDown")
+  assert.equal(await p.locator("[data-node][aria-pressed=true]").getAttribute("data-node"), "DB")
+  await search.press("Escape")
+  assert.equal(await search.inputValue(), "")
+  await search.fill("ORD")
+  await search.press("Enter")
+  assert.equal(await p.locator("[data-node][aria-pressed=true]").getAttribute("data-node"), "ORD")
+})

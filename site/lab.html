@@ -10,7 +10,6 @@
     <div class="lab-keys">
       <button id="open-project">Open project</button>
       <input id="project-file" type="file" accept=".json" hidden />
-
       <button id="open-data">Load history</button>
       <input id="data-file" type="file" accept=".json" hidden />
       <button id="sample">Reset demo</button>
@@ -52,8 +51,10 @@
     <div id="workspace">
       <div id="drawing"></div>
       <aside id="record">
-        <h2>Flight recorder</h2>
-        <p id="origin"></p>
+        <div class="record-head">
+          <h2>Flight recorder</h2>
+          <span id="origin"></span>
+        </div>
         <div class="signal-line">
           <select aria-label="Signal" id="signal"></select>
           <select aria-label="Instrument" id="instrument">
@@ -63,11 +64,11 @@
           </select>
         </div>
         <div id="meters"></div>
-        <div class="lab-keys">
+        <div class="transport">
           <button id="playback">Play</button>
-          <output id="timestamp" for="seek"></output>
+          <input id="seek" type="range" min="0" step="1" aria-label="Playback position" />
+          <output id="timestamp" aria-live="off" for="seek"></output>
         </div>
-        <input id="seek" type="range" min="0" step="1" aria-label="Playback position" />
         <details id="filters">
           <summary>Trace filters</summary>
           <label>

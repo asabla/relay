@@ -83,6 +83,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       theme,
       ...(options.glyphs ? { glyphs: options.glyphs } : {}),
       bindings,
+      compact: !!options.explorer,
       hasDetail: (id) => linked.has(id),
       enter: open,
       ...(options.showNavigator && !options.explorer ? { saveTarget: download } : {}),
@@ -365,7 +366,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
         options.explorer === "links",
         options.showNavigator ? download : undefined,
       )
-      if (options.showNavigator) explorer.more.prepend(picker)
+      if (options.showNavigator) explorer.navigation.prepend(picker)
       nav.append(explorer.bar)
       explorer.restore?.()
     }

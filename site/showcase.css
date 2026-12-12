@@ -496,76 +496,135 @@ body.map [data-reading] + [data-reading] b { font-size:20px }
 }
 
 /* Flight lab */
-.lab .heading { padding-block:16px;gap:8px }
-.lab .heading button[aria-expanded]::after { content:" ▾" / "" }
-.lab .heading button[aria-expanded=true]::after { content:" ▴" / "" }
-.lab .heading button[aria-expanded=true] { background:var(--ink);color:var(--paper) }
-.lab :is(#files,#edit) { padding:14px; margin-bottom:16px; background:var(--metal);border:1px solid var(--edge);border-radius:4px }
+.lab .heading { padding-block:17px;gap:8px }
+.lab .heading h1 { font-size:clamp(23px,2.1vw,32px) }
+.lab .heading button[aria-expanded]::after {
+  content:""; display:inline-block; width:6px; height:6px; border-right:1.5px solid;
+  border-bottom:1.5px solid; transform:rotate(45deg); margin:0 2px 3px 12px
+}
+.lab .heading button[aria-expanded=true]::after { transform:rotate(225deg); margin-bottom:0 }
+.lab .heading button[aria-expanded=true] { background:var(--ink); color:var(--paper) }
+.lab :is(#files,#edit) { padding:16px; margin-bottom:16px; background:var(--metal);border:1px solid var(--edge);border-radius:4px }
 .lab #files p { font:13px Arial,sans-serif; margin:0 }
 .lab #files details[open] { margin-bottom:16px }
-.lab #files details summary, #record summary { cursor:pointer }
-.lab #files details summary:focus-visible, #record summary:focus-visible { outline:2px solid currentColor }
+.lab summary { cursor:pointer }
+.lab summary:focus-visible { outline:2px solid currentColor; outline-offset:3px }
 .lab #edit .lab-keys label { flex:1 1 124px }
 .lab-keys { display:flex; flex-wrap:wrap; gap:8px; align-items:end }
 .lab :where(.lab-keys,#source,#record) :is(button,input,select,textarea) {
   color:inherit; background:var(--paper); border:1px solid #71817e;
-  min-height:36px; border-radius:2px; padding:6px 10px; font:600 13px Arial,sans-serif; min-width:0; max-width:100%;
+  min-height:36px; border-radius:3px; padding:6px 11px; font:600 13px Arial,sans-serif; min-width:0; max-width:100%;
 }
 .lab :where(.lab-keys,#source,#record) :is(button,select):hover { border-color:currentColor }
 .lab main button:disabled { opacity:.55; cursor:default }
 .lab main label,.lab #source summary { display:grid; gap:6px; font:700 11px var(--mono); letter-spacing:1px; text-transform:uppercase; min-width:0 }
 .lab main :is(#apply,#compile,#save-project) { color:var(--paper); background:var(--ink); box-shadow:inset 4px 0 var(--orange) }
-#workspace { display:grid; grid-template-columns:minmax(0,1fr) 324px; background:var(--screen); border:4px solid #222b2c }
-#record { background:var(--screen); color:var(--paper); padding:16px; border-left:1px solid var(--line); font:13px/1.5 var(--mono); min-width:0; overflow-wrap:anywhere }
-#record h2 { font:bold 15px var(--mono); letter-spacing:2px; margin:0 0 16px; padding-left:10px; border-left:5px solid var(--orange); text-transform:uppercase }
-#record label { margin:12px 0; color:var(--muted) }
-#record :is(button,input,select) { background:var(--panel); color:var(--paper) }
-#record #seek { width:100%; margin:0; accent-color:var(--trace); padding:0; cursor:pointer }
-#record .lab-keys { align-items:center; justify-content:space-between }
-#record #playback { background:var(--trace); color:var(--screen); min-width:72px }
-#record .signal-line { display:flex; gap:7px; margin:14px 0 8px }
-#record #signal { flex:1 }
-#record #meters { margin:8px 0 16px }
-#meters svg { display:block;width:100%;height:auto;border:1px solid var(--line) }
-#record #filters { margin:12px 0; border-top:1px solid var(--line); padding-top:14px }
-#filters summary { font-weight:bold; color:var(--trace) }
-#record[data-empty] > :not(h2,#origin) { display:none }
-#record #origin { margin:0 }
-#workspace #drawing { min-width:0; align-self:start }
-#record #waterfall { max-height:310px; overflow:auto }
-#waterfall button { display:grid; grid-template-columns:43% minmax(0,1fr) auto; gap:6px; width:100%; text-align:left; align-items:center; margin-bottom:3px; outline-offset:-3px }
-#waterfall button[aria-pressed=true] { border-color:var(--trace) }
-#waterfall i { height:8px; background:var(--trace); min-width:2px }
-#waterfall span { background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 25%); display:flex; padding:7px 0 }
-#evidence-log { color:var(--trace); margin-top:12px }
-#origin { color:var(--muted) }
-.lab #source summary { display:list-item; padding:16px 0; cursor:pointer }
+.lab #source summary { display:list-item; padding:15px 0; cursor:pointer }
 .lab main #editor { font:14px/1.4 var(--mono); width:100%; height:350px; margin-bottom:8px }
 #problem:not(:empty) { padding:12px; border-left:4px solid var(--orange); margin-bottom:10px; overflow-wrap:anywhere }
+#workspace { display:grid; grid-template-columns:minmax(0,1fr) clamp(324px,25vw,370px); background:var(--screen);border:3px solid #222b2c }
+#workspace #drawing { min-width:0; align-self:start }
+#drawing [data-explorer] input::placeholder,#filter-log::placeholder { color:inherit; opacity:.8 }
+#record {
+  background:var(--screen); color:var(--paper); padding:0 18px 16px; border-left:1px solid var(--line);
+  font:13px/1.5 var(--mono); min-width:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+}
+.record-head { display:flex; gap:8px; align-items:center; justify-content:space-between; min-height:55px; border-bottom:1px solid var(--line) }
+#record h2 { font:bold 14px var(--mono);letter-spacing:1.6px; margin:0; padding-left:9px; border-left:4px solid var(--orange); text-transform:uppercase }
+#origin { color:var(--muted); font-size:12px }
+#record label { margin:12px 0; color:var(--muted) }
+#record :is(button,input,select) { background:var(--panel);color:var(--paper) }
+#record .signal-line { display:flex; gap:8px; margin:16px 0 10px }
+#record #signal { flex:1 }
+#record #meters { aspect-ratio:244/126; display:grid; place-items:center; background:#0f191c; border:1px solid var(--line); color:var(--muted); text-align:center }
+#meters svg { display:block; width:100%;height:auto }
+#meters svg text { letter-spacing:0 }
+#record .transport { display:flex; gap:12px; align-items:center; margin:14px 0 16px }
+#record #playback { background:var(--trace);color:var(--screen);border:0; min-width:80px;flex:none }
+#record #playback:enabled:hover { background:#a1f2e4 }
+#playback::before { content:"";display:inline-block; margin-right:8px; border:5px solid transparent; border-right:0; border-left:8px solid }
+#playback[data-running]::before { width:3px;height:10px;border:0;border-inline:3px solid }
+#record #seek {
+  flex:1; width:100%; margin:0; accent-color:var(--trace); padding:0; cursor:pointer;
+  background:linear-gradient(to right,var(--trace) var(--progress),#435558 var(--progress)) center / 100% 4px no-repeat;
+  border:none; appearance:none
+}
+#seek::-webkit-slider-thumb { appearance:none; width:10px; height:18px; border-radius:1px; background:var(--paper); border:1px solid var(--screen) }
+#seek::-moz-range-thumb { width:10px; height:18px; border-radius:1px; background:var(--paper); border:1px solid var(--screen) }
+@media(forced-colors:active) { #record #seek { appearance:auto } }
+#timestamp { font:12px var(--mono); white-space:nowrap; text-align:right; min-width:7ch }
+#record #filters { border-top:1px solid var(--line); padding-block:12px 6px }
+#filters summary {
+  display:flex; align-items:center; gap:10px; min-height:32px; font:700 12px var(--mono);
+  text-transform:uppercase; letter-spacing:1px; color:var(--paper)
+}
+#filters summary::-webkit-details-marker { display:none }
+#filters summary::after { content:"";width:6px; height:6px;border-right:2px solid var(--trace);border-bottom:2px solid var(--trace);transform:rotate(45deg);margin:0 4px 4px auto }
+#filters[open] summary::after { transform:rotate(225deg); margin-bottom:0 }
+#filters summary:hover { color:var(--trace) }
+#record[data-empty] > :not(.record-head),#record[data-traces-only] :is(.signal-line,#meters),
+#record[data-metrics-only] :is(#filters,#waterfall,#evidence-log) { display:none }
+#record[data-empty] .record-head { display:grid; gap:12px; padding:18px 0 }
+#record #waterfall { max-height:310px;overflow:auto; color:var(--muted) }
+#waterfall button {
+  display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) 74px; width:100%; text-align:left; gap:9px;
+  min-height:43px; align-items:center; border:0; border-top:1px solid var(--line); border-radius:0;
+  background:transparent; padding:6px; outline-offset:-3px; color:var(--paper);
+}
+#waterfall button:hover,#waterfall button[aria-pressed=true] { background:#1b3033;border-color:var(--line) }
+#waterfall button[aria-pressed=true] { box-shadow:inset 3px 0 var(--trace) }
+#waterfall button span:first-child { font:600 13px Arial,sans-serif; overflow-wrap:anywhere }
+#waterfall button span:last-child { font:12px var(--mono);text-align:right; font-variant-numeric:tabular-nums }
+#waterfall button[data-warning] span:last-child { color:var(--alert) }
+#waterfall button[data-warning] span:first-child::before { content:"!"; display:inline-block; color:var(--alert); font:bold 13px var(--mono); margin-right:6px }
+#waterfall .interval { position:relative; height:20px; background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 25%) }
+#waterfall i { position:absolute; top:6px; height:8px; background:var(--trace); min-width:2px }
+#waterfall [data-warning] i { background:var(--alert) }
+#evidence-log:not(:empty) { background:var(--panel);border-left:3px solid var(--trace); padding:12px; margin-top:10px; font:14px/1.5 Arial,sans-serif }
+#evidence-log strong,#evidence-log small { display:block; color:var(--trace); font:700 12px var(--mono); margin-bottom:5px }
+#evidence-log small { color:var(--muted); font-weight:400; margin:6px 0 0 }
+#evidence-log[data-warning] { border-color:var(--alert) }
+#evidence-log[data-warning] strong { color:var(--alert) }
+.lab .readout { justify-content:center }
+#summary[data-warning] { color:#8d2916; font-weight:bold }
 @media(max-width:980px) {
   #workspace { grid-template-columns:100% }
   #record { border-left:0; border-top:1px solid var(--line) }
   #record #meters { max-width:360px; margin-inline:auto }
 }
-@media(max-width:630px) {
-
+@media(min-width:640px) and (max-width:980px) {
+  #record:not([data-empty]) { display:grid; grid-template-columns:1fr 1fr; gap:0 20px; align-content:start }
+  #record .record-head { grid-column:1/-1 }
+  #record .signal-line,#record #meters { grid-column:1 }
+  #record .transport { grid-column:1/-1; grid-row:1; margin-bottom:0 }
+  #record #meters { width:100% }
+  #record #filters { grid-column:2; grid-row:3; border-top:none }
+  #record #waterfall { grid-column:2;grid-row:4;align-self:start }
+  #record #evidence-log { grid-column:2;grid-row:5 }
+}
+@media(max-width:639px) {
+  #drawing { --relay-map-height:clamp(230px,35svh,360px) }
+  #record { display:flex; flex-direction:column; padding-inline:12px }
+  #record .transport { order:-1; margin:12px 0 0 }
+  #record #meters { width:100% }
+  #record .record-head { min-height:46px; }
   .bar nav { gap:0 }
   .bar nav a { padding-inline:2px }
   .lab main .lab-keys { gap:6px }
   .lab main .lab-keys button { font-size:12px; padding:5px 7px }
 }
-@media(max-width:375px) {
-  .bar nav a { font-size:11px; padding-inline:0 }
-}
-
-.lab main #drawing [data-explorer] :is(button,input,select) { font-size:12px }
-#drawing [data-explorer] input::placeholder,#filter-log::placeholder { color:inherit; opacity:.8 }
-#drawing [data-related] button:not(:first-child) { background:none!important; border-color:transparent!important; padding-inline:4px!important }
-#drawing [data-related] button:hover { text-decoration:underline }
-.lab .readout { justify-content:center }
-@media (max-width:480px) {
-  .lab .heading h1 { font-size:23px }
+@media(max-width:480px) {
   .lab .housing { padding:6px 6px 0 }
   .lab .heading button { padding-inline:6px }
+  .lab .heading button[aria-expanded]::after { margin-left:6px }
+  #record h2 { letter-spacing:1px; font-size:13px }
+  #record .signal-line { margin-top:10px }
 }
-#record #meters svg text { letter-spacing:0 }
+@media(max-width:375px) {
+  .bar nav a { font-size:11px; padding-inline:0 }
+  #record .transport { gap:7px }
+  #drawing [data-related] { gap:4px!important }
+  #drawing [data-related] button { padding-inline:4px!important }
+  #record #playback { min-width:68px; padding-inline:7px }
+  #record #timestamp { font-size:11px }
+}

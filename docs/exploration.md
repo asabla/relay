@@ -18,11 +18,13 @@ The recorder starts a loopback receiver, sends three requests with the OpenTelem
 
 Choose **Trend**, **Dial** or **Level** beside the signal to change how the reading appears. Use **Edit** to change the selected component. Press Escape in either panel to close it.
 
+Use the arrow keys on the playback slider to jump between recorded events. Home and End go to the start and end. Focusing a span pauses playback. An exclamation mark identifies a warning, error or fatal log. Selecting a component with no measurements clears the previous reading.
+
 The built-in demo repeats until paused. An imported recording stops at the last event. The lab accepts [Relay snapshots](../packages/otlp#read-a-recording) with `samples` and `spans`. Give each route the ID of its diagram component or connection. Use unique IDs across views for direct navigation. When an ID occurs more than once, Relay prefers the current view. It will not guess between two other views.
 
 ## Navigate an offline export
 
-Open a CLI HTML export. Search all reachable views by label, ID, zone or connection. Press Enter to open the first result. Select a component, open **Map tools** and choose **Upstream** for callers or **Downstream** for dependencies. The arrows in **Map tools** return to earlier and later selections. Press Escape within the tools to close them. **Link to view** selects an address that restores the view and selection. The recipient needs access to the same HTML file. A local file address works only on a machine with that path.
+Open a CLI HTML export. Search all reachable views by label, ID, zone or connection. An exact ID takes priority. Use the up and down arrows to review results and Enter to select one. Use the connection count below the map to follow a link, then choose an endpoint. Select a component, open **Map tools** and choose **Upstream** for callers or **Downstream** for dependencies. The arrows in **Map tools** return to earlier and later selections. Press Escape within the tools to close them. **Link to view** selects an address that restores the view and selection. The recipient needs access to the same HTML file. A local file address works only on a machine with that path.
 
 Drag the grid to pan. Open **Map tools** and click the minimap to move to another region. Pinch or use Alt and the mouse wheel to zoom. With the viewport focused, use + and - to zoom and 0 for an overview. **Fit selection** centers the selected item.
 
@@ -55,7 +57,7 @@ For a live edit, pass the previous diagram as the third argument to `arrangeDiag
 
 Use `glyphs: { gateway: { outline: "M-32 -22H32V22H-32Z", signal: "M-14 0H14" } }` in the SVG or mount options to replace gateway artwork. Supply SVG path data for `outline` and optionally `detail` and `signal`. The frame is 120 by 96 units centered at the origin. Keep custom artwork in the host application.
 
-Instruments accept readings from oldest to newest. Choose `dial`, `digital`, `segments`, `lamp`, `warning`, `strip`, `sparkline` or `scope`. For `custom`, pass a `plot` function that maps normalized readings between 0 and 1 to SVG path data in a 200 by 52 plot.
+Instruments accept readings from oldest to newest. To show uneven intervals in a trend, pass a matching array of observation timestamps in `times`. Omit it for equal spacing. Choose `dial`, `digital`, `segments`, `lamp`, `warning`, `strip`, `sparkline` or `scope`. For `custom`, pass a `plot` function that maps normalized readings between 0 and 1 to SVG path data in a 200 by 52 plot.
 
 ## Embed the explorer
 

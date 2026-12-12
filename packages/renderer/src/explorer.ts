@@ -26,47 +26,71 @@ export function createExplorer(
   bar.style.setProperty("--explorer-panel", c.background)
   bar.style.setProperty("--explorer-trace", c.trace)
   bar.innerHTML = `<style>
- [data-explorer] :is(button,input,select){box-sizing:border-box;min-height:36px;max-width:100%;border:1px solid var(--explorer-edge);background:var(--explorer-panel);color:inherit;padding:5px 9px;border-radius:2px;font:600 13px Arial,sans-serif}
- [data-explorer] button{cursor:pointer}
+ [data-explorer] :is(button,input,select){box-sizing:border-box;min-height:36px;max-width:100%;border:1px solid var(--explorer-edge);background:var(--explorer-panel);color:inherit;padding:5px 9px;border-radius:3px;font:600 13px Arial,sans-serif}
+ [data-explorer] :is(button,select){cursor:pointer}
  [data-explorer] button:is([aria-expanded=true],:enabled:hover){border-color:var(--explorer-trace);color:var(--explorer-trace)}
  [data-explorer] :disabled{opacity:.55;cursor:default}
  [data-explorer] input{min-width:0;flex:1}
  [data-explorer] select{min-width:0}
- [data-explorer] canvas{display:block;width:120px;height:52px}
- [data-explorer] button:has(canvas){padding:0;margin-left:auto}
+ [data-explorer] canvas{display:block;width:116px;height:54px}
+ [data-explorer] button:has(canvas){padding:0}
  [data-explorer] input::placeholder{color:inherit;opacity:.8}
- [data-explorer] :is([data-main],[data-more]:not([hidden])){display:flex;align-items:center;gap:7px;min-width:0}
- [data-explorer] [data-main]{flex:1 1 345px;max-width:410px}
- [data-explorer] [data-main] button{min-width:36px}
- [data-explorer] [data-main] button:last-child::after{content:" ▾" / ""}
- [data-explorer] [data-main] button[aria-expanded=true]::after{content:" ▴" / ""}
- [data-explorer] [data-more]{flex:1 1 100%;flex-wrap:wrap;border-top:1px solid var(--explorer-edge);padding-top:8px}
+ [data-explorer] :is([data-main],[data-group],[data-more]:not([hidden])){display:flex;align-items:center;gap:8px;min-width:0}
+ [data-explorer] [data-main]{flex:1 1 355px;max-width:440px}
+ [data-explorer] [data-search]{position:relative;display:flex;min-width:0;flex:1}
+ [data-explorer] [data-search] input{padding-left:34px;width:100%;font-weight:400}
+ [data-explorer] [data-search]::before,[data-explorer] [data-search]::after{position:absolute;content:"";pointer-events:none}
+ [data-explorer] [data-search]::before{top:10px;left:11px;width:9px;height:9px;border:2px solid currentColor;border-radius:50%}
+ [data-explorer] [data-search]::after{top:23px;left:21px;width:7px;height:2px;background:currentColor;transform:rotate(45deg)}
+ [data-explorer] [data-zoom]{display:flex;align-items:center;border:1px solid var(--explorer-edge);border-radius:3px}
+ [data-explorer] [data-zoom] button{font:19px/1 monospace;padding:0;min-width:34px;min-height:34px;border:0;background:transparent}
+ [data-explorer] [data-zoom] button:enabled:hover{background:var(--explorer-panel)}
+ [data-explorer] [data-zoom] output{min-width:5ch;text-align:center;font:12px monospace}
+ [data-explorer] [data-main] button[aria-expanded]::after{content:"";display:inline-block;width:6px;height:6px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(45deg);margin:0 2px 3px 10px}
+ [data-explorer] [data-main] button[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:0}
+ [data-explorer] [data-more]{flex:1 1 100%;flex-wrap:wrap;gap:10px 16px;border-top:1px solid var(--explorer-edge);padding-top:10px}
+ [data-explorer] [data-group]{gap:5px;flex-wrap:wrap}
+ [data-explorer] [data-group]:empty{display:none}
+ [data-explorer] [data-group] button{min-width:36px}
+ [data-explorer] [data-more] input{flex-basis:100%}
  [data-explorer] [role=status]{flex-basis:100%;overflow-wrap:anywhere}
  [data-explorer] [role=status]:empty{display:none}
  [data-explorer] [data-results]{flex:1 1 100%}
- @container (max-width:460px){
-   [data-explorer] [data-main]{max-width:none;flex-basis:100%;gap:4px}
-   [data-explorer] [data-main] button{padding-inline:6px}
+ @container (max-width:480px){
+   [data-explorer] [data-main]{max-width:none;flex-basis:100%;gap:6px}
+   [data-explorer] [data-main] button{padding-inline:7px}
    [data-explorer] output{display:none}
+   [data-explorer] [data-group]{flex:1 1 100%}
+   [data-explorer] [data-group] select{flex:1 1 95px}
+   [data-explorer] [data-group] button{flex:auto}
+   [data-explorer] [data-more]{gap:7px}
  }
- @container (max-width:305px){
-   [data-explorer] [data-main] input{font-size:12px;padding-inline:4px}
-   [data-explorer] [data-main] button:last-child::after{content:none}
+ @container (max-width:345px){
+   [data-explorer] [data-search] input{font-size:13px;padding:5px 8px}
+   [data-explorer] [data-search]::before,[data-explorer] [data-search]::after{display:none}
+   [data-explorer] [data-main] button[aria-expanded]::after{display:none}
  }
  [data-relay] [data-faded]{opacity:.25}
  [data-relay] [data-faded]:is(:focus,:hover){opacity:1}
  </style>
  <div data-main>
-   <input type="search" placeholder="Search" aria-label="Search all views" title="Search all views">
-   <button type="button" data-out aria-label="Zoom out">−</button><output>100%</output><button type="button" data-in aria-label="Zoom in">+</button>
+   <div data-search><input type="search" placeholder="Search" aria-label="Search all views" title="Search all views" autocomplete="off"></div>
+   <div data-zoom role="group" aria-label="Zoom">
+     <button type="button" data-out aria-label="Zoom out">−</button><output aria-live="off">100%</output><button type="button" data-in aria-label="Zoom in">+</button>
+   </div>
    <button type="button" aria-expanded="false">Map tools</button>
  </div>
  <select aria-label="Search results" data-results hidden></select>
  <div data-more hidden>
-   <button type="button" data-prev aria-label="Previous selection" title="Previous selection">←</button>
-   <button type="button" data-next aria-label="Next selection" title="Next selection">→</button>
-   <select aria-label="Dependency direction"><option value="">All connections</option><option value="upstream">Upstream</option><option value="downstream">Downstream</option></select>
-   <button type="button" data-overview>Overview</button><button type="button" data-fit>Fit selection</button>
+   <div data-group="navigate" role="group" aria-label="Navigate">
+     <button type="button" data-prev aria-label="Previous selection" title="Previous selection">←</button>
+     <button type="button" data-next aria-label="Next selection" title="Next selection">→</button>
+   </div>
+   <div data-group="focus" role="group" aria-label="Focus">
+     <select aria-label="Dependency direction"><option value="">All connections</option><option value="upstream">Upstream</option><option value="downstream">Downstream</option></select>
+     <button type="button" data-overview>Overview</button><button type="button" data-fit>Fit selection</button>
+   </div>
+   <div data-group="export" role="group" aria-label="Export"></div>
    <button type="button" title="Click to pan. Use arrow keys on the map for keyboard navigation." aria-label="Center map"><canvas width="240" height="104" aria-hidden="true"></canvas></button>
  </div>
  <span role="status"></span>`
@@ -79,6 +103,8 @@ export function createExplorer(
     fit = button("[data-fit]")
   const toggle = button("[aria-expanded]")
   const more = bar.querySelector<HTMLElement>("[data-more]")!
+  const navigation = more.querySelector<HTMLElement>('[data-group="navigate"]')!
+  const exports = more.querySelector<HTMLElement>('[data-group="export"]')!
   const canvas = bar.querySelector("canvas")!
   const mini = canvas.closest("button")!
   const ctx = canvas.getContext("2d")!
@@ -116,8 +142,7 @@ export function createExplorer(
     highlighted.onclick = () => {
       if (display.selected) download(display.selected)
     }
-    more.insertBefore(save, mini)
-    more.insertBefore(highlighted, mini)
+    exports.append(save, highlighted)
   }
   const paths = new Map<string, string[]>([[root, []]])
   for (const [id, path] of paths) {
@@ -130,6 +155,7 @@ export function createExplorer(
     return [...d.nodes, ...d.edges].map((item) => ({
       view,
       target: item.id,
+      name: item.label?.toLowerCase(),
       text: [
         d.title,
         item.label,
@@ -182,7 +208,8 @@ export function createExplorer(
       image = svg()
     const x = (v.scrollLeft + ax * v.clientWidth) / Math.max(1, image.clientWidth)
     const y = (v.scrollTop + ay * v.clientHeight) / Math.max(1, image.clientHeight)
-    const size = Math.max(1, Math.min(1_000_000, width))
+    const minimum = overviewWidth()
+    const size = Math.max(1, minimum, Math.min(1_000_000, width))
     current().root.removeAttribute("data-fit")
     image.style.width = size + "px"
     image.style.setProperty("min-width", "0", "important")
@@ -245,12 +272,23 @@ export function createExplorer(
     update()
     return true
   }
-  prev.onclick = () => visit(history[--cursor]!)
-  next.onclick = () => visit(history[++cursor]!)
+  function step(delta: number, control: HTMLButtonElement) {
+    cursor += delta
+    visit(history[cursor]!)
+    const active = control.disabled ? (delta < 0 ? next : prev) : control
+    active.focus({ preventScroll: true })
+  }
+  prev.onclick = () => step(-1, prev)
+  next.onclick = () => step(1, next)
   function search() {
     const term = input.value.trim().toLowerCase()
     results.replaceChildren(new win.Option("Choose a match", ""))
-    const matches = term ? targets.filter((t) => t.text.toLowerCase().includes(term)) : []
+    // Rank exact identifiers ahead of substrings in diagram names or endpoint labels.
+    const rank = (t: (typeof targets)[number]) =>
+      t.target.toLowerCase() === term ? 0 : t.name === term ? 1 : t.name?.startsWith(term) ? 2 : 3
+    const matches = term
+      ? targets.filter((t) => t.text.toLowerCase().includes(term)).sort((a, b) => rank(a) - rank(b))
+      : []
     for (const match of matches.slice(0, 80)) {
       const option = doc.createElement("option")
       option.textContent = match.text
@@ -264,6 +302,7 @@ export function createExplorer(
         (matches.length > 80 ? " · First 80 shown" : "")
     else update()
     const choose = () => {
+      if (input.value.trim().toLowerCase() !== term) return
       const hit = matches[Math.max(0, results.selectedIndex - 1)]
       if (hit) {
         visit(hit)
@@ -272,9 +311,17 @@ export function createExplorer(
         input.focus()
       }
     }
-    results.onchange = choose
+    results.onchange = () => {
+      if (results.selectedIndex > 0) choose()
+    }
     input.onkeydown = (e) => {
-      if (e.key === "Enter") {
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && matches.length) {
+        e.preventDefault()
+        const last = results.length - 1
+        const index = results.selectedIndex + (e.key === "ArrowDown" ? 1 : -1)
+        results.selectedIndex = index < 1 ? last : index > last ? 1 : index
+        status.textContent = results.selectedOptions[0]!.text
+      } else if (e.key === "Enter") {
         e.preventDefault()
         choose()
       }
@@ -290,10 +337,16 @@ export function createExplorer(
   mode.onchange = update
   plus.onclick = () => zoom(svg().clientWidth * 1.25)
   out.onclick = () => zoom(svg().clientWidth / 1.25)
-  overview.onclick = () => {
-    const box = svg().viewBox.baseVal
-    zoom(Math.min(current().viewport.clientWidth, (win.innerHeight * 0.6 * box.width) / box.height))
+  function overviewWidth() {
+    const v = current().viewport,
+      box = svg().viewBox.baseVal
+    const height = Math.min(
+      win.innerHeight * 0.6,
+      parseFloat(win.getComputedStyle(v).maxHeight) || Infinity,
+    )
+    return Math.min(v.clientWidth, (height * box.width) / box.height)
   }
+  overview.onclick = () => zoom(overviewWidth())
   fit.onclick = fitSelection
   mini.onclick = (e) => {
     const v = current().viewport,
@@ -311,7 +364,7 @@ export function createExplorer(
     const address = doc.createElement("input")
     address.setAttribute("aria-label", "View address")
     address.readOnly = address.hidden = true
-    more.insertBefore(share, mini)
+    exports.append(share)
     more.append(address)
     share.onclick = () => {
       const url = new URL(win.location.href)
@@ -330,15 +383,26 @@ export function createExplorer(
     }
     win.addEventListener("hashchange", restore, { signal })
   }
-  const observer = new ResizeObserver(() => map())
+  // Re-evaluate the automatic fit on resize without undoing a manual zoom or pan.
+  const widths = new WeakMap<View, number>()
+  function fitViewport() {
+    const view = current(),
+      width = view.viewport.clientWidth
+    if (!width || widths.get(view) === width) return
+    const resized = widths.has(view)
+    widths.set(view, width)
+    const image = svg()
+    if (image.style.width === "100%")
+      view.fitWidth(width >= 520 && image.viewBox.baseVal.width <= width * 1.6)
+    if (resized && view.selected) view.center()
+  }
+  const observer = new ResizeObserver(() => {
+    fitViewport()
+    map()
+  })
   for (const view of views.values()) {
     const v = view.viewport
-    if (
-      current().viewport.clientWidth > 680 &&
-      v.querySelector("svg")!.viewBox.baseVal.width <= current().viewport.clientWidth * 1.6
-    )
-      view.fitWidth(true)
-    v.style.maxHeight = "65vh"
+    v.style.maxHeight = "var(--relay-map-height,65vh)"
     v.style.overflow = "auto"
     v.style.cursor = "grab"
     v.tabIndex = 0
@@ -438,6 +502,7 @@ export function createExplorer(
   }
   function changed() {
     observer.disconnect()
+    fitViewport()
     observer.observe(current().viewport)
     observer.observe(svg())
     update()
@@ -445,7 +510,7 @@ export function createExplorer(
   changed()
   return {
     bar,
-    more,
+    navigation,
     update,
     changed,
     restore,

@@ -22,7 +22,7 @@ npm run relay -- init --template microservices
 npm run relay -- render architecture.relay.json -o architecture.html
 ```
 
-Open `architecture.html` in a browser. Search for `ORD` and press Enter to inspect **Order service** and see its connections to the database and broker. Select **Open detail** to see how a request moves through the validator and transaction worker. Select **Checkout platform** to return.
+Open `architecture.html` in a browser. Search for `ORD` and press Enter to inspect **Order service**. Open **3 connections** to find the database and broker. Select **Open detail** to see how a request moves through the validator and transaction worker. Select **Checkout platform** to return.
 
 ### Modify the map and export an image
 

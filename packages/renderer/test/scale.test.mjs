@@ -96,3 +96,28 @@ test("intersecting column bends use separate vertical lanes", () => {
   const { routes } = layout(diagram)
   assert.notEqual(routes[0].points[1][0], routes[1].points[1][0])
 })
+
+test("trend plots preserve time gaps and include the warning limit", async () => {
+  const { renderInstrument } = await import("@relay/renderer")
+  const data = {
+    kind: "scope",
+    label: "Latency",
+    values: [0, 50, 100],
+    times: [1000, 1100, 2000],
+    unit: "ms",
+    min: 0,
+    max: 100,
+    warningAbove: 80,
+  }
+  const svg = renderInstrument(data)
+  assert.match(svg, /points="14,92 35.6,68 230,44"/)
+  assert.match(svg, /Limit 80 ms/)
+  assert.match(svg, /Warning · 100 ms/)
+  for (const times of [
+    [1, 2],
+    [0, 2, 1],
+    [1, NaN, 3],
+  ])
+    assert.throws(() => renderInstrument({ ...data, times }), RangeError)
+  assert.doesNotMatch(renderInstrument({ ...data, times: [0, 0, 0] }), /NaN|Infinity/)
+})
