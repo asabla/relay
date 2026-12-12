@@ -19,6 +19,7 @@
   "devDependencies": {
     "@relay/core": "0.0.0",
     "@relay/renderer": "0.0.0",
+    "@types/node": "24.19.5",
     "ajv": "8.20.0",
     "esbuild": "0.28.2",
     "fflate": "0.8.4",

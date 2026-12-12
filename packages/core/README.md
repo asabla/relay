@@ -1,6 +1,6 @@
 # @relay/core
 
-Use `defineDiagram` to describe a system in TypeScript. Use `parseDiagram` for data of type `unknown`, such as the result of `JSON.parse`. Both functions validate the same model and return a frozen copy. They keep only the fields in the [model](src/model.ts). The caller can change the input without changing the result.
+Start with [automatic layout](#arrange-nodes-automatically) or the [runnable TypeScript example](../../docs/typescript.md). Use `defineDiagram` when you have positions for every node. Use `parseDiagram` for data of type `unknown`, such as the result of `JSON.parse`. Both functions validate the same model and return a frozen copy. They keep only the fields in the [model](src/model.ts). The caller can change the input without changing the result.
 
 ```ts
 import { defineDiagram } from "@relay/core"

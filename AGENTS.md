@@ -1,5 +1,9 @@
 # Working on Relay
 
+## Documentation and examples
+
+Keep the first diagram in the README runnable from a clean checkout. Document each public command with a working example and command-specific help. When changing a workflow, update the corresponding guide and exercise the documented steps in a test. Keep planned features separate from available commands.
+
 ## Commits
 
 Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) for every commit. Keep the subject short and readable in a terminal.
