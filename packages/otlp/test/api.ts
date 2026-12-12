@@ -14,3 +14,8 @@ store.ingest("logs", {})
 createOtlpStore([{ ...route, resource: { "service.namespace": "ground-station" } }])
 // @ts-expect-error The adapter only accepts supported signals.
 store.ingest("events", {})
+
+import type { OtlpStore, TraceSpan } from "@relay/otlp"
+const adapter: OtlpStore = store
+const spans: TraceSpan[] = adapter.trace("a0".repeat(16))
+adapter.clear()

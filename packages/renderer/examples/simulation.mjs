@@ -164,7 +164,7 @@ function project(events, origin) {
       severityText,
       body: { stringValue: message },
     })
-    const span = store.snapshot().spans.find((s) => s.spanId === spanId && s.traceId === traceId)
+    const span = store.trace(traceId).find((s) => s.spanId === spanId)
     records.push({
       ...span,
       frame: event.frame,

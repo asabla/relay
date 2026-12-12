@@ -9,7 +9,7 @@ const network = defineDiagram({
   id: "ground-station",
   title: "Ground station",
   nodes: [
-    { id: "gateway", label: "Gateway", symbol: "server", at: [0, 0] },
+    { id: "gateway", label: "Gateway", symbol: "gateway", at: [0, 0] },
     {
       id: "decoder",
       label: "Decoder",

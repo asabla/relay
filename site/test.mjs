@@ -3,7 +3,7 @@ import { once } from "node:events"
 import { readdir, readFile } from "node:fs/promises"
 import { before, after, test } from "node:test"
 import { chromium } from "playwright-core"
-import { renderSvg } from "@relay/renderer"
+import { renderSvg, renderSymbol, symbols } from "@relay/renderer"
 import { station } from "../packages/renderer/examples/station.mjs"
 import { preview } from "./preview.mjs"
 
@@ -40,9 +40,11 @@ async function open(t, path = "", options = {}) {
 
 test("the artifact only contains browser assets and standalone exports", async () => {
   const files = await readdir(new URL("../dist/pages/", import.meta.url), { recursive: true })
-  assert.equal(files.filter((name) => name.endsWith(".svg")).length, 12)
+  assert.equal(files.filter((name) => name.startsWith("svg/") && name.endsWith(".svg")).length, 14)
   assert.ok(
-    !files.some((name) => /live|receiver|server|send|node_modules|\.d\.ts|\.env|\.png/.test(name)),
+    !files.some((name) =>
+      /live|receiver|server\.mjs|send|node_modules|\.d\.ts|\.env|\.png/.test(name),
+    ),
   )
   for (const path of [
     "snapshot",
@@ -97,7 +99,7 @@ test("SVG selection, share links and the download use the same rendered image", 
   const slugs = await page
     .locator("#diagram option")
     .evaluateAll((options) => options.map((o) => o.value))
-  assert.equal(slugs.length, 6)
+  assert.equal(slugs.length, 7)
   for (const slug of slugs) {
     await page.selectOption("#diagram", slug)
     for (const theme of ["manual", "mission-control"]) {
@@ -128,10 +130,10 @@ test("SVG selection, share links and the download use the same rendered image", 
   )
 })
 
-test("all twelve images are available without JavaScript", async (t) => {
+test("all fourteen diagrams are available without JavaScript", async (t) => {
   const page = await open(t, "exports.html", { javaScriptEnabled: false })
   const links = page.locator(".static-list a")
-  assert.equal(await links.count(), 12)
+  assert.equal(await links.count(), 14)
   assert.ok(await links.first().isVisible())
   await links.last().click()
   assert.equal(page.url(), base + "svg/processor-mission-control.svg")
@@ -140,9 +142,17 @@ test("all twelve images are available without JavaScript", async (t) => {
 
 test("mobile navigation keeps overflow inside the diagrams", async (t) => {
   const page = await open(t, "", { viewport: { width: 390, height: 844 }, reducedMotion: "reduce" })
-  for (const section of ["Simulation", "SVG exports", "System map"]) {
+  for (const section of ["Simulation", "Symbols", "SVG exports", "System map"]) {
     await page.getByRole("link", { name: section }).click()
-    await page.locator(section === "SVG exports" ? ".paper img" : "#host svg").waitFor()
+    await page
+      .locator(
+        section === "SVG exports"
+          ? ".paper img"
+          : section === "Symbols"
+            ? "#property"
+            : "#host svg",
+      )
+      .waitFor()
     assert.equal(
       await page.locator('nav[aria-label="Showcase"] [aria-current]').textContent(),
       section,
@@ -209,7 +219,7 @@ test("the selected component and path remain visible on narrow screens", async (
   await visible(selection)
   assert.equal(await selection.getAttribute("data-node"), "DC-B")
   await visible(title)
-  await visible(page.locator("[data-relay-path] button"))
+  await visible(page.getByRole("button", { name: /Ground station network/ }))
 })
 
 test("the guided route loops across both services and keeps keyboard control", async (t) => {
@@ -281,4 +291,58 @@ test("continuous playback clears the previous cycle, resumes, and switches scena
   assert.equal(await seek.inputValue(), await seek.getAttribute("min"))
   assert.equal(await page.locator("#retries").innerText(), "00")
   assert.equal(await page.locator("#count").innerText(), "01 / 18")
+})
+
+test("the library serves both themes for each symbol with and without scripts", async (t) => {
+  const page = await open(t, "symbols.html", { javaScriptEnabled: false })
+  const links = page.locator("#symbols a")
+  assert.equal(await links.count(), Object.keys(symbols).length)
+  for (const name of Object.keys(symbols)) {
+    for (const theme of ["manual", "mission-control"]) {
+      const response = await fetch(base + "symbols/" + name + "-" + theme + ".svg")
+      assert.equal(await response.text(), renderSymbol(name, { theme }))
+    }
+  }
+  await links.first().click()
+  assert.equal(page.url(), base + "symbols/antenna-mission-control.svg")
+})
+
+test("symbol search, deep links, copying and downloads use the visible selection", async (t) => {
+  const page = await open(t, "symbols.html#symbol=bus&theme=manual")
+  const filter = page.locator("#filter")
+  assert.equal(await page.locator("#spec h2").innerText(), "Event bus")
+  await filter.fill("SATELLITE")
+  assert.equal(await page.locator("#property").textContent(), 'symbol: "satellite"')
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await page.locator("#copy").click()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'symbol: "satellite"')
+  await page.reload()
+  const download = page.waitForEvent("download")
+  await page.locator(".download").click()
+  assert.equal((await download).suggestedFilename(), "satellite-manual.svg")
+  await filter.fill("unlisted")
+  assert.equal(await page.locator("#spec").isVisible(), false)
+  await page.locator("#reset").click()
+  assert.equal(await page.locator("#symbols a:visible").count(), Object.keys(symbols).length)
+})
+
+test("the component picker inspects services without drilling in and fit is reversible", async (t) => {
+  const page = await open(t, "", { viewport: { width: 360, height: 800 }, reducedMotion: "reduce" })
+  const picker = page.getByRole("combobox", { name: "Find component" })
+  const fit = page.getByRole("button", { name: "Fit diagram to width" })
+  const width = () => page.locator("#host svg").evaluate((el) => el.clientWidth)
+  const initial = await width()
+  assert.ok(initial > 360)
+  await picker.selectOption("GW-01")
+  assert.equal(await page.locator('[data-node="GW-01"]').getAttribute("aria-pressed"), "true")
+  await fit.click()
+  assert.ok((await width()) <= 360)
+  await page.locator('[data-node="DC-01"]').click()
+  await picker.selectOption("DC-B")
+  assert.equal(await picker.locator("option").count(), 5)
+  assert.ok((await width()) <= 360)
+  await fit.click()
+  assert.ok((await width()) > 360)
+  const box = await page.locator('[data-node="DC-B"]').boundingBox()
+  assert.ok(box.x > 0 && box.x + box.width < 360)
 })

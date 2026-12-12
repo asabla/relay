@@ -142,3 +142,22 @@ test("invalid binding definitions identify the offending field", () => {
     /inconsistent units/,
   )
 })
+
+test("lower limits and inclusive ranges recover at the boundary", (t) => {
+  const { reading, update } = setup(t, [{ ...binding, warningBelow: 10 }])
+  for (const [value, state] of [
+    [9, "warning"],
+    [10, "nominal"],
+    [200, "nominal"],
+    [201, "warning"],
+  ]) {
+    t.mock.timers.tick(1)
+    update({ ...sample, value, observedAt: Date.now() })
+    assert.equal(reading.state, state)
+  }
+  for (const warningBelow of [NaN, Infinity, 201]) {
+    assert.throws(() => createTelemetry(station, [{ ...binding, warningBelow }], () => {}), {
+      path: "bindings[0].warningBelow",
+    })
+  }
+})

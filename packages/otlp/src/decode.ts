@@ -65,6 +65,7 @@ const envelope = {
 } as const
 
 export function* groups(signal: Signal, input: unknown) {
+  if (!Object.hasOwn(envelope, signal)) throw new TypeError("Unknown OTLP signal")
   const [resources, scopes, records] = envelope[signal]
   const groups = object(input)[resources]
   if (

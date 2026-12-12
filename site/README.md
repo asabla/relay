@@ -7,13 +7,17 @@ npm ci
 npm run preview:pages
 ```
 
-Open [the showcase](http://127.0.0.1:8080/relay/). The preview serves only the generated site. The three views use relative URLs so the same files work at the project path on GitHub Pages. The simulator generates its data locally. Use `npm run demo:otel` separately to test an OpenTelemetry sender.
+Open [the showcase](http://127.0.0.1:8080/relay/). The preview serves only the generated site. The four views use relative URLs so the same files work at the project path on GitHub Pages. The simulator generates its data locally. Use `npm run demo:otel` separately to test an OpenTelemetry sender.
+
+## Inspect an export
+
+Open [the pipeline diagram](http://127.0.0.1:8080/relay/exports.html#diagram=telemetry&theme=manual) or [the collector symbol](http://127.0.0.1:8080/relay/symbols.html#symbol=collector&theme=manual). The URL records your selection and theme. Without JavaScript, the symbol grid opens individual mission control SVGs and the diagram page lists both themes.
 
 ## Build and test
 
 `npm run build:pages` replaces `dist/pages` with the browser modules, HTML, styles and standalone SVGs. Make changes to the source templates or example definitions. Keep generated files out of Git.
 
-Run `npx playwright-core install chromium` or set `CHROMIUM_PATH` to a Chromium executable. Run `npm run test:pages` to rebuild and test the artifact. The tests cover navigation, drill-down, replay, mobile layouts, image downloads, Markdown and access without JavaScript.
+Run `npx playwright-core install chromium` or set `CHROMIUM_PATH` to a Chromium executable. Run `npm run test:pages` to rebuild and test the artifact. The tests cover the symbol library, navigation, drill-down, replay, mobile layouts, image downloads, Markdown and access without JavaScript.
 
 ## Publish from main
 

@@ -5,6 +5,7 @@ export interface Binding {
   readonly key: string
   readonly label: string
   readonly unit: string
+  readonly warningBelow?: number
   readonly warningAbove?: number
   /** Optional upper end of a zero-based instrument scale, in the binding unit. */
   readonly scaleMax?: number
@@ -55,15 +56,21 @@ export function createTelemetry(
     const fail = (field: keyof Binding, reason: string) => {
       throw new DiagramError(diagram.id, `bindings[${i}].${field}`, reason)
     }
-    const { target, key, unit, warningAbove, staleAfterMs } = binding
+    const { target, key, unit, warningBelow, warningAbove, staleAfterMs } = binding
     if (!targets.has(target)) fail("target", "expected a node or edge ID")
     for (const field of ["key", "label", "unit"] as const) {
       if (typeof binding[field] !== "string" || !binding[field].trim()) {
         fail(field, "expected a non-blank string")
       }
     }
+    if (warningBelow !== undefined && !Number.isFinite(warningBelow)) {
+      fail("warningBelow", "expected a finite number")
+    }
     if (warningAbove !== undefined && !Number.isFinite(warningAbove)) {
       fail("warningAbove", "expected a finite number")
+    }
+    if (warningBelow !== undefined && warningAbove !== undefined && warningBelow > warningAbove) {
+      fail("warningBelow", "must not exceed warningAbove")
     }
     if (
       binding.scaleMax !== undefined &&
@@ -89,11 +96,12 @@ export function createTelemetry(
     const age = Math.max(0, Date.now() - observedAt)
     let delay = 2_147_483_647 // Maximum browser timeout.
     for (const reading of channel.readings) {
-      const { staleAfterMs, warningAbove } = reading.binding
+      const { staleAfterMs, warningAbove, warningBelow } = reading.binding
       const stale = age >= staleAfterMs
       const state = stale
         ? "stale"
-        : warningAbove !== undefined && value > warningAbove
+        : (warningAbove !== undefined && value > warningAbove) ||
+            (warningBelow !== undefined && value < warningBelow)
           ? "warning"
           : "nominal"
       const ageSeconds = Math.floor(age / 1000)

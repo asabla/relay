@@ -1,0 +1,38 @@
+<main>
+  <div class="heading">
+    <div>
+      <h1>Symbol library</h1>
+      <p>Choose a component for your diagram. Each symbol also works as a standalone SVG.</p>
+    </div>
+    <div class="switches" role="group" aria-label="Theme">
+      <button data-theme="mission-control" aria-pressed="true">Mission control</button>
+      <button data-theme="manual" aria-pressed="false">Manual</button>
+    </div>
+  </div>
+  <div class="housing">
+    <div class="catalog-tools">
+      <label for="filter">Find a symbol</label>
+      <input id="filter" type="search" placeholder="Name or ID" autocomplete="off">
+      <output for="filter" id="matches"></output>
+    </div>
+    <div class="catalog">
+      <div id="symbols"><!-- symbols --></div>
+      <div id="no-results" hidden>No matching symbols. <button id="reset">Clear search</button></div>
+      <section id="spec" aria-label="Selected symbol">
+        <div class="sheet">
+          <span id="part"></span>
+          <img alt="" width="216" height="173">
+          <span>120 × 96</span>
+        </div>
+        <h2></h2>
+        <div class="property">
+          <code id="property"></code>
+          <button id="copy" aria-label="Copy symbol property">Copy</button>
+        </div>
+        <a class="download" download>Download SVG</a>
+        <a class="guide" href="https://github.com/asabla/relay/tree/main/packages/renderer#symbols">Use symbols in TypeScript</a>
+      </section>
+    </div>
+  </div>
+</main>
+<script type="module" src="./symbols.mjs"></script>

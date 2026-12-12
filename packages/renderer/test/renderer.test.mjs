@@ -3,6 +3,7 @@ import { test } from "node:test"
 import { defineDiagram, DiagramError } from "@relay/core"
 import { renderSvg } from "@relay/renderer"
 import { layout } from "../dist/layout.js"
+import { telemetry } from "../examples/telemetry.mjs"
 import { placeLabels } from "../dist/labels.js"
 
 function diagram(positions, connections = []) {
@@ -198,4 +199,39 @@ test("the two gateway protocols appear on separate branches", () => {
   assert.equal(nats.text, "NATS")
   assert.ok(grpc.y < centers.get("0")[1])
   assert.ok(nats.y > centers.get("0")[1])
+})
+
+test("the public symbol catalog and both render paths share the same vector artwork", async () => {
+  const { symbols, renderSymbol, isSymbolName } = await import("@relay/renderer")
+  assert.ok(Object.isFrozen(symbols))
+  for (const invalid of ["__proto__", "constructor", "", 0, null, ["server"]]) {
+    assert.equal(isSymbolName(invalid), false)
+    assert.throws(() => renderSymbol(invalid), RangeError)
+  }
+  assert.throws(() => renderSymbol("server", { theme: "constructor" }), TypeError)
+  for (const theme of ["manual", "mission-control"]) {
+    const seen = new Set()
+    for (const [symbol, title] of Object.entries(symbols)) {
+      assert.ok(isSymbolName(symbol))
+      const svg = renderSymbol(symbol, { theme })
+      assert.ok(svg.includes("<title>" + title + "</title>"))
+      assert.doesNotMatch(svg, /<script|href=|url\(|undefined|NaN|Infinity/)
+      const artwork = svg.slice(svg.indexOf("<g "), svg.indexOf("</svg>")).trim()
+      assert.ok(!seen.has(artwork), symbol)
+      seen.add(artwork)
+      const node = { id: "n", label: title, at: [0, 0], symbol }
+      assert.ok(renderSvg({ ...diagram([]), nodes: [node] }, { theme }).includes(artwork))
+    }
+  }
+})
+
+test("the span label clears the vertical branches of the collector", () => {
+  const { routes, centers, halfWidth, width, height } = layout(telemetry)
+  const labels = placeLabels(routes, centers, halfWidth, width, height)
+  const span = labels.find((label) => label.id === "traces")
+  assert.equal(span.text, "Span")
+  for (const route of routes.filter((r) => ["metrics", "logs"].includes(r.edge.id))) {
+    const turn = route.points[1]
+    assert.ok(Math.abs(turn[0] - span.x) > 22)
+  }
 })

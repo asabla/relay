@@ -20,7 +20,7 @@ header,footer,.title { justify-content:space-between }
 header { padding:14px 7px }
 .brand { gap:16px }
 .brand strong { font:bold italic 25px Arial; letter-spacing:-1.3px }
-.brand span,small,h1,footer span:last-child,.scale { font:bold 11px monospace; text-transform:uppercase; letter-spacing:1.3px }
+.brand span,small,h1,h2,footer span:last-child,.scale { font:bold 11px monospace; text-transform:uppercase; letter-spacing:1.3px }
 .brand span { padding-left:16px; border-left:1px solid #93938b }
 button,a,select { color:inherit; font:600 12px Arial; cursor:pointer }
 button,select { border:1px solid #93938b; border-radius:2px; background:#f6f3eb; min-height:34px; padding:0 13px }
@@ -66,7 +66,7 @@ small { color:var(--muted); display:block; margin-bottom:5px }
 .legend { background:var(--panel); font:12px monospace; color:var(--muted); padding:10px 20px; gap:8px 25px; border-top:1px solid var(--line) }
 .legend span:first-child { color:var(--trace) }
 aside { min-width:0; border-left:1px solid var(--line); padding:13px 15px; font:12px/1.5 monospace }
-h1 { margin:0; color:var(--trace); font-size:13px }
+h1,h2 { margin:0; color:var(--trace); font-size:13px }
 #trace { font-size:12px; color:var(--muted); margin-top:7px; overflow-wrap:anywhere }
 #trace-time { margin:3px 0 12px; color:var(--muted) }
 #trace-time.pinned { color:var(--trace); font-weight:bold }
@@ -114,7 +114,7 @@ footer { padding:13px 7px; font:13px/1.4 monospace }
  #host svg { min-width:850px !important }
 }
 @media(max-width:900px){
- .legend::after { content:"Scroll the map horizontally to see more" }
+ .map:not(:has([data-fit])) .legend::after { content:"Scroll the map horizontally to see more" }
 }
 @media(max-width:720px){
  main { padding:0 5px }

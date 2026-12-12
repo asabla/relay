@@ -1,6 +1,5 @@
 import { mount } from "@relay/renderer/browser"
 import { decoder, gateway, station } from "./station.mjs"
-import { centerSelection, clearPulses } from "./viewport.mjs"
 
 const host = document.querySelector("#host")
 const transport = document.querySelector("#transport")
@@ -18,12 +17,12 @@ const scenarios = document.querySelector("#scenarios")
 let live
 const views = { network: station, manual: station, decoder }
 const readings = [
-  // Target, key, label, unit, nominal value, slow value, warning limit, scale maximum
+  // Target, key, label, unit, nominal value, slow value, upper limit, scale maximum, lower limit
   ["RX-01", "receive", "Throughput", "frames/s", 1240, 1240],
   ["GW-01", "route", "P95 latency", "ms", 12, 12],
   ["DC-01", "decode.p95", "P95 latency", "ms", 38, 482, 200, 500],
   ["DC-01", "decode.errors", "Error rate", "%", 0.04, 1.8, 1],
-  ["ST-01", "store", "Throughput", "tiles/s", 980, 812],
+  ["ST-01", "store", "Throughput", "tiles/s", 980, 812, undefined, 1200, 900],
   ["MQ-01", "events.rate", "Throughput", "events/s", 260, 260],
   ["UI-01", "display", "P95 latency", "ms", 17, 17],
   ["frames", "queue", "Queue depth", "frames", 4, 97, 50, 100],
@@ -34,7 +33,7 @@ const readings = [
   ["DC-IN", "buffer", "Throughput", "frames/s", 980, 980],
   ["DC-A", "worker.a", "P95 latency", "ms", 31, 31, 200, 500],
   ["DC-B", "worker.b", "P95 latency", "ms", 33, 475, 200, 500],
-  ["DC-OUT", "writer", "Throughput", "tiles/s", 980, 812],
+  ["DC-OUT", "writer", "Throughput", "tiles/s", 980, 812, undefined, 1200, 900],
 ]
 
 // Fixed trace fixtures keep a request and its log records correlated across views.
@@ -143,7 +142,7 @@ function inspect(id) {
 }
 
 function pause() {
-  clearPulses(host)
+  display?.clearPulses()
   clearInterval(timer)
   timer = undefined
   play.disabled = false
@@ -156,7 +155,6 @@ function advance() {
   const { diagram, edge, button } = flow[index++]
   advancing = true
   if (current !== diagram) {
-    clearPulses(host)
     const focused = document.activeElement
     if (current !== station) {
       display.select(priorSelection)
@@ -172,7 +170,7 @@ function advance() {
   // Show the destination metrics unless the connection has its own queue gauge.
   display.select(edge.id === "frames" ? edge.id : edge.to)
   advancing = false
-  centerSelection(host, edge.to)
+  display.center(edge.to)
   display.pulse(edge.id)
   for (const stage of legs?.children ?? []) stage.setAttribute("aria-pressed", stage === button)
   step.textContent = `${index}/${flow.length} · ${edge.from} → ${edge.to}`
@@ -196,12 +194,13 @@ function bindings(diagram) {
   const targets = new Set([...diagram.nodes, ...diagram.edges].map((item) => item.id))
   return readings
     .filter(([target]) => targets.has(target))
-    .map(([target, key, label, unit, , , warningAbove, scaleMax]) => ({
+    .map(([target, key, label, unit, , , warningAbove, scaleMax, warningBelow]) => ({
       target,
       key,
       label,
       unit,
       warningAbove,
+      warningBelow,
       scaleMax,
       staleAfterMs: 5000,
     }))
@@ -237,7 +236,7 @@ function navigate(diagramId) {
           : "Play loops through this service"
   if (!display.selected) {
     display.select(current === decoder ? "DC-B" : current === gateway ? "EXT-01" : "DC-01")
-    if (location.hash !== "#manual") centerSelection(host)
+    if (location.hash !== "#manual") display.center()
   }
   inspect(display.selected)
 }
@@ -261,6 +260,7 @@ function show() {
         ? [gateway, decoder].map((d) => ({ diagram: d, bindings: bindings(d) }))
         : [],
     source: live ?? source,
+    showNavigator: true,
     onSelect(id) {
       if (!advancing) pause()
       inspect(id)
@@ -298,6 +298,10 @@ export function startStation(createFeed) {
     timer = setInterval(advance, 1400)
     advance()
   }
+  host.addEventListener("change", pause)
+  host.addEventListener("keydown", (event) => {
+    if (event.key.startsWith("Arrow")) pause()
+  })
   pauseButton.onclick = pause
   document.querySelector("#next").onclick = () => {
     pause()

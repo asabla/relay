@@ -158,9 +158,39 @@ test("invalid configuration and malformed envelopes fail early", () => {
   assert.throws(() => createOtlpStore([route, route]), /Duplicate/)
   assert.throws(() => createOtlpStore([route], 0), /window/)
   assert.throws(() => createOtlpStore([{ ...route, resource: {} }]), /service name/)
+  assert.throws(
+    () => createOtlpStore([{ ...route, attributes: { worker: 2 } }]),
+    /routes\[0\].attributes/,
+  )
   const store = createOtlpStore([route])
+  assert.throws(() => store.ingest("events", {}), /Unknown OTLP signal/)
   for (const payload of [null, 1, [], { resourceMetrics: {} }])
     assert.throws(() => store.ingest("metrics", payload), /Invalid/)
   store.ingest("traces", { extra: "unknown" })
   assert.deepEqual(store.snapshot(), { samples: [], spans: [] })
+})
+
+test("trace inspection filters IDs, sorts by start and returns detached evidence", (t) => {
+  const { send, trace, snapshot, clear } = setup(t)
+  send("metrics", [metric(point)])
+  send("traces", [
+    span,
+    { ...span, spanId: span.parentSpanId, startTimeUnixNano: ns(-10) },
+    { ...span, traceId: "8".repeat(32) },
+  ])
+  send("logs", [log])
+  const records = trace(ids.traceId)
+  assert.deepEqual(
+    records.map((s) => s.spanId),
+    [span.parentSpanId.toLowerCase(), span.spanId.toLowerCase()],
+  )
+  records[1].log.message = "changed"
+  assert.equal(trace(ids.traceId.toLowerCase())[1].log.message, "complete")
+  assert.deepEqual(trace("unknown"), [])
+  clear()
+  assert.deepEqual(snapshot(), { samples: [], spans: [] })
+  send("traces", [span])
+  assert.equal(trace(ids.traceId)[0].log, undefined)
+  t.mock.timers.tick(1001)
+  assert.deepEqual(trace(ids.traceId), [])
 })

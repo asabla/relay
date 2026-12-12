@@ -10,7 +10,7 @@ const diagram = defineDiagram({
   id: "image-path",
   title: "Image processing",
   nodes: [
-    { id: "gateway", label: "Gateway", symbol: "server", at: [0, 0] },
+    { id: "gateway", label: "Gateway", symbol: "gateway", at: [0, 0] },
     { id: "decoder", label: "Decoder", symbol: "processor", at: [1, 0], detail: "frame-decoder" },
   ],
   edges: [{ id: "frames", from: "gateway", to: "decoder", label: "gRPC" }],
@@ -25,10 +25,35 @@ The default theme is `mission-control`. Both themes use the same positions and c
 ## Authoring
 
 - Assign one component to each occupied grid cell. Use `at: [column, row]` to control the layout. Column numbers increase to the right. Row numbers increase downwards.
-- Choose a symbol from `antenna`, `server`, `processor`, `storage`, `queue`, `monitor` and `external`. Other names use a generic module.
+- Choose a [built-in symbol](#symbols). An unrecognized name draws a generic module.
 - Use short labels and put additional information in the node description. The SVG contains a title and a description of the components and connections. Node descriptions also appear in the node titles.
 - A square marks the sender. An arrow points to the recipient. The renderer routes connections around intervening components. A crossing does not join two connections.
 - `renderSvg` produces a static image. A detail reference only enables navigation when the browser host supplies the matching diagram.
+
+## Symbols
+
+Use the [symbol library](https://asabla.github.io/relay/symbols.html) to preview each drawing in both themes. **Copy** puts a property such as `symbol: "collector"` on the clipboard.
+
+| Use | Symbol IDs |
+| --- | --- |
+| Space and networks | `antenna`, `satellite`, `gateway`, `balancer`, `external`, `cloud` |
+| Computing | `server`, `container`, `processor`, `monitor` |
+| Data and messaging | `storage`, `database`, `bucket`, `cache`, `queue`, `bus` |
+| Observability | `collector`, `metrics`, `traces`, `logs` |
+
+```ts
+import { symbols, isSymbolName, renderSymbol, type SymbolName } from "@relay/renderer"
+
+const name: SymbolName = "collector"
+const label = symbols[name]
+const icon = renderSymbol(name, { theme: "manual" })
+
+function preview(input: unknown) {
+  return isSymbolName(input) ? renderSymbol(input) : undefined
+}
+```
+
+`symbols` maps each ID to a label. `renderSymbol` returns a transparent 120 × 96 SVG. Use the manual theme on light backgrounds. An unknown ID passed directly to `renderSymbol` throws a `RangeError`.
 
 ## Mount a browser view
 
@@ -52,6 +77,7 @@ const latency = {
   warningAbove: 200, scaleMax: 500, staleAfterMs: 30_000,
 }
 const display = mount(document.getElementById("map")!, diagram, {
+  showNavigator: true,
   bindings: [{ ...latency, target: "decoder" }],
   details: [{ diagram: decoder, bindings: [{ ...latency, key: "worker.p95", target: "worker" }] }],
   onSelect(target, diagramId) {
@@ -61,23 +87,33 @@ const display = mount(document.getElementById("map")!, diagram, {
 })
 
 const observedAt = Date.now()
-display.update({ key: "decode.p95", unit: "ms", value: 482, observedAt })
-display.update({ key: "worker.p95", unit: "ms", value: 475, observedAt })
+display.updateMany([
+  { key: "decode.p95", unit: "ms", value: 482, observedAt },
+  { key: "worker.p95", unit: "ms", value: 475, observedAt },
+])
 ```
+
+Set `showNavigator` to enable **Find component**. The picker selects a node in the current diagram. **Fit** appears when the diagram is wider than its viewport. Select it again to return to the selected component at the usual scale.
+
+Use Tab to reach connections and components. Use the arrow keys to move focus between components. Shift+Enter or Shift+click selects a service in place.
 
 A corner arrow marks a service with a detail diagram. Click it or press Enter or Space to open it. Use the path above the diagram to return to any parent. Relay restores the selection, horizontal scroll position and keyboard focus. Escape clears a selection on a focused component or connection. Otherwise it returns one level.
 
 - `display.diagramId` and `display.selected` identify the active view and selection. `onNavigate(diagramId)` runs after a view change.
 - `select(id)` inspects a node or edge in place. Use `select(null)` to clear it. An unknown ID throws a `RangeError`.
 - `open(nodeId)` follows a detail reference. It returns false for a missing reference or a cycle. `back()` returns false at the root. Diagram IDs must be unique. Node and edge IDs are local to each diagram.
+- `path` returns an array of diagram IDs from the root to the current view. `center(id)` scrolls horizontally to a component or connection. Omit the ID to center the selection. It returns false for a missing target.
+- `clearPulses()` stops active highlights. Calls to `pulse` on an already active connection share one highlight.
 - `pulse(edgeId)` highlights one connection in the direction of flow. It returns false for an unknown connection. Reduced motion disables zoom and uses a stationary highlight.
 - `destroy()` stops timers, removes the view and unsubscribes. Mounting a replacement in the same element also releases the previous display.
 
 ## Bind measurements
 
-Bind a numeric key to a node or edge. The first binding appears on the map. The selection panel shows all bindings. The state starts as unknown. A fresh value is nominal unless it exceeds `warningAbove`. At `staleAfterMs`, Relay marks the last value as stale and shows its age.
+Bind a numeric key to a node or edge. The first binding appears on the map. The selection panel shows all bindings. The state starts as unknown. A fresh value gives a warning below `warningBelow` or above `warningAbove`. Both bounds are optional. A value on the boundary is nominal. At `staleAfterMs`, Relay marks the last value as stale and shows its age.
 
-Set `scaleMax` to a positive finite number to show a scale from zero to that value in the selection panel. A marker indicates `warningAbove` when it falls within the scale. Relay hides the bar for stale, missing or out-of-range samples. The numeric value remains visible when available.
+Set `scaleMax` to a positive finite number to show a scale from zero to that value in the selection panel. Markers show the limits that fall within the scale. Relay hides the bar for stale, missing or out-of-range samples. The numeric value remains visible when available.
+
+`updateMany(samples)` processes an iterable in order. It returns the number of accepted samples. A sample that updates multiple views counts once. A rejected sample does not stop the batch.
 
 Use `update(sample)` or pass a `source` to `mount`. Relay calls `source.subscribe(emit)` once for all bound diagrams, including hidden views. Return a function that stops the feed. The manual theme ignores telemetry.
 

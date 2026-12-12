@@ -43,3 +43,19 @@ const accepted: boolean = display.update({ key: "decode.p95", value: 0, unit: "m
 // @ts-expect-error A measurement requires an observation time.
 display.update({ key: "decode.p95", value: 10, unit: "ms" })
 display.destroy()
+
+import { isSymbolName, renderSymbol, symbols, type SymbolName } from "@relay/renderer"
+const symbol: SymbolName = "processor"
+const title: string = symbols[symbol]
+const id: unknown = title
+if (isSymbolName(id)) renderSymbol(id, options)
+// @ts-expect-error Standalone icons must be built in.
+renderSymbol("my-component")
+const path: readonly string[] = display.path
+const centered: boolean = display.center()
+display.center("frames")
+display.clearPulses()
+const bounded: Binding = { ...binding, warningBelow: 10, warningAbove: 100 }
+const acceptedCount: number = display.updateMany([{ key: "a", unit: "s", observedAt: 1, value: 0 }])
+// @ts-expect-error Every sample in the batch needs a unit.
+display.updateMany([{ key: "a", observedAt: 1, value: 1 }])

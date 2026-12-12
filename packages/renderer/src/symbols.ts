@@ -1,11 +1,45 @@
 import type { Palette } from "./themes.js"
 
+/** Display names for the built-in symbols, indexed by diagram symbol ID. */
+export const symbols = Object.freeze({
+  antenna: "Antenna",
+  server: "Server",
+  processor: "Processor",
+  storage: "Storage",
+  queue: "Message queue",
+  monitor: "Monitor",
+  external: "External service",
+  satellite: "Satellite",
+  gateway: "Gateway",
+  balancer: "Load balancer",
+  cloud: "Cloud service",
+  container: "Container",
+  database: "Database",
+  bucket: "Object store",
+  cache: "Cache",
+  bus: "Event bus",
+  collector: "Collector",
+  metrics: "Metrics",
+  logs: "Logs",
+  traces: "Traces",
+})
+
+export type SymbolName = keyof typeof symbols
+
+export function isSymbolName(value: unknown): value is SymbolName {
+  return typeof value === "string" && Object.hasOwn(symbols, value)
+}
+
 // Symbols use the same 120 by 96 drawing area as the ground station prototype.
 function repeat(count: number, draw: (index: number) => string) {
   return Array.from({ length: count }, (_, i) => draw(i)).join("")
 }
 
 export function drawSymbol(name: string, color: Palette): string {
+  return `<g transform="translate(-60 -48)" fill="none" stroke="${color.ink}" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${artwork(name, color)}</g>`
+}
+
+function artwork(name: string, color: Palette): string {
   const plate = (
     y: number,
     h: number,
@@ -56,7 +90,7 @@ export function drawSymbol(name: string, color: Palette): string {
       repeat(
         8,
         (j) =>
-          `<path d="M${22 + j * 4.5} ${69 + j * 1.8}v5l-4 3m${80 - j * 9} -8v5l4 3" stroke-width="1.3"/>`,
+          `<path d="M${23 + j * 4.5} ${69 + j * 1.8}v5l-4 3M${97 - j * 4.5} ${69 + j * 1.8}v5l4 3" stroke-width="1.3"/>`,
       ) +
       `<path d="M29 40V60M60 54V72M91 40V60" stroke="${color.shade}" stroke-dasharray="3 3"/>` +
       plate(44, 6, 32) +
@@ -104,12 +138,173 @@ export function drawSymbol(name: string, color: Palette): string {
  <path d="M50 34h7" stroke="${color.trace}" stroke-width="2.5"/></g>`
   }
 
+  function gateway() {
+    return (
+      plate(64, 8, 41) +
+      `
+    <path d="M31 62V22L61 8L90 21V62L76 69V30L61 23L45 31V69Z" fill="${color.top}"/>
+    <path d="M31 22L45 29V69L31 62ZM76 29L90 21V62L76 69Z" fill="${color.side}"/>
+    <path d="M45 29L76 15L90 21L60 35V75L45 69Z" fill="${color.board}"/>
+    <path d="M60 75V35L90 21V62L78 68V40L71 43V70Z" fill="${color.side}"/>
+    <path d="M67 39L83 31M51 36V46M51 51V55" stroke="${color.trace}" stroke-width="3"/>
+    <path d="M15 45L40 57M33 46L40 57L28 58" fill="none" stroke="${color.trace}" stroke-width="3"/>`
+    )
+  }
+
+  function satellite() {
+    const wing = (x: number) => `<g transform="translate(${x} 30)">
+      <rect width="29" height="35" rx="1" fill="${color.side}"/>
+      <path d="M3 3H26V32H3ZM11 3V32M19 3V32M3 13H26M3 23H26" stroke="${color.trace}" stroke-width="1.25"/></g>`
+    return `<g transform="translate(6 5) scale(.9) rotate(-26 60 48)">
+      <path d="M21 47H99" stroke-width="6"/>${wing(9)}${wing(82)}
+      <path d="M44 26L52 20H68L76 26V67L68 73H52L44 67Z" fill="${color.top}"/>
+      <rect x="51" y="26" width="18" height="41" fill="${color.side}"/>
+      <path d="M44 36H76M44 57H76M60 20V10M52 11Q60 5 68 11" stroke="${color.ink}"/>
+      <circle cx="60" cy="47" r="6" fill="${color.board}" stroke="${color.trace}"/>
+      <path d="M54 74L51 82H69L66 74M56 31H64" stroke="${color.trace}"/>
+    </g>`
+  }
+
+  function database() {
+    return `<path d="M28 22V72A32 12 0 0 0 92 72V22" fill="${color.side}"/>
+      <ellipse cx="60" cy="22" rx="32" ry="12" fill="${color.top}"/>
+      <path d="M28 40a32 12 0 0 0 64 0M28 57a32 12 0 0 0 64 0"/>
+      <path d="M35 34v39M40 37v38" stroke="${color.shade}" stroke-width="1.3"/>
+      ${repeat(3, (i) => `<path d="M68 ${42 + i * 16}l11 -2m4 -2 3 -2" stroke="${color.trace}" stroke-width="3"/>`)}
+      <path d="M46 22l14 -6 14 6 -14 6Z" fill="${color.board}" stroke="${color.trace}"/>`
+  }
+
+  function bus() {
+    return (
+      plate(65, 7, 42) +
+      `<path d="M28 57V24M60 45V10M92 57V24" stroke="${color.shade}" stroke-dasharray="3 4"/>
+      <path d="M27 58L60 43L93 58L60 73Z" fill="${color.side}"/>
+      <path d="M28 32L60 17L92 32M60 17V66M28 32V57M92 32V57" stroke="${color.trace}" stroke-width="3"/>
+      ${[
+        [28, 31],
+        [60, 16],
+        [92, 31],
+        [28, 57],
+        [60, 66],
+        [92, 57],
+      ]
+        .map(
+          ([x, y]) =>
+            `<circle cx="${x}" cy="${y}" r="8" fill="${color.top}"/><circle cx="${x}" cy="${y}" r="3" fill="${color.trace}" stroke="none"/>`,
+        )
+        .join("")}`
+    )
+  }
+
+  function instrument(name: "logs" | "metrics" | "traces") {
+    const panel = {
+      logs: `${repeat(4, (i) => `<path d="M7 ${8 + i * 9}h3m6 0h${[28, 21, 30, 16][i]}"/>`)}`,
+      metrics: `<path d="M7 36h42" stroke="${color.shade}"/><path d="M11 30V23M22 30V10M33 30V17M44 30V5" stroke-width="6" stroke-linecap="butt"/>`,
+      traces: `<path d="M9 10V34H23M9 22H23" stroke="${color.shade}"/><path d="M8 8H47M21 21H32M21 34H41" stroke-width="5"/>`,
+    }
+    return (
+      plate(64, 7, 40) +
+      `<path d="M30 19L41 13H99V61L88 68H30Z" fill="${color.top}"/>
+      <path d="M30 19H88V68H30Z" fill="${color.board}"/><path d="M88 19L99 13"/>
+      <g transform="translate(31 22)" stroke="${color.trace}" stroke-width="3">${panel[name]}</g>
+      <path d="M69 83L79 79" stroke="${color.trace}" stroke-width="3"/>`
+    )
+  }
+
+  function container() {
+    return `<path d="M19 31L68 9L101 24V65L52 87L19 72Z" fill="${color.top}"/>
+      <path d="M19 31L52 46V87L19 72Z" fill="${color.side}"/>
+      <path d="M52 46L101 24V65L52 87Z" fill="${color.board}"/>
+      <path d="M35 39V79M25 42V65M45 51V74" stroke="${color.shade}"/>
+      ${repeat(6, (i) => `<path d="M${59 + i * 7} ${49 - i * 3.1}v29" stroke="${color.shade}" stroke-width="2.5"/>`)}
+      <path d="M25 53L32 56M39 59L45 62M38 31L66 18L82 25L54 38Z" stroke="${color.trace}"/>`
+  }
+
+  function bucket() {
+    return `<path d="M25 24L34 74Q60 94 86 74L95 24Z" fill="${color.side}"/>
+      <ellipse cx="60" cy="24" rx="35" ry="13" fill="${color.top}"/>
+      <ellipse cx="60" cy="24" rx="28" ry="8" fill="${color.board}" stroke="${color.shade}"/>
+      <path d="M29 45Q60 65 91 45M32 63Q60 83 88 63" stroke="${color.shade}"/>
+      <path d="M50 44L60 40L70 44V55L60 60L50 55Z" fill="${color.board}" stroke="${color.trace}"/>
+      <path d="M50 44L60 49L70 44M60 49V60" stroke="${color.trace}"/>`
+  }
+
+  function cache() {
+    return (
+      plate(63, 9, 39) +
+      repeat(
+        3,
+        (i) => `<g transform="translate(${24 + i * 12} ${30 - i * 6})">
+      <path d="M0 0L45 21V52L0 31Z" fill="${color.side}"/>
+      ${repeat(3, (j) => `<path d="M${5 + j * 13} ${9 + j * 6}l8 4v13l-8 -4Z" fill="${color.top}" stroke="${color.trace}"/>`)}
+      <path d="M5 28l35 16" stroke="${color.shade}" stroke-width="3"/></g>`,
+      )
+    )
+  }
+
+  function collector() {
+    return (
+      plate(65, 7, 39) +
+      `<path d="M51 50V68L60 73L69 68V50Z" fill="${color.side}"/>
+      <path d="M24 24L49 53Q60 61 71 53L96 24Z" fill="${color.top}"/>
+      <path d="M39 29L55 52M81 29L65 52" stroke="${color.shade}"/>
+      <ellipse cx="60" cy="24" rx="36" ry="13" fill="${color.board}"/>
+      <ellipse cx="60" cy="24" rx="26" ry="8" stroke="${color.trace}"/>
+      <path d="M47 24H49M59 24H61M71 24H73M60 61V67" stroke="${color.trace}" stroke-width="4"/>`
+    )
+  }
+
+  function balancer() {
+    return (
+      plate(58, 14, 42) +
+      `<path d="M60 62V35M30 40V26H90V40M60 20V8" stroke="${color.trace}" stroke-width="3"/>
+      <path d="M23 35L30 42L37 35M53 51L60 58L67 51M83 35L90 42L97 35" stroke="${color.trace}" stroke-width="3"/>
+      <path d="M49 26L60 15L71 26L60 37Z" fill="${color.side}"/>
+      <path d="M68 79L74 76M79 74L85 71M90 69L96 66" stroke="${color.trace}" stroke-width="3"/>`
+    )
+  }
+
+  function cloud() {
+    return (
+      plate(66, 7, 38) +
+      `<path d="M38 59C14 59 12 28 34 27C39 4 73 1 81 24C106 20 111 58 86 59Z" fill="${color.top}"/>
+      <path d="M33 51Q19 40 36 34M44 26Q57 7 73 26" stroke="${color.shade}"/>
+      <path d="M51 69V36L43 44M51 36L59 44M69 35V69L61 61M69 69L77 61" stroke="${color.trace}" stroke-width="3"/>`
+    )
+  }
+
   switch (name) {
+    case "satellite":
+      return satellite()
+    case "gateway":
+      return gateway()
+    case "balancer":
+      return balancer()
+    case "cloud":
+      return cloud()
+    case "container":
+      return container()
+    case "database":
+      return database()
+    case "bucket":
+      return bucket()
+    case "cache":
+      return cache()
+    case "bus":
+      return bus()
+    case "collector":
+      return collector()
+    case "logs":
+    case "metrics":
+    case "traces":
+      return instrument(name)
     case "antenna":
-      return antenna()
+      return `<g transform="translate(6 16) scale(.89 .85)">${antenna()}</g>`
     case "external":
       // A ground terminal with a globe above its network port.
-      return plate(66, 8, 41) + `
+      return (
+        plate(66, 8, 41) +
+        `
   <path d="M69 84l15 -6" stroke="${color.trace}" stroke-width="3"/>
   <g transform="translate(60 36)">
     <circle r="31" fill="${color.board}"/>
@@ -117,6 +312,7 @@ export function drawSymbol(name: string, color: Palette): string {
     <path d="M-31 0h62M0 -31v62M-26 -17Q0 -7 26 -17M-26 17Q0 7 26 17" stroke="${color.trace}" stroke-width="1.5"/>
     <path d="M-21 -23a31 31 0 0 1 43 0" stroke="${color.ink}"/>
   </g>`
+      )
     case "server":
       return server()
     case "processor":

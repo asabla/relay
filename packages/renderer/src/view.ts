@@ -68,10 +68,16 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
   const svg = viewport.querySelector("svg")!
   svg.setAttribute("role", "group")
   svg.style.cssText = "display:block;width:100%;height:auto"
-  svg.style.minWidth = Math.min(svg.viewBox.baseVal.width, 760) + "px"
+  const minWidth = Math.min(svg.viewBox.baseVal.width, 760) + "px"
+  function fitWidth(enabled: boolean) {
+    root.toggleAttribute("data-fit", enabled)
+    svg.style.setProperty("min-width", enabled ? "0" : minWidth, enabled ? "important" : "")
+  }
+  fitWidth(false)
   const style = doc.createElement("style")
   style.textContent = `
     @container (max-width:640px) { [data-relay-path] [data-counts] { display:none } }
+    @container (max-width:275px) { [data-relay-path] [data-identifier] { display:none } }
     [data-relay] [role=button], [data-relay] [data-edge-label] { cursor:pointer }
     [data-relay] [role=button]:focus-visible { outline:2px solid currentColor;outline-offset:3px }
     [data-relay] [data-node]:is(:hover,[aria-pressed=true]) > rect { opacity:1 }
@@ -83,10 +89,11 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       font:11px/28px monospace;letter-spacing:0;
       background:linear-gradient(to right,currentColor var(--level),var(--relay-grid) var(--level));
     }
-    [data-relay] [data-threshold]::before {
+    [data-relay] [data-threshold]::before, [data-relay] [data-lower]::before {
       content:"";position:absolute;left:var(--threshold);top:-4px;
       height:13px;border-left:2px solid var(--relay-text)
     }
+    [data-relay] [data-lower]::before { left:var(--lower) }
     [data-relay] [data-scale]::after {
       content:attr(data-max);position:absolute;right:0;top:8px;
       font:11px monospace;letter-spacing:0;text-transform:none;color:var(--relay-muted)
@@ -108,7 +115,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
   }
 
   function addReading(reading: Reading) {
-    const { label, unit, warningAbove, scaleMax } = reading.binding
+    const { label, unit, warningAbove, warningBelow, scaleMax } = reading.binding
     const row = doc.createElement("span")
     const field = (name: string, text = "") => {
       const part = doc.createElement("span")
@@ -132,7 +139,11 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       number.append(value, unitLabel)
     }
     row.append(number)
-    if (warningAbove !== undefined)
+    if (warningBelow !== undefined) {
+      const range =
+        warningAbove === undefined ? `Min ${warningBelow}` : `${warningBelow}–${warningAbove}`
+      field("limit", unit === "HTTP" ? `HTTP ${range}` : `${range} ${unit}`)
+    } else if (warningAbove !== undefined)
       field(
         "limit",
         unit === "HTTP" ? `Warning above ${warningAbove}` : `Limit ${warningAbove} ${unit}`,
@@ -142,6 +153,12 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     if (scale && scaleMax !== undefined) {
       scale.setAttribute("aria-hidden", "true")
       scale.dataset.max = formatValue(scaleMax, unit)
+      if (warningBelow !== undefined && warningBelow >= 0 && warningBelow <= scaleMax) {
+        const lower = doc.createElement("span")
+        lower.dataset.lower = ""
+        lower.style.setProperty("--lower", `${(warningBelow / scaleMax) * 100}%`)
+        scale.append(lower)
+      }
       if (warningAbove !== undefined && warningAbove >= 0 && warningAbove <= scaleMax) {
         scale.dataset.threshold = ""
         scale.style.setProperty("--threshold", `${(warningAbove / scaleMax) * 100}%`)
@@ -202,6 +219,33 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
   const edges = svg.querySelectorAll<SVGGElement>("[data-edge]")
   const ns = "http://www.w3.org/2000/svg"
 
+  // Move between component centers. Keep selection independent of keyboard focus.
+  function moveFocus(id: string, key: string) {
+    const source = diagram.nodes.find((node) => node.id === id)
+    if (!source) return false
+    const [x, y] = source.at
+    const horizontal = key === "ArrowLeft" || key === "ArrowRight"
+    const sign = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1
+    let best = Infinity
+    let target: string | undefined
+    for (const node of diagram.nodes) {
+      const dx = node.at[0] - x
+      const dy = node.at[1] - y
+      const forward = sign * (horizontal ? dx : dy)
+      if (forward <= 0) continue
+      const lateral = Math.abs(horizontal ? dy : dx)
+      const score = forward + 2 * lateral
+      if (score < best) {
+        best = score
+        target = node.id
+      }
+    }
+    if (!target) return false
+    controls.get(target)!.focus()
+    center(target)
+    return true
+  }
+
   function connect(
     group: SVGGElement,
     id: string,
@@ -224,23 +268,33 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       marker.setAttribute("fill", "none")
       group.append(marker)
       title += " · Open detail"
+      group.setAttribute("aria-keyshortcuts", "Enter Space Shift+Enter")
+      group.setAttribute(
+        "aria-description",
+        "Press Shift and Enter to inspect this service in place.",
+      )
     }
     group.setAttribute("aria-label", title)
-    const activate = () => {
-      if (expandable && options.enter(id)) return
+    const activate = (inspectOnly: boolean) => {
+      if (!inspectOnly && expandable && options.enter(id)) return
       select(id === selected ? null : id)
     }
-    group.addEventListener("click", activate, { signal: events.signal })
+    group.addEventListener("click", (event) => activate(event.shiftKey), { signal: events.signal })
     group.addEventListener(
       "keydown",
       (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return
+        if (event.key.startsWith("Arrow") && moveFocus(id, event.key)) {
+          event.preventDefault()
+          return
+        }
         if (event.key === "Escape" && selected !== null) {
           event.stopPropagation()
           select(null)
         }
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault()
-          if (!event.repeat) activate()
+          if (!event.repeat) activate(event.shiftKey)
         }
       },
       { signal: events.signal },
@@ -249,13 +303,21 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     const first = telemetry.byTarget.get(id)?.[0]
     if (!first) return
     const tooltip = group.querySelector("title")!
+    const label = group.hasAttribute("data-node") ? group.querySelector("text")!.textContent : null
+    const action = group.getAttribute("aria-description") ?? ""
     const paintReading = (reading: Reading) => {
       group.dataset.state = reading.state
       const summary = `${title} · ${describe(reading)}`
       tooltip.textContent = summary
-      group.setAttribute("aria-label", summary)
+      const text = primary(reading)
+      if (label) {
+        group.setAttribute(
+          "aria-label",
+          `${label} ${text} · ${id}${expandable ? " · Open detail" : ""}`,
+        )
+        group.setAttribute("aria-description", `${describe(reading)} ${action}`.trim())
+      } else group.setAttribute("aria-label", summary)
       if (slot) {
-        const text = primary(reading)
         slot.textContent = text
         slot.setAttribute("fill", ink(reading))
         const edge = group.hasAttribute("data-edge")
@@ -331,9 +393,28 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     connect(group, edge.id, `${edge.from} → ${edge.to}`, edge.label ?? edge.id, slot)
   })
 
+  // Resolve the target in diagram coordinates, even during a zoom transition.
+  function center(id: string | null = selected) {
+    const group = id === null ? undefined : controls.get(id)
+    if (disposed || !group) return false
+    const box = group.getBBox()
+    const x = group.hasAttribute("data-node")
+      ? group.transform.baseVal.getItem(0).matrix.e
+      : box.x + box.width / 2
+    viewport.scrollLeft =
+      (x * svg.clientWidth) / svg.viewBox.baseVal.width - viewport.clientWidth / 2
+    return true
+  }
+
+  const pulses = new Map<string, () => void>()
+  function clearPulses() {
+    for (const stop of pulses.values()) stop()
+  }
+
   function pulse(edgeId: string) {
     const group = controls.get(edgeId)
     if (disposed || !group?.hasAttribute("data-edge")) return false
+    if (pulses.has(edgeId)) return true
     const path = group.querySelector("path")!.cloneNode() as SVGPathElement
     path.setAttribute("stroke", color.text)
     path.setAttribute("stroke-width", "4")
@@ -348,7 +429,16 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
         : [{ strokeDashoffset: "12" }, { strokeDashoffset: "-100" }],
       { duration: 750 },
     )
-    animation.onfinish = animation.oncancel = () => path.remove()
+    const release = () => {
+      animation.onfinish = animation.oncancel = null
+      path.remove()
+      pulses.delete(edgeId)
+    }
+    animation.onfinish = animation.oncancel = release
+    pulses.set(edgeId, () => {
+      release()
+      animation.cancel()
+    })
     return true
   }
 
@@ -358,6 +448,9 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     root,
     viewport,
     controls,
+    center,
+    fitWidth,
+    clearPulses,
     pulse,
     get selected() {
       return selected
@@ -367,6 +460,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     destroy() {
       if (disposed) return
       disposed = true
+      clearPulses()
       telemetry.stop()
       events.abort()
       for (const animation of root.getAnimations({ subtree: true })) animation.cancel()

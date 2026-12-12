@@ -1,7 +1,6 @@
 import { mount } from "@relay/renderer/browser"
 import { network, diagrams, nodes, measurement } from "./mission.mjs"
 import { simulate } from "./simulation.mjs"
-import { centerSelection, clearPulses, activePulses } from "./viewport.mjs"
 
 const element = (id) => document.getElementById(id)
 const labels = new Map(nodes.map((node) => [node.id, node.label]))
@@ -45,6 +44,7 @@ function mountMap() {
   display = mount(host, network, {
     bindings: bindings(network),
     details: diagrams.slice(1).map((diagram) => ({ diagram, bindings: bindings(diagram) })),
+    showNavigator: true,
     onSelect(id) {
       if (updating) return
       choose(id)
@@ -60,7 +60,7 @@ function mountMap() {
       const target = key ?? display.selected ?? current().nodes[0].id
       display.select(target)
       choose(target)
-      if (current() !== network) centerSelection(host)
+      if (current() !== network) display.center()
     },
   })
 }
@@ -81,7 +81,7 @@ function inspectSpan(record) {
   }
   display.select(record.key)
   updating = false
-  centerSelection(host)
+  display.center()
   selector.value = String(record.frame)
   traceTime()
   inspected = record
@@ -142,7 +142,7 @@ function waterfall() {
     if (!row) {
       row = document.createElement("button")
       row.dataset.id = s.spanId
-      row.innerHTML = "<span></span><i><b></b></i><span></span>"
+      row.innerHTML = "<span></span> <i><b></b></i> <span></span>"
       row.firstChild.textContent = labels.get(s.key)
       row.dataset.key = s.key
       row.onclick = () => inspectSpan(s)
@@ -158,7 +158,7 @@ function waterfall() {
     row.classList.toggle("fault", !running && s.log.severity === "ERROR")
     row.classList.toggle("warn", running ? elapsed > 200 : s.log.severity !== "INFO")
     row.title = running ? "In progress" : s.log.message
-    row.setAttribute("aria-label", labels.get(s.key) + " · " + elapsed + " ms · " + row.title)
+    row.setAttribute("aria-label", labels.get(s.key) + " " + elapsed + " ms · " + row.title)
   })
   showEvidence()
 }
@@ -250,17 +250,9 @@ function draw(next, animate = false) {
   // Replaying older offsets delivers a new snapshot to the live renderer.
   paintMeasurements()
   if (animate) {
-    let busy
     for (const s of state.visible) {
       if (s.start <= previous || s.start > time) continue
-      busy ??= new Set(
-        activePulses(host).map((pulse) => pulse.effect.target.closest("[data-edge]").dataset.edge),
-      )
-      for (const edge of current().edges) {
-        if (edge.to !== s.key || busy.has(edge.id)) continue
-        display.pulse(edge.id)
-        busy.add(edge.id)
-      }
+      for (const edge of current().edges) if (edge.to === s.key) display.pulse(edge.id)
     }
   }
   markActive()
@@ -273,7 +265,7 @@ function draw(next, animate = false) {
 }
 
 function pause() {
-  clearPulses(host)
+  display?.clearPulses()
   cancelAnimationFrame(animation)
   animation = undefined
   play.disabled = false
@@ -302,7 +294,7 @@ function showCues() {
         draw(at)
         display.select(target)
         choose(target)
-        centerSelection(host)
+        display.center()
         button.focus({ preventScroll: true })
       }
       return button
@@ -327,14 +319,14 @@ function load(next) {
   mountMap()
   draw(run.incident)
   display.select(run.cues.find((cue) => cue.at === run.incident).target)
-  centerSelection(host)
+  display.center()
   if (running) start()
 }
 
 // Reuse the finite OTLP recording. A new cycle cannot expose the previous
 // cycle's pinned span or completion log before that operation starts.
 function nextCycle(count = 1, offset = 0) {
-  clearPulses(host)
+  display?.clearPulses()
   cycle += count
   selector.value = ""
   inspected = undefined
