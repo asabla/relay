@@ -4,6 +4,7 @@ import { renderSymbol, renderSvg, symbolGroups, symbols } from "@relay/renderer"
 import { station, gateway, decoder } from "../packages/renderer/examples/station.mjs"
 import { telemetry } from "../packages/renderer/examples/telemetry.mjs"
 import { diagrams } from "../packages/renderer/examples/mission.mjs"
+import { meanings } from "./meanings.mjs"
 
 const site = new URL("./", import.meta.url)
 const examples = new URL("../packages/renderer/examples/", site)
@@ -163,7 +164,7 @@ for (const [group, ids] of Object.entries(symbolGroups)) {
     }
     const src = `./symbols/${id}-mission-control.svg`
     cards.push(
-      `<a data-symbol="${id}" href="${src}"><img width="100" height="80" alt="" loading="lazy" src="${src}">${escape(symbols[id])}</a>`,
+      `<a data-symbol="${id}" aria-description="${escape(meanings[id])}" href="${src}"><img width="100" height="80" alt="" loading="lazy" src="${src}">${escape(symbols[id])}</a>`,
     )
   }
   sections.push(

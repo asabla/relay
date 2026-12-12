@@ -143,10 +143,8 @@ export const controls = {
     side("M90 19L102 30V44L90 33Z") +
     trace("M36 32H55") +
     top("M46 48C44 55 36 59 36 64A10 10 0 0 0 56 64Q56 60 46 48Z"),
-  ground: ({ base, side, oval, line, trace }) =>
-    base() +
-    side("M37 26H83V38H37Z") +
-    oval(60, 26, 23, 8) +
-    line("M60 7V26M60 38V52") +
-    trace("M36 52H84M44 60H76M52 68H68", 4),
+  ground: ({ line, trace, node }) =>
+    line("M60 11V42M23 42H97M34 54H86M45 66H75M55 78H65") +
+    trace("M60 11V42M23 42H97M34 54H86M45 66H75", 4) +
+    node(60, 13, 7),
 } satisfies Drawings

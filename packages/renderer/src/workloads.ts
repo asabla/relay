@@ -21,50 +21,56 @@ export const workloads = {
     box(30, 30, 60, 25, "board", 9) +
     trace("M44 39V46M76 39V46", 5) +
     detail("M52 61H68"),
-  inference: ({ side, top, line, trace, lamp }) =>
-    side("M15 25L36 14L67 28V66L45 78L15 64Z") +
-    top("M15 25L36 14L67 28L45 40Z") +
-    line("M45 40V78") +
-    trace("M22 40L38 47M22 48L38 55M22 56L38 63M56 48H98L89 39M98 48L89 57") +
-    lamp(91, 23, 4) +
-    lamp(91, 73, 4) +
-    lamp(106, 31) +
-    lamp(106, 65),
-  embedding: ({ panel, detail, trace }) =>
-    panel(
-      detail("M35 28V64M46 28V64M57 28V64M68 28V64M79 28V64") +
-        trace("M35 35V49M46 42V59M57 32V38M68 49V58M79 36V53", 5),
-    ),
+  inference: ({ side, detail, lamp, trace }) =>
+    side("M32 23L60 9L88 23V65L60 80L32 65Z") +
+    detail("M46 31L59 39L46 55L59 55L46 31M59 39L72 47L59 55") +
+    lamp(46, 31, 4) +
+    lamp(46, 55, 4) +
+    lamp(59, 39, 4) +
+    lamp(59, 55, 4) +
+    lamp(72, 47, 5) +
+    trace("M7 45H37L28 36M37 45L28 54M82 45H111L102 36M111 45L102 54"),
+  embedding: ({ board, detail, trace, line }) =>
+    board("M11 17H44V60H11Z") +
+    detail("M18 25H37M18 33H32M18 41H37M18 49H28") +
+    trace("M33 67H61L52 58M61 67L52 76") +
+    line("M77 13H68V83H77M98 13H107V83H98M87 18V78") +
+    trace("M87 25H100M87 40H78M87 55H97M87 70H74", 5),
   dataset: ({ side, top, line, board, trace }) =>
     side("M22 25L40 16H100V69L82 81H22Z") +
     top("M22 25H82V81H22Z") +
     line("M82 25L100 16M87 31L95 27M87 38L95 34M87 45L95 41") +
     board("M29 32H49V50H29ZM55 32H75V50H55ZM29 56H49V74H29ZM55 56H75V74H55Z") +
     trace("M33 44L39 37L45 44M60 38H70M60 44H66M34 62H43M34 68H40M59 68L64 63L71 69", 2),
-  training: ({ panel, detail, trace, lamp }) =>
-    panel(
-      detail("M32 31V61H79M32 46H79M55 32V61") +
-        trace("M36 32Q39 55 75 56M36 58L48 39L59 44L74 33", 2.5) +
-        lamp(74, 33),
+  training: ({ side, line, lamp, trace }) =>
+    side("M36 32L60 20L84 32V62L60 75L36 62Z") +
+    line("M47 36L60 44L47 58M47 36L60 55L47 58M60 44L73 50L60 55") +
+    lamp(47, 36, 4) +
+    lamp(47, 58, 4) +
+    lamp(60, 44) +
+    lamp(60, 55) +
+    lamp(73, 50, 4) +
+    trace(
+      "M17 44Q21 10 57 8Q87 7 100 31L85 27M100 31L102 15M103 52Q99 86 63 88Q33 89 20 65L35 69M20 65L18 81",
     ),
   prompt: ({ side, board, trace, line }) =>
     side("M19 15H101V66H70L56 80V66H19Z") +
     board("M26 22H94V59H26Z") +
     trace("M36 32L47 41L36 50M55 50H70") +
     line("M80 29V53M76 29H84M76 53H84"),
-  context: ({ side, top, board, trace, lamp }) =>
-    side("M29 12H97V67H29Z") +
-    top("M22 21H90V76H22Z") +
-    board("M15 30H83V85H15Z") +
-    trace("M35 42H27V73H35M63 42H71V73H63", 2.5) +
-    lamp(39, 58) +
-    lamp(49, 58) +
-    lamp(59, 58),
-  tool: ({ base, side, top, trace }) =>
-    base() +
-    side("M33 22H47V8H55V22H65V8H73V22H87V41L69 54V69H51V54L33 41Z") +
-    top("M33 22H87V32H33Z") +
-    trace("M49 40L60 47L71 40M60 52V63"),
+  context: ({ side, detail, top, trace, lamp }) =>
+    side("M10 13H72V50H35L21 62V50H10Z") +
+    detail("M18 23H63M18 31H39M18 39H32") +
+    top("M46 38H109V72H95V85L78 72H46Z") +
+    trace("M63 47H56V63H63M92 47H99V63H92", 2.5) +
+    lamp(70, 55, 2) +
+    lamp(78, 55, 2) +
+    lamp(86, 55, 2),
+  tool: ({ side, trace, top, lamp }) =>
+    side("M11 17H68V62H43L29 75V62H11Z") +
+    trace("M29 29L19 39L29 49M49 29L59 39L49 49M42 26L36 52", 3) +
+    top("M72 55Q65 32 89 29L83 43L93 50L106 39Q108 62 85 64L64 85Q55 89 52 79Z") +
+    lamp(61, 78, 3),
   chatbot: ({ side, detail, top, board, trace }) =>
     side("M12 14H83V60H45L29 75V60H12Z") +
     detail("M21 23H52M21 30H43") +
@@ -85,12 +91,16 @@ export const workloads = {
     top("M38 18H82Q82 37 65 48Q82 59 82 78H38Q38 59 55 48Q38 37 38 18Z") +
     board("M45 29H75L60 45ZM44 73L60 61L76 73Z") +
     trace("M60 47V55M53 71H67", 2.5),
-  limiter: ({ side, board, line, trace, node }) =>
-    side("M22 65V47A38 38 0 0 1 98 47V65Z") +
-    board("M30 65V47A30 30 0 0 1 90 47V65Z") +
-    line("M38 46H44M43 32L48 37M60 25V32M77 32L72 37M82 46H76") +
-    trace("M60 55L71 40M76 21L85 30M29 77H91M29 72V82M91 72V82") +
-    node(60, 55, 6),
+  limiter: ({ line, node, side, trace }) =>
+    line("M9 25H45M9 48H45M9 71H45") +
+    node(16, 25, 6) +
+    node(16, 48, 6) +
+    node(16, 71, 6) +
+    node(33, 25, 6) +
+    node(33, 48, 6) +
+    side("M45 13H60V22L76 38H45Z M45 83H60V74L76 58H45Z") +
+    trace("M43 48H108L100 40M108 48L100 56") +
+    node(83, 48, 6),
   failover: ({ line, detail, trace, node, box, lamp }) =>
     line("M23 48L45 20H80") +
     detail("M80 20H97") +
@@ -112,13 +122,15 @@ export const workloads = {
     board("M41 21H79V79H41Z") +
     top("M48 11H54Q60 1 66 11H72V24H48Z") +
     trace("M46 46H53L57 34L63 55L68 46H74M51 67L57 72L69 61", 2.5),
-  scale: ({ base, side, trace, node }) =>
-    base() +
-    side("M29 45H51V67H29ZM69 45H91V67H69ZM49 9H71V31H49Z") +
-    trace("M53 36L31 14M31 14V27M31 14H44M67 36L89 14M89 14H76M89 14V27", 2.5) +
-    node(40, 56, 6) +
-    node(80, 56, 6) +
-    node(60, 20, 6),
+  scale: ({ box, line, lamp, trace }) =>
+    box(14, 35, 26, 47, "side", 2) +
+    box(47, 35, 26, 47, "side", 2) +
+    box(80, 35, 26, 47, "top", 2) +
+    line("M20 43H34M20 50H34M53 43H67M53 50H67M86 43H100M86 50H100") +
+    lamp(27, 72) +
+    lamp(60, 72) +
+    lamp(93, 72) +
+    trace("M32 18H88L80 10M88 18L80 26M32 18L40 10M32 18L40 26M11 18H21M99 18H109M104 13V23"),
   snapshot: ({ side, top, board, line, disc, node }) =>
     side("M35 14H100V68H35Z") +
     top("M27 21H92V75H27Z") +

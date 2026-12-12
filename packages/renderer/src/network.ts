@@ -120,13 +120,14 @@ export const network = {
     node(91, 17, 6) +
     node(91, 37, 6) +
     node(91, 57, 6),
-  proxy: ({ base, side, top, line, detail, trace }) =>
-    base() +
-    side("M38 21L61 10L82 20V60L59 71L38 61Z") +
-    top("M38 21L61 10L82 20L59 31Z") +
-    line("M59 31V71") +
-    detail("M64 36L77 30M64 59L77 53") +
-    trace("M10 39H50L42 31M50 39L42 47M69 43H109L101 35M109 43L101 51M45 55L52 58"),
+  proxy: ({ box, side, board, trace, lamp }) =>
+    box(8, 32, 23, 32, "side") +
+    box(89, 32, 23, 32, "side") +
+    side("M48 14H72V82H48Z") +
+    board("M53 20H67V76H53Z") +
+    trace("M20 41H98L91 34M98 41L91 48M100 55H22L29 48M22 55L29 62", 2.5) +
+    lamp(60, 29) +
+    lamp(60, 67),
   cdn: ({ disc, detail, node, trace }) =>
     disc(60, 49, 33, "side") +
     detail("M27 49H93M60 16Q28 49 60 82Q92 49 60 16M32 31Q60 46 88 31M32 67Q60 52 88 67") +
@@ -135,13 +136,12 @@ export const network = {
     node(60, 14, 10) +
     node(100, 62, 10) +
     node(60, 47),
-  gateway: ({ base, side, top, board, detail, trace, lamp }) =>
+  gateway: ({ base, top, side, line, trace, node }) =>
     base() +
-    side("M29 61V21L59 7L91 22V61L76 68V35L59 27L44 34V68Z") +
-    top("M29 21L59 7L91 22L60 36Z") +
-    board("M44 28L60 36V75L44 68Z") +
-    side("M60 36L91 22V61L80 66V40L71 44V70L60 75Z") +
-    detail("M35 21L59 10L78 19M50 38V60") +
-    trace("M66 39L83 31M16 40L42 52L36 39M42 52L29 55") +
-    lamp(54, 65, 2),
+    top("M31 60V23L42 15H85L91 21V60L80 67H71V33H51V60L40 67Z") +
+    side("M31 60V29L37 23H74L80 29V67L70 63V35H41V63L40 67Z") +
+    line("M74 23L85 15M80 29L91 21") +
+    trace("M20 49H102L93 40M102 49L93 58", 3.5) +
+    node(17, 49, 6) +
+    trace("M46 29H54M60 29H64", 2),
 } satisfies Drawings

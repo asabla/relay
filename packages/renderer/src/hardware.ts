@@ -32,14 +32,14 @@ export const hardware = {
           trace(`M${x + 6} ${y + 26}l10 -5m-10 12l10 -5`, 2),
       )
       .join(""),
-  pod: ({ base, side, top, board, line, trace, node }) =>
-    base() +
-    side("M35 22L49 10H71L85 22V55L71 69H49L35 55Z") +
-    top("M35 22L49 10H71L85 22L71 32H49Z") +
-    board("M49 32H71V69H49Z") +
-    line("M35 55L49 47H71L85 55") +
-    trace("M42 30V45M78 30V45M55 39H65") +
-    node(60, 55, 6),
+  pod: ({ side, board, top, trace, detail }) =>
+    side("M39 10H81L104 32V64L81 86H39L16 64V32Z") +
+    board("M42 17H78L96 35V61L78 79H42L24 61V35Z") +
+    top("M33 40L68 25L87 34L52 49Z") +
+    side("M33 40L52 49V70L33 61Z") +
+    board("M52 49L87 34V55L52 70Z") +
+    trace("M59 51V61M66 48V58M73 45V55M80 42V52", 2.5) +
+    detail("M42 46V65"),
   vm: ({ side, board, line, detail, top, trace }) =>
     side("M14 22L30 12H91V57L75 67H14Z") +
     board("M14 22H75V67H14Z") +

@@ -11,13 +11,11 @@ export const infrastructure = {
     node(52, 41, 6) +
     node(72, 55, 6) +
     node(96, 34, 6),
-  zone: ({ side, top, line, detail, trace, lamp }) =>
-    side("M14 41L60 17L106 41V56L60 80L14 56Z") +
-    top("M14 41L60 17L106 41L60 65Z") +
-    line("M60 65V80") +
-    detail("M25 41L60 23L95 41L60 59Z") +
-    trace("M45 41L60 33L75 41L60 49Z") +
-    lamp(60, 41),
+  zone: ({ side, board, detail, trace }) =>
+    side("M11 22H109V74H11Z") +
+    board("M18 29H44V67H18ZM47 29H73V67H47ZM76 29H102V67H76Z") +
+    detail("M24 39H38M24 48H38M24 57H38M82 39H96M82 48H96M82 57H96") +
+    trace("M43 15H77V81H43ZM54 39H66M54 48H66M54 57H66", 2.5),
   datacenter: ({ side, top, board, detail, trace }) =>
     side("M12 35H45V80H12ZM73 23H107V80H73Z") +
     top("M36 10H80V80H36Z") +
@@ -62,14 +60,13 @@ export const infrastructure = {
     line("M81 37H103M78 52H107M78 66H107") +
     trace("M34 74L49 50H61L56 74") +
     detail("M45 74L55 52"),
-  endpoint: ({ base, side, top, line, trace, node }) =>
-    base() +
-    side("M35 25L60 11L85 25V55L60 69L35 55Z") +
-    top("M35 25L60 11L85 25L60 39Z") +
-    line("M60 39V69") +
-    trace("M11 48H45M75 48H109") +
-    node(45, 48, 6) +
-    node(75, 48, 6),
+  endpoint: ({ line, disc, trace, lamp, box }) =>
+    line("M12 48H86M86 29V67") +
+    disc(85, 48, 24, "side") +
+    disc(85, 48, 14, "board") +
+    trace("M17 48H85M53 39L62 48L53 57") +
+    lamp(85, 48, 6) +
+    box(8, 39, 18, 18, "top", 3),
   private: ({ side, top, box, lamp, trace }) =>
     side("M29 60C9 59 8 29 31 27C37 4 73 3 81 26C107 18 116 60 90 60Z") +
     top("M43 58V49A17 17 0 0 1 77 49V58H70V49A10 10 0 0 0 50 49V58Z") +

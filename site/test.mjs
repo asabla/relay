@@ -5,6 +5,7 @@ import { before, after, test } from "node:test"
 import { chromium } from "playwright-core"
 import { renderSvg, renderSymbol, symbols, symbolGroups } from "@relay/renderer"
 import { station } from "../packages/renderer/examples/station.mjs"
+import { meanings } from "./meanings.mjs"
 import { preview } from "./preview.mjs"
 
 let server, browser, base
@@ -311,6 +312,25 @@ test("the library serves both themes for each symbol with and without scripts", 
   }
   await links.first().click()
   assert.equal(page.url(), base + "symbols/antenna-mission-control.svg")
+})
+
+test("each symbol explains its role in the catalog and selected preview", async (t) => {
+  const page = await open(t, "symbols.html#group=Patterns&symbol=fanout")
+  const descriptions = await page
+    .locator("#symbols a")
+    .evaluateAll((links) =>
+      Object.fromEntries(
+        links.map((link) => [link.dataset.symbol, link.getAttribute("aria-description")]),
+      ),
+    )
+  assert.deepEqual(Object.keys(meanings).sort(), Object.keys(symbols).sort())
+  assert.deepEqual(descriptions, meanings)
+  const meaning = page.locator("#meaning")
+  assert.equal(await meaning.innerText(), "Splits one input across parallel paths.")
+  await page.getByLabel("Find a symbol").fill("gather")
+  assert.equal(await meaning.innerText(), "Combines results from parallel paths.")
+  await page.getByRole("button", { name: "Manual" }).click()
+  assert.equal(await meaning.innerText(), meanings.fanin)
 })
 
 test("symbol search, deep links, copying and downloads use the visible selection", async (t) => {

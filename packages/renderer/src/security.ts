@@ -55,12 +55,13 @@ export const security = {
       "M35 32Q59 7 82 30M29 53C29 20 85 13 89 47M33 67C42 58 30 39 55 35S78 58 89 65M41 74C52 59 38 42 60 42C78 42 65 63 84 74M49 78C61 63 49 51 59 50C68 49 56 70 73 81M58 76L61 70",
       2.7,
     ),
-  token: ({ side, top, board, trace, lamp }) =>
-    side("M49 11H79L100 32V64L79 85H49L28 64V32Z") +
-    top("M41 11H71L92 32V64L71 85H41L20 64V32Z") +
-    board("M45 20H67L83 36V60L67 76H45L29 60V36Z") +
-    trace("M56 30L71 48L56 66L41 48Z") +
-    lamp(56, 48),
+  token: ({ side, board, disc, lamp, trace, detail }) =>
+    side("M19 26L37 10H83L101 26V70L83 86H37L19 70Z") +
+    board("M26 30L41 17H79L94 30V66L79 79H41L26 66Z") +
+    disc(48, 47, 12, "top") +
+    lamp(48, 47, 4) +
+    trace("M60 47H82M78 47V56M69 47V53", 4) +
+    detail("M47 68H73"),
   vpn: ({ side, top, board, detail, trace }) =>
     side("M16 71V51A35 35 0 0 1 51 16H70A35 35 0 0 1 105 51V71Z") +
     top("M16 71V51A34 34 0 0 1 84 51V71Z") +

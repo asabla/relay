@@ -32,7 +32,7 @@ The default theme is `mission-control`. Both themes use the same positions and c
 
 ## Symbols
 
-Use the [symbol library](https://asabla.github.io/relay/symbols.html) to preview each drawing in both themes. Filter by category or search by name, ID or keyword. For example, search for `OTLP` to see telemetry signals and processing components. Use the arrow keys to browse the results. Home and End move to the first and last matches. Press Enter to select a symbol. **Copy** puts a property such as `symbol: "collector"` on the clipboard.
+Use the [symbol library](https://asabla.github.io/relay/symbols.html) to preview each drawing in both themes. Filter by category or search by name, ID or keyword. For example, search for `OTLP` to see telemetry signals and processing components. Use the arrow keys to browse the results. Home and End move to the first and last matches. Press Enter to select a symbol and read how to use it in a diagram. **Copy** puts a property such as `symbol: "collector"` on the clipboard.
 
 | Use | Symbol IDs |
 | --- | --- |

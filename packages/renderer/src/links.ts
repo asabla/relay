@@ -2,13 +2,15 @@ import type { Drawings } from "./drawing.js"
 
 export const links = {
   // Connectivity
-  ethernet: ({ side, top, line, board, trace, detail }) =>
-    side("M26 23L41 13H95V60L80 72H26Z") +
-    top("M26 23L41 13H95L80 23Z") +
-    line("M80 23V72") +
-    board("M33 32H73V53H63V61H43V53H33Z") +
-    trace("M39 33V43M46 33V43M53 33V43M60 33V43M67 33V43", 2.5) +
-    detail("M86 35L91 31M86 41L91 37M86 47L91 43"),
+  ethernet: ({ side, top, line, board, trace, lamp, detail }) =>
+    side("M14 27L34 16H106V65L87 78H14Z") +
+    top("M14 27L34 16H106L87 27Z") +
+    line("M87 27V78") +
+    board("M23 36H78V61H64V70H37V61H23Z") +
+    trace("M29 38V49M35 38V49M41 38V49M47 38V49M53 38V49M59 38V49M65 38V49M71 38V49", 2.5) +
+    lamp(27, 68) +
+    lamp(74, 68) +
+    detail("M93 40L101 35M93 47L101 42M93 54L101 49"),
   fiber: ({ side, oval, detail, trace, node }) =>
     side("M12 60L50 31L74 57L36 86Z") +
     oval(62, 44, 14, 18, "board") +
@@ -26,18 +28,24 @@ export const links = {
     trace("M24 56Q30 44 36 56T48 56", 2) +
     lamp(59, 55) +
     lamp(69, 55),
-  bridge: ({ base, side, top, line, trace }) =>
-    base() +
-    side("M22 53V28H34V57H22ZM86 53V28H98V57H86Z") +
-    top("M16 49H104V57H16Z") +
-    line("M12 46L28 21Q60 61 92 21L108 46M41 34V49M51 40V49M69 40V49M79 34V49") +
-    trace("M40 18H80L72 10M80 18L72 26"),
-  repeater: ({ side, top, line, node, trace }) =>
-    side("M35 68L49 50H71L85 68V77H35Z") +
-    top("M31 61H89L99 70H21Z") +
-    line("M60 61V36") +
-    node(60, 33, 11) +
-    trace("M38 20Q25 33 38 46M29 12Q8 33 29 54M82 20Q95 33 82 46M91 12Q112 33 91 54M47 70H73"),
+  bridge: ({ box, line, trace, lamp }) =>
+    box(8, 21, 21, 54, "board", 3) +
+    box(91, 21, 21, 54, "board", 3) +
+    box(40, 33, 40, 30, "top", 4) +
+    line("M18 32V65M102 32V65M18 48H40M80 48H102") +
+    trace("M47 43H72L67 38M72 43L67 48M73 54H48L53 49M48 54L53 59", 2) +
+    lamp(18, 32, 4) +
+    lamp(18, 64, 4) +
+    lamp(102, 32, 4) +
+    lamp(102, 64, 4),
+  repeater: ({ side, board, trace, lamp }) =>
+    side("M47 24H73V72H47Z") +
+    board("M53 30H67V66H53Z") +
+    trace(
+      "M12 48H28M36 36Q48 48 36 60M28 40Q36 48 28 56M60 38V58M54 48H66M81 40Q89 48 81 56M89 31Q106 48 89 65M97 22Q123 48 97 74",
+      3,
+    ) +
+    lamp(12, 48, 5),
   patch: ({ box, line, trace }) =>
     box(10, 18, 100, 46, "side") +
     box(16, 24, 88, 34, "board") +
@@ -46,23 +54,26 @@ export const links = {
       "M23 32H31M45 32H53M68 32H76M91 32H99M28 49V66Q28 85 48 85T68 66V49M49 49V63Q49 73 60 73H85Q96 73 96 60V49",
       2.5,
     ),
-  socket: ({ side, top, line, disc, lamp, detail }) =>
-    side("M30 17L45 8H91V70L76 85H30Z") +
-    top("M30 17L45 8H91L76 17Z") +
-    line("M76 17V85") +
-    disc(53, 51, 18, "board") +
-    lamp(46, 48) +
-    lamp(60, 48) +
-    lamp(53, 58) +
-    detail("M37 25H69M37 76H69M82 36L87 31M82 42L87 37"),
-  nat: ({ side, board, trace, node, lamp }) =>
-    side("M43 12H77V84H43Z") +
-    board("M49 18H71V78H49Z") +
-    trace("M16 24H36L58 47H102L93 38M102 47L93 56M16 70H36L58 47M16 47H36", 2.5) +
-    node(16, 24, 6) +
-    node(16, 47, 6) +
-    node(16, 70, 6) +
-    lamp(60, 47, 5),
+  socket: ({ box, line, lamp, trace, node }) =>
+    box(10, 8, 49, 34, "side") +
+    box(61, 54, 49, 34, "side") +
+    line("M10 18H59M61 64H110") +
+    lamp(17, 13, 2) +
+    lamp(24, 13, 2) +
+    lamp(68, 59, 2) +
+    lamp(75, 59, 2) +
+    trace("M20 24L26 30L20 36M31 36H39M72 70L78 76L72 82M83 82H91", 2.5) +
+    trace("M59 29H79Q93 29 93 38Q93 48 79 48H40Q27 48 27 61Q27 75 40 75H61") +
+    node(59, 29, 6) +
+    node(61, 75, 6),
+  nat: ({ box, board, line, trace }) =>
+    box(31, 12, 58, 72, "side", 4) +
+    board("M37 19H83V77H37Z") +
+    line("M60 19V77M37 38H83M37 58H83") +
+    trace(
+      "M44 28H53M44 48H53M44 68H53M68 28H76M68 48H76M68 68H76M9 48H27L20 41M27 48L20 55M93 48H111L104 41M111 48L104 55",
+      2.5,
+    ),
   uplink: ({ base, board, trace, lamp }) =>
     base() +
     board("M45 58L60 43L75 58L60 67Z") +
@@ -89,13 +100,11 @@ export const links = {
     trace("M23 38V52H34M65 48H74V34M65 61H76V76M44 41V33M55 69V77", 2) +
     node(49, 55, 8) +
     detail("M89 38L99 30M89 44L99 36M89 50L99 42"),
-  resistor: ({ side, oval, line, trace, detail }) =>
-    side("M28 33H92V63H28Z") +
-    oval(28, 48, 9, 15) +
-    oval(92, 48, 9, 15) +
-    line("M8 48H28M92 48H112M44 33V63M53 33V63M73 33V63") +
-    trace("M63 35V61", 5) +
-    detail("M38 25V17H82V25"),
+  resistor: ({ line, side, board, trace }) =>
+    line("M7 48H26M94 48H113") +
+    side("M28 33Q35 28 42 35H78Q85 28 92 33Q102 48 92 63Q85 68 78 61H42Q35 68 28 63Q18 48 28 33Z") +
+    board("M32 32V64L39 63V33ZM77 35V61L84 64V32Z") +
+    trace("M52 36V60M64 36V60", 5),
   capacitor: ({ side, oval, line, board, trace }) =>
     side("M31 23V62A29 10 0 0 0 89 62V23Z") +
     oval(60, 23, 29, 10) +
@@ -108,35 +117,36 @@ export const links = {
     top("M26 55H94V63H26Z") +
     line("M44 63V74M76 63V74") +
     trace("M38 33Q45 11 53 33T68 33T82 33", 3),
-  diode: ({ base, side, oval, line, trace }) =>
-    base() +
-    side("M23 28H93V55H23Z") +
-    oval(23, 41, 7, 13) +
-    oval(93, 41, 7, 13) +
-    line("M10 41H23M93 41H110M76 28V55M81 28V55") +
-    trace("M38 34L56 41L38 48ZM57 33V49M57 41H68", 2.5),
+  diode: ({ side, oval, line, top, trace }) =>
+    side("M32 30H88V66H32Z") +
+    oval(32, 48, 7, 18) +
+    oval(88, 48, 7, 18) +
+    line("M8 48H32M88 48H112") +
+    top("M71 31H78V65H71Z") +
+    trace("M43 37L62 48L43 59ZM62 36V60M62 48H69", 2.5),
   led: ({ top, side, line, trace, detail }) =>
     top("M34 53V35A26 26 0 0 1 86 35V53Z") +
     side("M28 53H92V64H28Z") +
     line("M48 64V87M72 64V79") +
     trace("M46 46V34H54L62 43H74M28 26L15 19M92 26L105 19M24 39H10M96 39H110", 2.5) +
     detail("M44 27Q49 17 61 17"),
-  relay: ({ side, top, line, board, trace, lamp }) =>
-    side("M20 23L36 14H100V63L84 74H20Z") +
-    top("M20 23L36 14H100L84 23Z") +
-    line("M84 23V74M33 74V84M52 74V84M71 74V84") +
-    board("M26 30H78V67H26Z") +
-    trace("M35 56L54 37M62 36V60M69 36V60", 2.5) +
-    lamp(35, 56, 4) +
-    lamp(52, 56, 4),
-  fuse: ({ side, board, oval, line, trace, detail }) =>
-    side("M17 33H103V63H17Z") +
-    board("M36 33H84V63H36Z") +
-    oval(17, 48, 7, 15) +
-    oval(103, 48, 7, 15) +
-    line("M27 33V63M93 33V63") +
-    trace("M37 48H48L55 41L65 55L72 48H83", 3) +
-    detail("M44 25H76M44 71H76"),
+  relay: ({ side, top, board, line, trace, lamp, detail }) =>
+    side("M17 18L29 10H102V66L90 76H17Z") +
+    top("M17 18H90V76H17Z") +
+    board("M23 24H84V70H23Z") +
+    line("M90 18L102 10M29 76V86M46 76V86M63 76V86M80 76V86M30 37H38M68 37H77M30 58H38M69 58H77") +
+    trace("M38 37L64 27M38 59Q42 47 46 59Q50 47 54 59Q58 47 62 59Q66 47 70 59", 2.5) +
+    lamp(38, 37) +
+    lamp(68, 37) +
+    detail("M54 36V48"),
+  fuse: ({ line, board, side, oval, trace, detail }) =>
+    line("M7 48H15M105 48H113") +
+    board("M28 36H92V60H28Z") +
+    side("M15 31H33V65H15ZM87 31H105V65H87Z") +
+    oval(15, 48, 6, 17) +
+    oval(105, 48, 6, 17) +
+    trace("M34 48H46Q60 36 74 48H86", 2.5) +
+    detail("M40 55H80M23 35V61M95 35V61"),
   usb: ({ side, top, board, trace, lamp }) =>
     side("M18 34L43 12L99 62L76 84Z") +
     top("M18 34L43 12L62 29L37 51Z") +
@@ -144,10 +154,11 @@ export const links = {
     trace("M53 48L78 71M68 62L69 48L63 43M62 56H51", 2) +
     lamp(78, 71) +
     lamp(51, 56),
-  accelerator: ({ base, top, side, line, trace }) =>
-    base() +
-    top("M25 29L60 11L95 29L60 47Z") +
-    side("M25 29L60 47L95 29V51L60 69L25 51Z") +
-    line("M60 47V69") +
-    trace("M43 29L60 20L77 29L60 38ZM32 40V48M40 44V52M48 48V56M72 48V56M80 44V52M88 40V48", 2.5),
+  accelerator: ({ side, board, line, trace }) =>
+    side("M26 14H94V82H26Z") +
+    board("M34 22H86V74H34Z") +
+    line(
+      "M36 8V14M48 8V14M60 8V14M72 8V14M84 8V14M36 82V88M48 82V88M60 82V88M72 82V88M84 82V88M18 25H26M18 40H26M18 55H26M18 70H26M94 25H102M94 40H102M94 55H102M94 70H102",
+    ) +
+    trace("M44 34L56 48L44 62M61 34L73 48L61 62", 4),
 } satisfies Drawings

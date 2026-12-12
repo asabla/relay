@@ -2,44 +2,48 @@ import type { Drawings } from "./drawing.js"
 
 export const platform = {
   // Orchestration
-  namespace: ({ side, board, line, trace, lamp }) =>
-    side("M17 18H42L52 28H103V79H17Z") +
-    board("M23 34H97V72H23Z") +
-    line("M60 34V72") +
-    trace("M32 44H49V61H32ZM70 44H87V61H70Z", 2) +
-    lamp(41, 52) +
-    lamp(79, 52),
-  controlplane: ({ base, line, node, disc, trace }) =>
-    base() +
-    line("M30 59V39L60 23L90 39V59M60 23V66") +
-    node(30, 55) +
-    node(90, 55) +
-    node(60, 66) +
-    disc(60, 25, 19, "side") +
-    trace("M60 11V39M48 18L72 32M48 32L72 18", 2) +
-    node(60, 25, 6),
-  sidecar: ({ side, top, line, trace, board }) =>
-    side("M15 31L44 16L73 31V66L44 81L15 66Z") +
-    top("M15 31L44 16L73 31L44 46Z") +
-    line("M44 46V81") +
-    trace("M23 44L36 51M23 52L36 59") +
-    board("M64 48L85 38L106 48V69L85 80L64 69Z") +
-    top("M64 48L85 38L106 48L85 58Z") +
-    line("M85 58V80") +
-    trace("M91 64L100 60"),
-  replicaset: ({ base, side, line, board, top, trace }) =>
-    base() +
-    side("M21 22L37 14L53 22V47L37 55L21 47ZM67 22L83 14L99 22V47L83 55L67 47Z") +
-    line("M21 22L37 30L53 22M37 30V55M67 22L83 30L99 22M83 30V55") +
-    board("M40 43L60 33L80 43V64L60 74L40 64Z") +
-    top("M40 43L60 33L80 43L60 53Z") +
-    trace("M60 54V69M65 58L74 54"),
-  daemon: ({ base, side, top, line, trace }) =>
-    base() +
-    side("M21 37L41 27H99V58L79 68H21Z") +
-    top("M21 37L41 27H99L79 37Z") +
-    line("M79 37V68") +
-    trace("M30 51H42L47 44L54 59L60 51H71M41 23Q60 5 79 23M51 25Q60 17 69 25", 2.5),
+  namespace: ({ side, board, line, top, trace }) =>
+    side("M14 16H45L55 26H104V79H14Z") +
+    board("M14 33H104V79H14Z") +
+    line("M23 23H40") +
+    top("M29 44H45L53 52V63L45 71H29L21 63V52ZM72 44H88L96 52V63L88 71H72L64 63V52Z") +
+    trace("M30 52H44V63H30ZM73 52H87V63H73Z", 2),
+  controlplane: ({ line, board, trace, node, box }) =>
+    line("M60 47V56H22V67M60 56H98V67M60 56V67") +
+    board("M37 9H83L92 18V40L83 49H37L28 40V18Z") +
+    trace("M38 21H82M38 36H82", 2) +
+    node(52, 21, 6) +
+    node(68, 36, 6) +
+    box(9, 67, 26, 18, "side") +
+    box(47, 67, 26, 18, "side") +
+    box(85, 67, 26, 18, "side") +
+    trace("M16 76H28M54 76H66M92 76H104", 2),
+  sidecar: ({ side, board, top, trace, box }) =>
+    side("M32 12H88L108 32V64L88 84H32L12 64V32Z") +
+    board("M35 19H85L101 35V61L85 77H35L19 61V35Z") +
+    top("M27 38L49 28L63 35L41 45Z") +
+    side("M27 38L41 45V65L27 58ZM41 45L63 35V55L41 65Z") +
+    trace("M47 47V56M53 44V53M59 41V50", 2) +
+    box(72, 42, 21, 21, "top") +
+    trace("M64 52H79M82 48V56M87 48V56", 2.5),
+  replicaset: ({ side, top, board, trace }) =>
+    side("M55 8H91L106 23V52L91 67H55L40 52V23Z") +
+    top("M42 18H78L93 33V62L78 77H42L27 62V33Z") +
+    board("M29 28H65L80 43V72L65 87H29L14 72V43Z") +
+    top("M25 53L54 40L69 47L40 60Z") +
+    side("M25 53L40 60V75L25 68ZM40 60L69 47V62L40 75Z") +
+    trace("M47 61V68M54 58V65M61 55V62", 2),
+  daemon: ({ side, board, lamp, trace, disc }) =>
+    side("M13 16H83V67H13Z") +
+    board("M19 29H77V61H19Z") +
+    lamp(23, 22, 2) +
+    lamp(31, 22, 2) +
+    trace("M29 37L38 45L29 53M44 53H54") +
+    disc(83, 61, 24, "board") +
+    trace(
+      "M68 59A15 15 0 0 1 95 52L86 52M95 52L96 43M98 63A15 15 0 0 1 71 70L80 70M71 70L70 79",
+      2.5,
+    ),
   job: ({ side, top, board, detail, disc, trace }) =>
     side("M23 17H78L93 32V80H23Z") +
     top("M78 17V32H93Z") +
@@ -47,25 +51,31 @@ export const platform = {
     detail("M33 52H57M33 62H50M33 72H44") +
     disc(79, 62, 22, "side") +
     trace("M73 51L89 62L73 73Z"),
-  autoscaler: ({ panel, detail, trace }) =>
-    panel(
-      detail("M32 57H80M32 40H80") + trace("M34 53H45V46H56V38H68V31H77M68 52H78M73 47V57", 2.5),
-    ),
-  volume: ({ base, side, top, line, oval, trace }) =>
-    base() +
-    side("M28 28L60 13L92 28V55L60 70L28 55Z") +
-    top("M28 28L60 13L92 28L60 43Z") +
-    line("M60 43V70") +
-    oval(60, 28, 17, 7, "board") +
-    oval(60, 28, 6, 2, "side") +
-    trace("M35 43L51 51M69 51L84 44M69 58L77 54", 2.5),
-  rollout: ({ line, box, trace, detail }) =>
-    line("M15 52H105M31 34Q56 5 87 28") +
-    box(10, 39, 25, 30, "side") +
-    box(47, 39, 25, 30, "board") +
-    box(84, 39, 25, 30, "top") +
-    trace("M76 29H89L86 16M17 49H28M54 49H65M54 58H65M91 49H102M91 58H102", 2.5) +
-    detail("M18 77H102"),
+  autoscaler: ({ box, trace }) =>
+    box(12, 55, 25, 25, "side") +
+    box(47, 55, 25, 25, "side") +
+    box(82, 55, 25, 25, "top") +
+    trace("M21 67H28M56 67H63M88 67H101M95 61V74") +
+    trace("M15 42H35V32H55V22H75V12H104L96 5M104 12L96 19", 2.5),
+  volume: ({ side, oval, line, detail, board, trace }) =>
+    side("M26 21V63A34 15 0 0 0 94 63V21Z") +
+    oval(60, 21, 34, 12) +
+    oval(60, 21, 22, 7, "board") +
+    oval(60, 21, 7, 3, "top") +
+    line("M26 44A34 13 0 0 0 94 44") +
+    detail("M34 35V64M40 39V68") +
+    board("M60 45H94L106 57V76L94 88H72L60 76Z") +
+    trace("M74 56H92L88 64L95 72H71L78 64ZM83 72V81", 2.5),
+  rollout: ({ line, box, detail, trace }) =>
+    line("M19 30V67M60 30V67M101 30V67") +
+    box(7, 13, 25, 22, "side") +
+    box(48, 13, 25, 22, "side") +
+    box(88, 13, 25, 22, "side") +
+    box(7, 60, 25, 22, "top") +
+    box(48, 60, 25, 22, "top") +
+    box(88, 60, 25, 22, "side") +
+    detail("M13 24H26M54 24H67M94 24H107M94 71H107") +
+    trace("M12 71L17 76L27 65M53 71L58 76L68 65M19 48H101L94 41M101 48L94 55", 2.5),
   operator: ({ disc, trace, top, line }) =>
     disc(60, 48, 26, "side") +
     trace("M21 39A40 40 0 0 1 92 25L79 24M92 25L94 12M99 57A40 40 0 0 1 28 71L41 72M28 71L26 84") +
@@ -73,19 +83,20 @@ export const platform = {
     line("M45 40L60 47L75 40M60 47V63"),
 
   // Patterns
-  fanout: ({ side, top, detail, trace }) =>
-    side("M18 29H41L68 12V84L41 67H18Z") +
-    top("M41 29V67L68 84V12Z") +
-    detail("M25 37V59M32 37V59") +
-    trace("M76 48H105L98 41M105 48L98 55M76 35L96 15H84M96 15V27M76 61L96 81H84M96 81V69", 2.5),
-  fanin: ({ line, node, side, trace }) =>
-    line("M18 17H38L73 48L38 79H18M18 48H102") +
-    node(18, 17) +
-    node(18, 48) +
-    node(18, 79) +
-    side("M49 20L82 39V57L49 76Z") +
-    trace("M57 36L71 48L57 60") +
-    node(101, 48),
+  fanout: ({ trace, node, board, lamp }) =>
+    trace(
+      "M19 48H39Q52 48 59 34T78 20H102L93 11M102 20L93 29M39 48Q52 48 59 62T78 76H102L93 67M102 76L93 85",
+      3.5,
+    ) +
+    node(19, 48, 10) +
+    board("M43 37L54 48L43 59L32 48Z") +
+    lamp(43, 48, 4),
+  fanin: ({ trace, node, board, lamp }) =>
+    trace("M19 20H39Q51 20 57 34T77 48H101L92 39M101 48L92 57M19 76H39Q51 76 57 62T77 48", 3.5) +
+    node(19, 20, 9) +
+    node(19, 76, 9) +
+    board("M77 37L88 48L77 59L66 48Z") +
+    lamp(77, 48, 4),
   saga: ({ line, box, trace }) =>
     line("M20 32H100M20 32V62H100V32") +
     box(9, 20, 22, 24, "side") +
@@ -107,34 +118,39 @@ export const platform = {
     board("M37 39H83L92 58H28Z") +
     top("M15 58H45L51 67H69L75 58H105V80H15Z") +
     trace("M60 10V50L48 38M60 50L72 38M51 74H69"),
-  dedup: ({ box, detail, trace }) =>
-    box(12, 27, 33, 44, "side") +
-    box(20, 19, 33, 44, "top") +
-    box(28, 11, 33, 44, "board") +
-    box(74, 42, 33, 44, "top") +
-    detail("M36 20H52M36 28H46M82 51H99M82 59H92") +
-    trace("M45 65L52 73L65 56M81 72H99"),
+  dedup: ({ box, trace }) =>
+    box(10, 34, 31, 43, "side", 2) +
+    box(17, 26, 31, 43, "top", 2) +
+    box(24, 18, 31, 43, "board", 2) +
+    box(80, 26, 31, 43, "board", 2) +
+    trace("M32 31H47M32 39H47M32 47H41M88 39H103M88 47H103M88 55H97", 2.5) +
+    trace("M58 47H74L67 40M74 47L67 54"),
   partition: ({ side, board, trace }) =>
     side("M14 22H106V74H14Z") +
     board("M20 28H46V68H20ZM52 28H70V68H52ZM76 28H100V68H76Z") +
     trace("M26 37H40M26 48H40M26 59H40M59 37H63M59 48H63M83 37H93M83 48H93M83 59H93"),
-  quorum: ({ line, disc, lamp }) =>
-    line("M60 15L99 41L84 79H36L21 41ZM21 41H99L36 79L60 15L84 79Z") +
-    disc(60, 15, 10, "side") +
-    disc(99, 41, 10, "side") +
-    disc(21, 41, 10, "side") +
-    disc(84, 79, 10, "board") +
-    disc(36, 79, 10, "board") +
-    lamp(60, 15, 5) +
-    lamp(21, 41, 5) +
-    lamp(99, 41, 5),
-  backoff: ({ panel, detail, trace }) =>
-    panel(
-      detail("M30 60H80M30 43H80") + trace("M33 56V51H39V56H44V47H50V56H59V40H65V56H74V31H80", 2.5),
-    ),
-  mirror: ({ side, board, trace, lamp }) =>
-    side("M43 22L72 10V69L43 84Z") +
-    board("M51 29L65 23V63L51 70Z") +
-    trace("M12 47H55L32 20M55 47L32 74M74 47H105L96 38M105 47L96 56", 2.5) +
-    lamp(13, 47, 5),
+  quorum: ({ line, disc, trace, detail }) =>
+    line("M27 27L60 16L93 27L81 73H39ZM27 27L81 73M93 27L39 73") +
+    disc(27, 31, 15, "side") +
+    disc(60, 19, 15, "side") +
+    disc(93, 31, 15, "side") +
+    disc(40, 73, 14, "board") +
+    disc(80, 73, 14, "board") +
+    trace("M20 31L25 36L34 25M53 19L58 24L67 13M86 31L91 36L100 25", 3.5) +
+    detail("M34 73H46M74 73H86"),
+  backoff: ({ line, detail, node, trace }) =>
+    line("M14 62H106M18 57V67M33 57V67M58 57V67M102 57V67") +
+    detail("M18 50V40M33 50V40M58 50V40M102 50V40") +
+    node(18, 32, 6) +
+    node(33, 32, 6) +
+    node(58, 32, 6) +
+    node(102, 32, 6) +
+    trace("M21 77H99L90 69M99 77L90 85", 3),
+  mirror: ({ trace, node, box }) =>
+    trace("M13 30H102L93 21M102 30L93 39M42 30L68 66H102L93 57M102 66L93 75") +
+    node(14, 30) +
+    node(42, 30, 6) +
+    box(66, 19, 14, 22, "side", 1) +
+    box(66, 55, 14, 22, "side", 1) +
+    trace("M71 26H75M71 32H75M71 62H75M71 68H75", 2),
 } satisfies Drawings

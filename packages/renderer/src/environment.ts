@@ -43,23 +43,25 @@ export const environment = {
     top("M32 52Q29 74 55 70L56 52Z") +
     node(60, 37) +
     trace("M18 18H30M88 20H99M38 57H50", 2.5),
-  air: ({ base, side, top, line, board, trace, lamp }) =>
-    base() +
-    side("M27 21L43 12H93V55L77 65H27Z") +
-    top("M27 21H77V65H27Z") +
-    line("M77 21L93 12") +
-    board("M33 27H71V44H33Z") +
-    trace("M40 36H53M60 36H64M35 52H69M35 58H69", 2) +
-    lamp(89, 32) +
-    lamp(99, 23) +
-    lamp(103, 43) +
-    lamp(87, 49),
-  leak: ({ side, top, line, board, trace }) =>
-    side("M11 17H56V42H11ZM67 17H109V42H67Z") +
-    top("M44 10H56V49H44ZM67 10H79V49H67Z") +
-    line("M56 27H67M56 34H67") +
-    board("M61 46C58 55 49 61 49 68A12 12 0 0 0 73 68Q73 62 61 46Z") +
-    trace("M55 68Q55 74 62 74M38 65L27 70M84 65L95 70M39 79L32 86M83 79L90 86"),
+  air: ({ side, top, line, board, trace, lamp }) =>
+    side("M20 24L33 13H97V70L84 83H20Z") +
+    top("M20 24H84V83H20Z") +
+    line("M84 24L97 13") +
+    board("M26 31H78V63H26Z") +
+    trace("M31 43H56Q65 43 62 37Q59 33 55 38M31 49H67Q75 49 71 55Q68 59 64 54M31 55H49", 2.5) +
+    lamp(36, 72, 3) +
+    lamp(52, 72, 3) +
+    lamp(68, 72, 3),
+  leak: ({ side, top, line, trace, box }) =>
+    side("M9 16H55V40H9ZM65 16H111V40H65Z") +
+    top("M44 9H55V47H44ZM65 9H76V47H65Z") +
+    line("M55 25H65M55 32H65") +
+    side("M60 39C57 48 48 54 48 61A12 12 0 0 0 72 61Q72 55 60 39Z") +
+    trace(
+      "M54 60Q54 66 61 66M27 57Q16 68 27 79M93 57Q104 68 93 79M36 62Q30 68 36 74M84 62Q90 68 84 74",
+      2.5,
+    ) +
+    box(38, 79, 44, 8, "top", 2),
   thermostat: ({ disc, line, trace, lamp }) =>
     disc(60, 48, 39, "side") +
     disc(60, 48, 31, "board") +
@@ -82,12 +84,12 @@ export const environment = {
     lamp(49, 63, 4) +
     lamp(68, 69) +
     lamp(63, 48),
-  spectrometer: ({ base, top, board, line, trace }) =>
-    base() +
-    top("M32 59L57 13H72L95 59L80 66Z") +
-    board("M25 66L57 13L84 66Z") +
-    line("M84 66L95 59") +
-    trace("M9 42H48L69 35L107 18M48 42H109M48 42L71 51L108 65", 2.5),
+  spectrometer: ({ side, board, top, trace, line }) =>
+    side("M14 19H106V77H14Z") +
+    board("M21 26H99V70H21Z") +
+    top("M39 62L55 32L71 62Z") +
+    trace("M7 48H50L60 45L93 30M50 48H93M50 48L60 51L93 66", 2.5) +
+    line("M94 31V65"),
   sample: ({ side, box, detail, board, trace }) =>
     side("M38 22H82V74Q82 87 60 87T38 74Z") +
     box(34, 10, 52, 15, "top", 2) +
@@ -111,12 +113,15 @@ export const environment = {
     detail("M60 12V84M13 48H106") +
     trace("M12 23H46L99 48L46 73H12M12 48H99", 2.5) +
     lamp(99, 48, 5),
-  prism: ({ side, top, board, detail, trace }) =>
-    side("M38 20L65 8L81 18V74L54 87L38 78Z") +
-    top("M38 20L54 29L81 18L65 8Z") +
-    board("M54 29L81 18V74L54 87Z") +
-    detail("M60 33L75 26M60 41L75 34M60 65L75 58M60 73L75 66") +
-    trace("M12 37H37M12 48H104L96 40M104 48L96 56M12 59H37"),
+  prism: ({ side, top, board, detail, line, trace, lamp }) =>
+    side("M47 19L65 9L75 15V75L57 86L47 79Z") +
+    top("M47 19L57 25L75 15L65 9Z") +
+    board("M57 25L75 15V75L57 86Z") +
+    detail("M62 28L70 23M62 36L70 31M62 64L70 59M62 72L70 67") +
+    line("M8 31H45M8 65H45") +
+    trace("M8 48H107L96 37M107 48L96 59", 3) +
+    lamp(37, 31) +
+    lamp(37, 65),
   experiment: ({ side, line, trace, detail }) =>
     side("M21 16H47V24H42V65Q42 80 34 80T26 65V24H21ZM73 16H99V24H94V65Q94 80 86 80T78 65V24H73Z") +
     line("M16 83H104M26 24H42M78 24H94") +

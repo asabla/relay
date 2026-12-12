@@ -2,8 +2,10 @@ import type { Drawings } from "./drawing.js"
 
 export const signals = {
   // Telemetry
-  profiles: ({ panel, trace }) =>
-    panel(trace("M32 59H78M32 51H57M64 51H78M32 43H41M48 43H57M64 43H71M48 35H55", 5)),
+  profiles: ({ side, trace }) =>
+    side(
+      "M16 71H104V82H16ZM16 55H68V66H16ZM74 55H104V66H74ZM16 39H38V50H16ZM44 39H68V50H44ZM74 39H88V50H74ZM44 23H68V34H44ZM44 8H56V18H44Z",
+    ) + trace("M22 76H97M22 60H62M80 60H98M50 44H62M50 28H62", 3),
   alert: ({ base, disc, top, side, detail, trace, lamp }) =>
     base() +
     disc(60, 68, 9, "side") +
@@ -31,15 +33,14 @@ export const signals = {
     side("M60 80L22 44C2 16 42 0 60 26C78 0 118 16 98 44Z") +
     detail("M28 32Q28 21 41 21M78 21Q91 21 92 32") +
     trace("M12 47H43L50 35L59 61L67 29L75 47H108"),
-  events: ({ panel, line, lamp }) =>
-    panel(
-      line("M31 46H79M37 46V33M49 46V59M61 46V33M73 46V59") +
-        lamp(37, 33, 4) +
-        lamp(49, 59, 4) +
-        lamp(61, 33, 4) +
-        lamp(73, 59, 4),
-    ),
-
+  events: ({ line, board, top, side, node }) =>
+    line("M12 47H108M27 47V22M55 47V74M86 47V22") +
+    board("M18 11H44L38 19L44 27H18Z") +
+    top("M77 11H103L97 19L103 27H77Z") +
+    side("M46 67H72L66 75L72 83H46Z") +
+    node(27, 47) +
+    node(55, 47) +
+    node(86, 47),
   // Telemetry processing
   receiver: ({ base, side, top, board, line, trace }) =>
     base() +
@@ -55,24 +56,34 @@ export const signals = {
     line("M73 39V68") +
     board("M42 35L49 32H74L67 35Z") +
     trace("M56 34V15H98L89 6M98 15L89 24M35 52H51M35 59H43"),
-  sampler: ({ panel, detail, trace, line }) =>
-    panel(
-      detail("M31 59V41M38 59V32M45 59V44M52 59V36M59 59V30M66 59V38M73 59V34M80 59V42") +
-        trace("M38 59V32M59 59V30M80 59V42", 4) +
-        line("M30 60H81"),
-    ),
+  sampler: ({ detail, disc, trace, node, lamp }) =>
+    detail("M11 31H109M22 32V65M60 32V65M98 32V65") +
+    disc(22, 31, 7, "side") +
+    disc(41, 31, 7, "board") +
+    disc(60, 31, 7, "side") +
+    disc(79, 31, 7, "board") +
+    disc(98, 31, 7, "side") +
+    trace("M17 43L22 48L27 43M55 43L60 48L65 43M93 43L98 48L103 43", 2) +
+    node(22, 67) +
+    node(60, 67) +
+    node(98, 67) +
+    lamp(22, 31) +
+    lamp(60, 31) +
+    lamp(98, 31),
   filter: ({ side, top, board, detail, trace }) =>
     side("M25 15L93 15V31L69 56V78L51 86V56L25 31Z") +
     top("M25 15H93L83 9H35Z") +
     board("M32 22H86V31H32Z") +
     detail("M40 23V31M49 23V31M58 23V31M67 23V31M76 23V31") +
     trace("M43 38H75M50 45H68M60 56V72"),
-  transform: ({ line, trace, box, top }) =>
-    line("M25 42C25 7 72 3 85 32M95 56C95 88 47 93 35 68") +
-    trace("M73 28L86 33L89 19M47 72L34 67L31 81") +
-    box(14, 33, 32, 32, "side") +
-    top("M88 28L108 48L88 68L68 48Z") +
-    trace("M29 43V55M23 49H35M81 48H95M51 48H61L56 43M61 48L56 53", 2),
+  transform: ({ box, board, line, trace, top }) =>
+    box(10, 25, 36, 46, "side") +
+    board("M16 32H40V64H16Z") +
+    line("M16 42H40M16 53H40M28 32V64") +
+    trace("M50 48H70L62 40M70 48L62 56") +
+    board("M76 20H96L110 34V76H76Z") +
+    top("M96 20V34H110Z") +
+    trace("M83 45H102M83 54H102M83 63H94", 2.5),
   aggregate: ({ line, node, disc, trace }) =>
     line("M23 18L60 48L23 78M23 48H97") +
     node(23, 18) +
@@ -81,13 +92,15 @@ export const signals = {
     disc(60, 48, 20, "side") +
     trace("M60 38V58M50 48H70") +
     node(97, 48, 11),
-  buffer: ({ side, top, board, line, trace, detail }) =>
-    side("M12 28L30 19H108V62L90 75H12Z") +
-    top("M12 28L30 19H108L90 28Z") +
-    board("M19 36H83V67H19Z") +
-    line("M90 28V75") +
-    trace("M27 43V60M38 43V60M49 43V60M60 43V60", 6) +
-    detail("M70 43V60M78 43V60M96 48L103 43M96 54L103 49"),
+  buffer: ({ side, board, line, detail, box, trace }) =>
+    side("M26 24L38 17H97V66L85 74H26Z") +
+    board("M26 24H85V74H26Z") +
+    line("M85 24L97 17") +
+    detail("M32 31H79M32 67H79") +
+    box(35, 38, 11, 22, "top", 1) +
+    box(51, 38, 11, 22, "top", 1) +
+    box(67, 38, 11, 22, "top", 1) +
+    trace("M7 49H30L21 40M30 49L21 58M90 49H113L104 40M113 49L104 58"),
   enrich: ({ side, top, detail, trace, disc }) =>
     side("M21 14H71L84 27V80H21Z") +
     top("M71 14L84 27H71Z") +
@@ -100,14 +113,15 @@ export const signals = {
     top("M18 17H89L103 30L89 43H18Z") +
     board("M16 59L30 46H100V72H30Z") +
     trace("M40 30H83L76 23M83 30L76 37M79 59H36L43 52M36 59L43 66"),
-  pipeline: ({ side, oval, line, trace, detail }) =>
-    side("M20 26H97V70H20Z") +
-    oval(97, 48, 12, 22) +
-    oval(20, 48, 12, 22) +
-    oval(20, 48, 7, 15, "board") +
-    line("M45 26A12 22 0 0 1 45 70M53 26A12 22 0 0 1 53 70") +
-    trace("M70 48H97L88 39M97 48L88 57") +
-    detail("M32 32H43M35 37H46"),
+  pipeline: ({ side, board, box, trace, lamp }) =>
+    side("M14 34H106V62H14Z") +
+    board("M14 39H106V57H14Z") +
+    box(10, 27, 10, 42, "top", 1) +
+    box(100, 27, 10, 42, "top", 1) +
+    box(52, 27, 16, 42, "top", 1) +
+    trace("M27 48H44L38 42M44 48L38 54M75 48H92L86 42M92 48L86 54", 2.5) +
+    lamp(60, 35, 2) +
+    lamp(60, 61, 2),
   metrics: ({ base, side, top, line, trace }) =>
     base() +
     top("M24 42L35 37L47 43L36 49Z") +

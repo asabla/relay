@@ -401,6 +401,8 @@ body.map [data-reading] + [data-reading] b { font-size:20px }
 .sheet img { margin:auto }
 .sheet span { width:fit-content; color:var(--signal); background:var(--surface); padding:2px 5px; font:bold 12px var(--mono) }
 .sheet span:last-child { justify-self:end }
+.symbol-caption { align-self:center; min-width:0 }
+#meaning { font:14px/1.35 Arial,sans-serif; margin:6px 0 0 }
 #spec h2 { margin:0; font-size:23px; letter-spacing:-.4px }
 .property { justify-content:space-between; border:1px solid var(--rule); padding:5px 5px 5px 11px; font:13px var(--mono) }
 .property button,#reset { border:1px solid var(--rule); color:var(--signal); background:var(--surface); font:600 13px Arial; padding:9px 10px }
@@ -422,18 +424,20 @@ body.map [data-reading] + [data-reading] b { font-size:20px }
   #spec h2 { align-self:center; font-size:19px }
   .property { grid-row:2 }
   #spec .download,.guide { align-self:center; grid-column:3 }
-  #symbols a:not([hidden]) { scroll-margin-top:calc(var(--tools) + 135px) }
+  #symbols a:not([hidden]) { scroll-margin-top:calc(var(--tools) + 185px) }
 }
 @media(max-width:650px) {
   .bar nav { gap:4px }
   .bar nav svg { display:none }
   .bar nav a { font-size:12px }
   #spec { grid-template-columns:1fr auto; gap:8px; padding:9px }
+  .symbol-caption { display:contents }
   #spec h2 { font-size:16px }
+  #meaning { grid-column:1/-1; grid-row:2; margin:0; font-size:13px }
   .sheet { display:none }
-  #spec .download { font-size:12px; min-height:34px; padding:2px 8px; grid-column:2 }
+  #spec .download { font-size:12px; min-height:34px; padding:2px 8px; grid-column:2; grid-row:1 }
   #spec .guide { display:none }
-  .property { grid-column:1/-1 }
+  .property { grid-column:1/-1; grid-row:3 }
   #symbols section:not([hidden]) { grid-template-columns:repeat(2,1fr) }
   #symbols a:not([hidden]) { font-size:13px; padding:10px 0 }
   .symbols .housing { --tools:98px }

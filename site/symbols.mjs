@@ -258,6 +258,7 @@ function preview(item, theme) {
   item.setAttribute("aria-current", "true")
   get("#spec img").src = item.querySelector("img").src
   get("#spec h2").textContent = item.textContent.trim()
+  get("#meaning").textContent = item.getAttribute("aria-description")
   get("#part").textContent = "SYM / " + String(items.indexOf(item) + 1).padStart(3, "0")
   get(".download").href = get("#spec img").src
   property.textContent = 'symbol: "' + id + '"'

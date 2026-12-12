@@ -57,15 +57,16 @@ export const mission = {
     line("M60 13V20M44 18L47 24M76 18L73 24M52 62H68M56 69H64") +
     trace("M36 48H49L60 56L71 48H84") +
     lamp(60, 46),
-  observations: ({ base, board, line, detail, trace, lamp }) =>
-    base() +
-    board("M22 19L34 11H98V61L86 69H22Z") +
-    line("M22 19H86V69M86 19L98 11") +
-    detail("M30 33H78M30 50H78M43 25V62M64 25V62") +
-    trace("M53 25V39M46 32H60M66 49H78M72 43V55", 2) +
-    lamp(36, 53) +
-    lamp(53, 58) +
-    lamp(73, 29),
+  observations: ({ box, detail, top, trace, lamp }) =>
+    box(15, 13, 90, 70, "board", 3) +
+    detail("M45 14V83M75 14V83M15 36H105M15 60H105") +
+    top("M46 37H74V59H46Z") +
+    trace("M26 26H36M31 21V31M85 70H95M90 65V75M60 41V55M53 48H67", 2.5) +
+    lamp(92, 29) +
+    lamp(36, 70) +
+    lamp(50, 23, 2) +
+    lamp(22, 51, 2) +
+    lamp(81, 45, 2),
   array: ({ base, line, side, oval, trace }) =>
     base() +
     line("M28 35V57M60 23V69M92 35V57M21 57H35M52 69H68M85 57H99") +
@@ -94,11 +95,12 @@ export const mission = {
     board("M52 63H68V80H52Z") +
     trace("M32 63L43 66M77 66L88 63"),
   payload: ({ side, top, line, board, trace }) =>
-    side("M23 24L60 8L97 24V72L60 88L23 72Z") +
-    top("M23 24L60 8L97 24L60 40Z") +
-    line("M60 40V88M23 39L60 55L97 39") +
-    board("M34 20L44 15L80 31V77L70 81V36Z") +
-    trace("M31 50L50 58M31 59L43 64M85 50V62", 2.5),
+    side("M20 36L40 21H97V67L78 82H20Z") +
+    top("M20 36L40 21H97L78 36Z") +
+    line("M78 36V82M20 45H78L97 30") +
+    board("M27 51H71V75H27Z") +
+    top("M35 21V12H81V21H74V18H42V21ZM36 51H62V75H36Z") +
+    trace("M42 63H56M49 56V70M84 48L91 43M84 57L91 52", 2.5),
   habitat: ({ side, top, board, line, trace }) =>
     side("M12 65Q13 23 53 23T95 65V79H12Z") +
     top("M28 64Q30 28 56 23Q82 30 82 64Z") +
@@ -134,11 +136,12 @@ export const mission = {
     node(60, 47, 7) +
     lamp(25, 40) +
     lamp(96, 54),
-  waypoint: ({ base, board, top, trace }) =>
+  waypoint: ({ base, side, disc, trace, node }) =>
     base() +
-    board("M60 8L96 66L60 53L24 66Z") +
-    top("M60 8V53L24 66Z") +
-    trace("M60 23V43M60 60V72M36 37H21M84 37H99", 2.5),
+    side("M60 72C53 61 34 44 34 30A26 24 0 1 1 86 30Q86 46 60 72Z") +
+    disc(60, 31, 16, "board") +
+    trace("M60 18V44M47 31H73", 2.5) +
+    node(60, 31, 5),
   chronometer: ({ base, side, top, line, board, trace, lamp }) =>
     base() +
     side("M17 24L30 13H103V52L90 63H17Z") +
