@@ -10,7 +10,7 @@ export const telemetry = defineDiagram({
     { id: "MET", label: "Metrics", symbol: "metrics", at: [2, 0] },
     { id: "TRC", label: "Traces", symbol: "traces", at: [2, 1] },
     { id: "LOG", label: "Logs", symbol: "logs", at: [2, 2] },
-    { id: "UI", label: "Dashboard", symbol: "monitor", at: [3, 1] },
+    { id: "UI", label: "Dashboard", symbol: "dashboard", at: [3, 1] },
   ],
   edges: [
     { id: "export", from: "APP", to: "COL", label: "OTLP" },

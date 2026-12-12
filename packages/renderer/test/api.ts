@@ -44,9 +44,13 @@ const accepted: boolean = display.update({ key: "decode.p95", value: 0, unit: "m
 display.update({ key: "decode.p95", value: 10, unit: "ms" })
 display.destroy()
 
-import { isSymbolName, renderSymbol, symbols, type SymbolName } from "@relay/renderer"
+import { isSymbolName, renderSymbol, symbols, symbolGroups, type SymbolName } from "@relay/renderer"
 const symbol: SymbolName = "processor"
 const title: string = symbols[symbol]
+const pipeline: readonly SymbolName[] = symbolGroups.Pipelines
+renderSymbol("exporter")
+// @ts-expect-error The catalog is read-only.
+symbolGroups.Space.push("planet")
 const id: unknown = title
 if (isSymbolName(id)) renderSymbol(id, options)
 // @ts-expect-error Standalone icons must be built in.

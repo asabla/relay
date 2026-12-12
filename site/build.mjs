@@ -1,9 +1,10 @@
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
-import { renderSymbol, renderSvg, symbols } from "@relay/renderer"
+import { renderSymbol, renderSvg, symbolGroups, symbols } from "@relay/renderer"
 import { station, gateway, decoder } from "../packages/renderer/examples/station.mjs"
 import { telemetry } from "../packages/renderer/examples/telemetry.mjs"
 import { diagrams } from "../packages/renderer/examples/mission.mjs"
+import { meanings } from "./meanings.mjs"
 
 const site = new URL("./", import.meta.url)
 const examples = new URL("../packages/renderer/examples/", site)
@@ -65,7 +66,34 @@ await rm(output, { recursive: true, force: true })
 await mkdir(new URL("svg/", output), { recursive: true })
 const modules = {
   core: ["index"],
-  renderer: ["browser", "view", "telemetry", "themes", "svg", "symbols", "layout", "labels"],
+  renderer: [
+    "browser",
+    "view",
+    "telemetry",
+    "themes",
+    "svg",
+    "symbols",
+    "network",
+    "hardware",
+    "data",
+    "services",
+    "security",
+    "signals",
+    "delivery",
+    "plant",
+    "sensors",
+    "workloads",
+    "infrastructure",
+    "instruments",
+    "platform",
+    "links",
+    "controls",
+    "environment",
+    "mission",
+    "drawing",
+    "layout",
+    "labels",
+  ],
   otlp: ["index", "decode"],
 }
 for (const [pkg, files] of Object.entries(modules)) {
@@ -125,19 +153,27 @@ function escape(value) {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;")
 }
 await mkdir(new URL("symbols/", output))
-const cards = []
-for (const [id, label] of Object.entries(symbols)) {
-  for (const theme of ["mission-control", "manual"]) {
-    await emit(`symbols/${id}-${theme}.svg`, renderSymbol(id, { theme }))
+const sections = []
+const categories = []
+for (const [group, ids] of Object.entries(symbolGroups)) {
+  categories.push(`<option>${escape(group)}</option>`)
+  const cards = []
+  for (const id of ids) {
+    for (const theme of ["mission-control", "manual"]) {
+      await emit(`symbols/${id}-${theme}.svg`, renderSymbol(id, { theme }))
+    }
+    const src = `./symbols/${id}-mission-control.svg`
+    cards.push(
+      `<a data-symbol="${id}" aria-description="${escape(meanings[id])}" href="${src}"><img width="100" height="80" alt="" loading="lazy" src="${src}">${escape(symbols[id])}</a>`,
+    )
   }
-  const src = `./symbols/${id}-mission-control.svg`
-  cards.push(
-    `<a data-symbol="${id}" href="${src}"><img width="100" height="80" alt="" src="${src}">${escape(label)}</a>`,
+  sections.push(
+    `<section data-group="${escape(group)}"><h2>${escape(group)}</h2>${cards.join("\n")}</section>`,
   )
 }
-const catalog = (await text(new URL("symbols.html", site))).replace("<!-- symbols -->", () =>
-  cards.join("\n"),
-)
+const catalog = (await text(new URL("symbols.html", site)))
+  .replace("<!-- categories -->", () => categories.sort().join(""))
+  .replace("<!-- symbols -->", () => sections.join("\n"))
 await emit("symbols.html", page("symbols", catalog, "packages/renderer/src/symbols.ts"))
 
 const options = []

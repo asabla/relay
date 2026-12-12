@@ -20,7 +20,7 @@ export const network = diagram(
   "NET 07",
   "Earth observation",
   [
-    ["rx", "Downlink", "antenna", 0, 1, "Receive an image frame from the spacecraft."],
+    ["rx", "Downlink", "downlink", 0, 1, "Receive an image frame from the spacecraft."],
     [
       "intake",
       "Intake",
@@ -33,7 +33,7 @@ export const network = diagram(
     [
       "auth",
       "Auth EXT",
-      "external",
+      "identity",
       1,
       0,
       "External identity provider. The verifier records the HTTP response.",
@@ -67,7 +67,7 @@ export const network = diagram(
     [
       "orbit",
       "Orbit EXT",
-      "external",
+      "orbit",
       2,
       0,
       "External orbit provider. The resolver records the HTTP response.",
@@ -75,11 +75,11 @@ export const network = diagram(
     ["tiles", "Tile store", "storage", 4, 1, "Write the merged image to object storage."],
     ["catalog", "Catalog", "database", 4, 0, "Index the image for retrieval."],
     ["bus", "Event bus", "bus", 2, 2, "Deliver the receipt independently of image processing."],
-    ["notify", "Notifier", "container", 3, 2, "Send a receipt when the original frame is stored."],
+    ["notify", "Notifier", "notification", 3, 2, "Send a receipt when the original frame is stored."],
     [
       "sms",
       "SMS EXT",
-      "external",
+      "phone",
       4,
       2,
       "External message provider. The notifier records the HTTP response.",
@@ -106,7 +106,7 @@ const intake = diagram(
   "Frame intake",
   [
     ["parse", "Parser", "processor", 0, 0, "Read the frame header."],
-    ["verify", "Verifier", "server", 1, 0, "Check the sender with the external identity provider."],
+    ["verify", "Verifier", "shield", 1, 0, "Check the sender with the external identity provider."],
     ["write", "Writer", "server", 2, 0, "Store the frame before scheduling work."],
   ],
   [
@@ -119,10 +119,10 @@ const processor = diagram(
   "PR 02",
   "Image processor",
   [
-    ["fetch", "Loader", "server", 0, 1, "Wait for the orbit solution before dispatching tiles."],
-    ["west", "Worker A", "processor", 1, 0, "Process the western tile."],
-    ["east", "Worker B", "processor", 1, 2, "Process the eastern tile."],
-    ["merge", "Merger", "server", 2, 1, "Wait for both workers and combine their tiles."],
+    ["fetch", "Loader", "fanout", 0, 1, "Wait for the orbit solution before dispatching tiles."],
+    ["west", "Worker A", "worker", 1, 0, "Process the western tile."],
+    ["east", "Worker B", "worker", 1, 2, "Process the eastern tile."],
+    ["merge", "Merger", "fanin", 2, 1, "Wait for both workers and combine their tiles."],
   ],
   [
     ["fetch", "west", "West"],
