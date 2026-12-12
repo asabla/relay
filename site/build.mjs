@@ -1,7 +1,8 @@
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
-import { renderSvg } from "@relay/renderer"
+import { renderSymbol, renderSvg, symbols } from "@relay/renderer"
 import { station, gateway, decoder } from "../packages/renderer/examples/station.mjs"
+import { telemetry } from "../packages/renderer/examples/telemetry.mjs"
 import { diagrams } from "../packages/renderer/examples/mission.mjs"
 
 const site = new URL("./", import.meta.url)
@@ -14,6 +15,7 @@ const emit = (name, content) => writeFile(new URL(name, output), content)
 const modes = [
   ["map", "./", "System map", "M3 4h6v5H3z M15 15h6v5h-6z M3 15h6v5H3z M6 9v6m0-3h12v3"],
   ["simulation", "./simulation.html", "Simulation", "M2 12h5l3-9 4 18 3-9h5"],
+  ["symbols", "./symbols.html", "Symbols", "M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10"],
   ["exports", "./exports.html", "SVG exports", "M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6m-6 4h4"],
 ]
 
@@ -22,7 +24,7 @@ function icon(d) {
 }
 
 function header(active) {
-  return `<div class="mast">
+  return `<div class="mast" role="banner">
     <div class="bar">
       <a class="wordmark" href="./" aria-label="Relay home"><i></i>RELAY</a>
       <nav aria-label="Showcase">${modes
@@ -37,7 +39,7 @@ function header(active) {
 }
 
 function footer(source) {
-  return `<div class="colophon">
+  return `<div class="colophon" role="contentinfo">
     <span>Relay <b>/</b> Synoptic diagrams for TypeScript</span>
     <a href="${repo}/blob/main/${source}">View source ${icon("M6 18 18 6 M7 6h11v11")}</a>
   </div>`
@@ -78,7 +80,6 @@ for (const [pkg, files] of Object.entries(modules)) {
 for (const file of [
   "interactive.mjs",
   "station.mjs",
-  "viewport.mjs",
   "simulation.css",
   "console.mjs",
   "mission.mjs",
@@ -86,7 +87,7 @@ for (const file of [
 ]) {
   await copyFile(new URL(file, examples), new URL(file, output))
 }
-for (const file of ["showcase.css", "exports.mjs"]) {
+for (const file of ["showcase.css", "exports.mjs", "symbols.mjs"]) {
   await copyFile(new URL(file, site), new URL(file, output))
 }
 await emit(
@@ -101,6 +102,7 @@ if (!heading.test(simulator)) throw new Error("Missing simulator heading")
 await emit(
   "simulation.html",
   simulator
+    .replace("<h1>Trace</h1>", "<h2>Trace</h2>")
     .replace("</head>", '<link rel="stylesheet" href="./showcase.css">\n</head>')
     .replace(
       heading,
@@ -114,6 +116,7 @@ const gallery = [
   ["ground-station", station],
   ["gateway", gateway],
   ["decoder", decoder],
+  ["telemetry", telemetry],
   ["earth-observation", diagrams[0]],
   ["intake", diagrams[1]],
   ["processor", diagrams[2]],
@@ -121,6 +124,22 @@ const gallery = [
 function escape(value) {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;")
 }
+await mkdir(new URL("symbols/", output))
+const cards = []
+for (const [id, label] of Object.entries(symbols)) {
+  for (const theme of ["mission-control", "manual"]) {
+    await emit(`symbols/${id}-${theme}.svg`, renderSymbol(id, { theme }))
+  }
+  const src = `./symbols/${id}-mission-control.svg`
+  cards.push(
+    `<a data-symbol="${id}" href="${src}"><img width="100" height="80" alt="" src="${src}">${escape(label)}</a>`,
+  )
+}
+const catalog = (await text(new URL("symbols.html", site))).replace("<!-- symbols -->", () =>
+  cards.join("\n"),
+)
+await emit("symbols.html", page("symbols", catalog, "packages/renderer/src/symbols.ts"))
+
 const options = []
 const links = []
 for (const [slug, diagram] of gallery) {

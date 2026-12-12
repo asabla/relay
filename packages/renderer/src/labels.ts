@@ -64,8 +64,14 @@ export function placeLabels(
       const [x, y] = points[i - 1]!
       const [u, v] = points[i]!
       if (y === v && Math.abs(x - u) >= radius * 2) {
-        consider((x + u) / 2, y - 15 - extra)
-        consider((x + u) / 2, y + 15 + extra)
+        // A branch can turn at the midpoint. Try each clear half before
+        // accepting a collision with the vertical segment of another route.
+        for (const fraction of [0.5, 0.75, 0.25]) {
+          const offset = (u - x) * fraction
+          if (Math.min(Math.abs(offset), Math.abs(u - x - offset)) < radius) continue
+          consider(x + offset, y - 15 - extra)
+          consider(x + offset, y + 15 + extra)
+        }
       }
     }
     if (fewest > 0) {

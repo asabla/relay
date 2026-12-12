@@ -15,18 +15,28 @@ export interface MountOptions extends RenderOptions {
   readonly bindings?: readonly Binding[]
   readonly details?: readonly Detail[]
   readonly source?: Source
+  /** Add component selection and a full-width overview to the diagram path. */
+  readonly showNavigator?: boolean
   readonly onSelect?: (target: string | null, diagramId: string) => void
   readonly onNavigate?: (diagramId: string) => void
 }
 
 export interface Display {
   readonly diagramId: string
+  /** Diagram IDs in order from the root to the current view. */
+  readonly path: readonly string[]
   readonly selected: string | null
+  /** Scroll the current view horizontally to a node or edge. Defaults to the selection. */
+  center(target?: string): boolean
+  /** Cancel connection highlights without cancelling navigation. */
+  clearPulses(): void
   select(target: string | null): void
   open(node: string): boolean
   back(): boolean
   pulse(edge: string): boolean
   update(sample: Sample): boolean
+  /** Process each sample in order. Return the number accepted by at least one view. */
+  updateMany(samples: Iterable<Sample>): number
   destroy(): void
 }
 
@@ -101,8 +111,47 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   counts.dataset.counts = ""
   counts.style.cssText = `font:11px monospace;color:${palette.muted}`
   const identifier = doc.createElement("span")
+  identifier.dataset.identifier = ""
   identifier.style.cssText = `font:bold 12px monospace;border-left:1px solid ${palette.grid};padding:6px 0 6px 14px`
+  const picker = doc.createElement("select")
+  const fit = doc.createElement("button")
+  let observer: ResizeObserver | undefined
+  function updateFit() {
+    fit.hidden =
+      !active.root.hasAttribute("data-fit") &&
+      active.viewport.scrollWidth <= active.viewport.clientWidth
+  }
+  if (options.showNavigator) {
+    observer = new ResizeObserver(updateFit)
+    picker.setAttribute("aria-label", "Find component")
+    fit.type = "button"
+    fit.textContent = "Fit"
+    fit.setAttribute("aria-label", "Fit diagram to width")
+    fit.setAttribute("aria-pressed", "false")
+    fit.title = "Fit diagram to width"
+    const style = `border:1px solid ${palette.muted};border-radius:2px;background:${palette.board};color:${palette.text};font:600 12px Arial,sans-serif;cursor:pointer;min-height:32px;padding:4px 8px`
+    picker.style.cssText = style + ";max-width:155px"
+    fit.style.cssText = style
+    picker.onchange = () => {
+      const id = picker.value
+      picker.selectedIndex = 0
+      if (!id) return
+      active.select(id)
+      active.center(id)
+    }
+    fit.onclick = () => {
+      const enabled = fit.getAttribute("aria-pressed") !== "true"
+      fit.setAttribute("aria-pressed", String(enabled))
+      fit.style.background = enabled ? palette.trace : palette.board
+      fit.style.color = enabled ? palette.background : palette.text
+      active.fitWidth(enabled)
+      updateFit()
+      if (!enabled) active.center()
+    }
+  }
+
   function show(view: View) {
+    active?.clearPulses()
     active = view
     nav.replaceChildren()
     if (!stack.length) nav.append(mark)
@@ -117,7 +166,24 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     title.textContent = view.diagram.title
     counts.textContent = diagramCounts(view.diagram)
     identifier.textContent = view.diagram.id
-    nav.append(title, counts, identifier)
+    nav.append(title)
+    if (options.showNavigator) {
+      const placeholder = doc.createElement("option")
+      placeholder.textContent = "Find component"
+      placeholder.value = ""
+      picker.replaceChildren(placeholder)
+      for (const node of view.diagram.nodes) {
+        const option = doc.createElement("option")
+        option.value = node.id
+        option.textContent = node.label + " · " + node.id
+        picker.append(option)
+      }
+      active.fitWidth(fit.getAttribute("aria-pressed") === "true")
+      observer?.disconnect()
+      observer?.observe(active.viewport)
+      nav.append(picker, fit)
+    } else nav.append(counts)
+    nav.append(identifier)
     wrapper.replaceChildren(nav, active.root)
   }
 
@@ -172,6 +238,15 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   }
 
   const display: Display = {
+    get path() {
+      return [...stack.map(({ view }) => view.diagram.id), active.diagram.id]
+    },
+    center(target) {
+      return active.center(target)
+    },
+    clearPulses() {
+      active.clearPulses()
+    },
     get selected() {
       return active.selected
     },
@@ -189,11 +264,19 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       return active.pulse(edge)
     },
     update,
+    updateMany(samples) {
+      if (disposed) return 0
+      let accepted = 0
+      for (const sample of samples) if (update(sample)) accepted++
+      return accepted
+    },
     destroy() {
       if (disposed) return
       disposed = true
       for (const view of views.values()) view.destroy()
       nav.replaceChildren()
+      observer?.disconnect()
+      picker.onchange = fit.onclick = null
       wrapper.onkeydown = null
       wrapper.remove()
       if (mounts.get(host) === display) mounts.delete(host)

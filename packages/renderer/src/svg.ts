@@ -1,7 +1,7 @@
 import { defineDiagram, type Diagram, type DiagramNode } from "@relay/core"
 import { layout, textWidth, type Point, type Route } from "./layout.js"
 import { placeLabels } from "./labels.js"
-import { drawSymbol } from "./symbols.js"
+import { drawSymbol, isSymbolName, symbols, type SymbolName } from "./symbols.js"
 import { themes, type Palette, type Theme } from "./themes.js"
 
 export type { Theme } from "./themes.js"
@@ -23,14 +23,29 @@ function xml(value: string): string {
     .replaceAll("\t", "&#9;")
 }
 
+/** Render a single built-in symbol on a transparent background. */
+export function renderSymbol(name: SymbolName, { theme = "mission-control" }: RenderOptions = {}) {
+  if (!isSymbolName(name)) throw new RangeError("Unknown Relay symbol")
+  const color = palette(theme)
+  const title = xml(symbols[name])
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="96" viewBox="-60 -48 120 96" role="img" aria-label="${title}">
+  <title>${title}</title>
+  ${drawSymbol(name, color)}
+</svg>`
+}
+
+function palette(theme: Theme) {
+  if (typeof theme !== "string" || !Object.hasOwn(themes, theme))
+    throw new TypeError("Expected a manual or mission-control theme")
+  return themes[theme]
+}
+
 function nodeMarkup(node: DiagramNode, [x, y]: Point, color: Palette): string {
   const name = xml(node.label)
   const id = xml(node.id)
   return `<g data-node="${id}" transform="translate(${x} ${y})">
     <title>${name}${node.description ? " — " + xml(node.description) : ""}</title>
-    <g transform="translate(-60 -48)" fill="none" stroke="${color.ink}" stroke-width="1.8" stroke-linejoin="round">
-      ${drawSymbol(node.symbol, color)}
-    </g>
+    ${drawSymbol(node.symbol, color)}
     <text y="66" font-size="16" font-weight="bold">${name}</text>
     <text y="86" fill="${color.muted}" font-size="12" font-family="monospace">${id}</text>
   </g>`
@@ -66,9 +81,6 @@ export function renderSvg(
   input: Diagram,
   { theme = "mission-control" }: RenderOptions = {},
 ): string {
-  if (theme !== "manual" && theme !== "mission-control") {
-    throw new TypeError("Expected a manual or mission-control theme")
-  }
   return draw(defineDiagram(input), theme)
 }
 
@@ -96,7 +108,7 @@ function titleBlock(diagram: Diagram, width: number, color: Palette) {
 
 // Reserve space for live edge readings before placing any components.
 export function draw(diagram: Diagram, theme: Theme, live?: ReadonlySet<string>): string {
-  const color = themes[theme]
+  const color = palette(theme)
   const { width, height, centers, routes, halfWidth } = layout(diagram)
   const labels = placeLabels(routes, centers, halfWidth, width, height, live)
   // Mounted views put the title in the fixed path bar, outside the scrolling SVG.

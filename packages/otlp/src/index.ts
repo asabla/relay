@@ -37,9 +37,21 @@ export interface Log {
   message: string
 }
 
+export type TraceSpan = Span & { log?: Log }
+
+export interface OtlpStore {
+  ingest(signal: Signal, input: unknown): void
+  /** Read gauges and spans across the current observation window. */
+  snapshot(): Snapshot
+  /** Return matching spans in start order, with their most recent correlated log. */
+  trace(traceId: string): TraceSpan[]
+  /** Drop retained data while keeping route definitions. */
+  clear(): void
+}
+
 export interface Snapshot {
   samples: Measurement[]
-  spans: (Span & { log?: Log })[]
+  spans: TraceSpan[]
 }
 
 // Bound memory even when the source has high cardinality or sends records out of order.
@@ -55,11 +67,23 @@ function remember<T>(entries: Map<string, T>, key: string, value: T, time: (item
 }
 
 /** Project OTLP/HTTP JSON exports into a bounded, application-owned view. */
-export function createOtlpStore(routes: readonly Route[], windowMs = 60_000) {
+export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): OtlpStore {
   if (!Number.isSafeInteger(windowMs) || windowMs <= 0)
     throw new RangeError("Expected a positive window in milliseconds")
   const keys = new Set<string>()
-  const channels = routes.map((route) => {
+  const channels = routes.map((route, index) => {
+    for (const field of ["resource", "attributes"] as const) {
+      const values = route[field]
+      if (field === "attributes" && values === undefined) continue
+      if (
+        !values ||
+        typeof values !== "object" ||
+        Array.isArray(values) ||
+        Object.entries(values).some(([name, value]) => !name.trim() || typeof value !== "string")
+      ) {
+        throw new TypeError(`routes[${index}].${field} must contain string attributes`)
+      }
+    }
     if (
       ![route.key, route.metric, route.unit, route.operation, route.resource["service.name"]].every(
         (s) => typeof s === "string" && s.trim(),
@@ -131,19 +155,37 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000) {
     }
   }
 
-  function snapshot(): Snapshot {
-    prune(Date.now())
-    const samples: Measurement[] = []
-    const spans: Snapshot["spans"] = []
+  function spansFor(traceId?: string) {
+    const spans: TraceSpan[] = []
     for (const channel of channels) {
-      if (channel.sample) samples.push({ ...channel.sample })
       for (const [key, span] of channel.spans) {
+        if (traceId !== undefined && span.traceId !== traceId) continue
         const log = channel.logs.get(key)
         spans.push(log ? { ...span, log: { ...log } } : { ...span })
       }
     }
-    spans.sort((a, b) => b.endedAt - a.endedAt)
+    return spans
+  }
+
+  function snapshot(): Snapshot {
+    prune(Date.now())
+    const samples = channels.flatMap(({ sample }) => (sample ? [{ ...sample }] : []))
+    const spans = spansFor().sort((a, b) => b.endedAt - a.endedAt)
     return { samples, spans }
   }
-  return { ingest, snapshot }
+
+  function trace(traceId: string) {
+    prune(Date.now())
+    return spansFor(traceId.toLowerCase()).sort((a, b) => a.startedAt - b.startedAt)
+  }
+
+  function clear() {
+    for (const channel of channels) {
+      channel.sample = undefined
+      channel.spans.clear()
+      channel.logs.clear()
+    }
+  }
+
+  return { ingest, snapshot, trace, clear }
 }

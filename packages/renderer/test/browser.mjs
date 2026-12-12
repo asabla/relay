@@ -62,7 +62,7 @@ test("the nested and standalone decoder use the same diagram", async (t) => {
   assert.equal(await service.getAttribute("aria-pressed"), "true")
   await page.locator('[data-view="decoder"]').click()
   await worker.waitFor()
-  assert.equal(await page.locator('nav[aria-label="Diagram path"] button').count(), 0)
+  assert.equal(await page.getByRole("button", { name: /Ground station network/ }).count(), 0)
   await page.reload()
   await worker.waitFor()
   assert.equal(await worker.getAttribute("data-state"), "nominal")
@@ -447,4 +447,101 @@ test("playback pauses, loops and keeps the selected service visible on narrow sc
   assert.ok(await page.locator("#pause").isEnabled())
   await page.locator("#step").click()
   assert.ok(await page.locator("#pause").isDisabled())
+})
+
+test("centering and pulse cleanup work across navigation and destruction", async (t) => {
+  const page = await open(t)
+  const result = await page.evaluate(async () => {
+    const { mount } = await import("@relay/renderer/browser")
+    const { station, decoder } = await import("/station.mjs")
+    const host = document.createElement("div")
+    host.style.width = "310px"
+    document.body.append(host)
+    const display = mount(host, station, { details: [{ diagram: decoder }] })
+    const count = () => host.querySelectorAll("path[pathLength]").length
+    const centered = [display.center(), display.center("missing"), display.center("UI-01")]
+    const scrolled = host.querySelector("svg").parentElement.scrollLeft > 0
+    display.select("frames")
+    centered.push(display.center())
+    display.pulse("frames")
+    display.pulse("frames")
+    const counts = [count()]
+    display.clearPulses()
+    counts.push(count())
+    display.pulse("frames")
+    display.open("DC-01")
+    const path = display.path
+    display.back()
+    counts.push(count())
+    display.destroy()
+    centered.push(display.center("RX-01"))
+    return { centered, scrolled, counts, path }
+  })
+  assert.deepEqual(result, {
+    centered: [false, false, true, true, false],
+    scrolled: true,
+    counts: [1, 0, 0],
+    path: ["SYS 01", "frame-decoder"],
+  })
+})
+
+test("batches count each accepted sample once and update hidden views", async (t) => {
+  const page = await open(t)
+  const data = await page.evaluate(async () => {
+    const { mount } = await import("@relay/renderer/browser")
+    const { station, decoder } = await import("/station.mjs")
+    const binding = {
+      target: "DC-01",
+      key: "rate",
+      label: "Throughput",
+      unit: "tiles/s",
+      warningBelow: 900,
+      warningAbove: 1100,
+      scaleMax: 1200,
+      staleAfterMs: 5000,
+    }
+    const host = document.querySelector("#host")
+    const display = mount(host, station, {
+      bindings: [binding],
+      details: [{ diagram: decoder, bindings: [{ ...binding, target: "DC-B" }] }],
+    })
+    const sample = { key: "rate", unit: "tiles/s", value: 812, observedAt: Date.now() }
+    const accepted = display.updateMany([
+      sample,
+      sample,
+      { ...sample, unit: "ms" },
+      { ...sample, key: "missing" },
+    ])
+    display.open("DC-01")
+    display.select("DC-B")
+    const result = [
+      accepted,
+      host.querySelector("[data-reading]").dataset.reading,
+      host.querySelector("[data-limit]").textContent,
+      host.querySelector("[data-lower]").style.getPropertyValue("--lower"),
+    ]
+    display.destroy()
+    return [...result, display.updateMany([sample])]
+  })
+  assert.deepEqual(data, [1, "warning", "900–1100 tiles/s", "75%", 0])
+})
+
+test("arrows move focus without selecting and modified activation inspects in place", async (t) => {
+  const page = await open(t)
+  const selected = page.locator("[data-node][aria-pressed=true]")
+  const current = () => page.evaluate(() => document.activeElement.dataset.node)
+  await page.locator('[data-node="RX-01"]').press("ArrowRight")
+  assert.equal(await current(), "GW-01")
+  assert.equal(await selected.getAttribute("data-node"), "DC-01")
+  await page.keyboard.press("Shift+Enter")
+  assert.equal(await selected.getAttribute("data-node"), "GW-01")
+  await page.keyboard.press("ArrowRight")
+  assert.equal(await current(), "DC-01")
+  await page.keyboard.press("ArrowDown")
+  assert.equal(await current(), "MQ-01")
+  await page.keyboard.press("ArrowUp")
+  await page.keyboard.press("Enter")
+  await page.locator('[data-node="DC-B"]').waitFor()
+  await page.keyboard.press("Escape")
+  assert.equal(await current(), "DC-01")
 })

@@ -26,7 +26,7 @@ const imagePath = defineDiagram({
   id: "image-path",
   title: "Image processing",
   nodes: [
-    { id: "gateway", label: "Gateway", symbol: "server", at: [0, 0] },
+    { id: "gateway", label: "Gateway", symbol: "gateway", at: [0, 0] },
     {
       id: "decoder",
       label: "Decoder",
@@ -104,17 +104,20 @@ flowchart TD
 The application adapter maps resource attributes, metric names and units to stable keys. For example, it can select observations for the decoder in one deployment and compute the 95th percentile over five minutes. It must calculate the percentile from the distribution before it sends the result to Relay. Do not average worker percentiles.
 
 ```ts
-type Sample = {
-  key: string
-  value: number
-  unit: string
-  observedAt: number // Unix time in milliseconds
+import type { Sample } from "@relay/renderer/browser"
+
+const sample: Sample = {
+  key: "decode.p95",
+  value: 482,
+  unit: "ms",
+  observedAt: Date.now(),
 }
 
-type Source = {
-  subscribe(emit: (sample: Sample) => void): () => void
-}
+display.update(sample)
 ```
+
+For continuous input, pass a `Source` to `mount`. Its `subscribe(emit)` method sends one sample per call to `emit` and returns a function that stops the feed. A host that polls for snapshots can call `display.updateMany(samples)` instead.
+
 
 A sample carries the time of observation. The aggregation window and the maximum age of a value serve different purposes. A five-minute window can produce a new value every ten seconds.
 
@@ -154,7 +157,7 @@ Use the same NASA-inspired instrument design and component IDs across three mode
 | Interactive map | Open a service from the overview, follow a flow step by step and return to the same point. Allow direct entry into a single service. |
 | Simulated system | Follow requests across a larger set of internal services, queues, workers, data stores and external APIs. Show normal operation, delays, retries and recovery. |
 
-The [static showcase](../site) builds all three modes from the same diagram definitions as the local examples. The map uses simulated samples and the simulator processes synthetic OTLP JSON in the browser. The static site excludes the local receiver and SDK sender. Readers can open the exported SVGs without JavaScript.
+The [symbol library](../packages/renderer#symbols) uses the same SVG artwork as the diagrams. The [static showcase](../site) builds all three diagram modes from the same diagram definitions as the local examples. The map uses simulated samples and the simulator processes synthetic OTLP JSON in the browser. The static site excludes the local receiver and SDK sender. Readers can open the exported SVGs without JavaScript.
 
 ## Distributed simulation
 

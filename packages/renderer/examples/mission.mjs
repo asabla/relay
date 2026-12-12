@@ -24,7 +24,7 @@ export const network = diagram(
     [
       "intake",
       "Intake",
-      "server",
+      "gateway",
       1,
       1,
       "Authenticate each frame and store the original image.",
@@ -38,7 +38,7 @@ export const network = diagram(
       0,
       "External identity provider. The verifier records the HTTP response.",
     ],
-    ["raw", "Raw store", "storage", 1, 2, "Store the original frame and publish a receipt."],
+    ["raw", "Raw store", "bucket", 1, 2, "Store the original frame and publish a receipt."],
     [
       "queue",
       "Job queue",
@@ -73,9 +73,9 @@ export const network = diagram(
       "External orbit provider. The resolver records the HTTP response.",
     ],
     ["tiles", "Tile store", "storage", 4, 1, "Write the merged image to object storage."],
-    ["catalog", "Catalog", "server", 4, 0, "Index the image for retrieval."],
-    ["bus", "Event bus", "queue", 2, 2, "Deliver the receipt independently of image processing."],
-    ["notify", "Notifier", "server", 3, 2, "Send a receipt when the original frame is stored."],
+    ["catalog", "Catalog", "database", 4, 0, "Index the image for retrieval."],
+    ["bus", "Event bus", "bus", 2, 2, "Deliver the receipt independently of image processing."],
+    ["notify", "Notifier", "container", 3, 2, "Send a receipt when the original frame is stored."],
     [
       "sms",
       "SMS EXT",

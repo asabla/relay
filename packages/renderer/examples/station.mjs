@@ -5,7 +5,7 @@ export const station = defineDiagram({
   title: "Ground station network",
   nodes: [
     { id: "RX-01", label: "Receiver", symbol: "antenna", at: [0, 1] },
-    { id: "GW-01", label: "Gateway", symbol: "server", at: [1, 1], detail: "frame-gateway" },
+    { id: "GW-01", label: "Gateway", symbol: "gateway", at: [1, 1], detail: "frame-gateway" },
     {
       id: "DC-01",
       label: "Decoder",
@@ -15,7 +15,7 @@ export const station = defineDiagram({
       description: "Convert compressed frames into image tiles.",
     },
     { id: "ST-01", label: "Archive", symbol: "storage", at: [3, 0] },
-    { id: "MQ-01", label: "Event bus", symbol: "queue", at: [2, 2] },
+    { id: "MQ-01", label: "Event bus", symbol: "bus", at: [2, 2] },
     { id: "UI-01", label: "Monitor", symbol: "monitor", at: [3, 2] },
   ],
   edges: [
@@ -57,7 +57,7 @@ export const gateway = defineDiagram({
       at: [2, 0],
       description: "External service that supplies the current admission policy.",
     },
-    { id: "GW-OUT", label: "Router", symbol: "queue", at: [2, 2] },
+    { id: "GW-OUT", label: "Router", symbol: "balancer", at: [2, 2] },
   ],
   edges: [
     { id: "packets", from: "GW-IN", to: "GW-FILTER", label: "Packets" },
