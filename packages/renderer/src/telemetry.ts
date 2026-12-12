@@ -6,6 +6,8 @@ export interface Binding {
   readonly label: string
   readonly unit: string
   readonly warningAbove?: number
+  /** Optional upper end of a zero-based instrument scale, in the binding unit. */
+  readonly scaleMax?: number
   readonly staleAfterMs: number
 }
 
@@ -63,6 +65,11 @@ export function createTelemetry(
     if (warningAbove !== undefined && !Number.isFinite(warningAbove)) {
       fail("warningAbove", "expected a finite number")
     }
+    if (
+      binding.scaleMax !== undefined &&
+      (!Number.isFinite(binding.scaleMax) || binding.scaleMax <= 0)
+    )
+      fail("scaleMax", "expected a positive finite number")
     if (!Number.isSafeInteger(staleAfterMs) || staleAfterMs <= 0) {
       fail("staleAfterMs", "expected a positive integer in milliseconds")
     }

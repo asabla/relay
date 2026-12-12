@@ -25,7 +25,7 @@ export function liveFeed(mode) {
     log.textContent = entry
       ? `${entry.severity} · ${record.spanId} · ${entry.message}`
       : "No matching log"
-    log.style.color = /^(WARN|ERROR|FATAL)/i.test(entry?.severity ?? "") ? "#ff905a" : "inherit"
+    log.style.color = /^(WARN|ERROR|FATAL)/i.test(entry?.severity ?? "") ? "#ffb55f" : "inherit"
   }
 
   selector.onchange = () => inspect(target)

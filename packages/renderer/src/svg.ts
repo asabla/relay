@@ -1,5 +1,5 @@
 import { defineDiagram, type Diagram, type DiagramNode } from "@relay/core"
-import { layout, type Point, type Route } from "./layout.js"
+import { layout, textWidth, type Point, type Route } from "./layout.js"
 import { placeLabels } from "./labels.js"
 import { drawSymbol } from "./symbols.js"
 import { themes, type Palette, type Theme } from "./themes.js"
@@ -57,8 +57,8 @@ function grid(width: number, height: number, color: Palette) {
   const lines = []
   for (let x = (width / 2) % step; x < width; x += step) lines.push(`M${x} 56V${height}`)
   for (let y = 56 + step; y < height; y += step) lines.push(`M0 ${y}H${width}`)
-  return `<path d="${lines.join("")}" stroke="${color.grid}" stroke-opacity=".28"/>
-    <path d="M16 76h10m-5 -5v10M${width - 26} 76h10m-5 -5v10M16 ${height - 20}h10m-5 -5v10M${width - 26} ${height - 20}h10m-5 -5v10" stroke="${color.muted}" stroke-opacity=".55"/>`
+  return `<path d="${lines.join("")}" stroke="${color.grid}" stroke-opacity=".22"/>
+    <path d="M16 76h10m-5 -5v10M${width - 26} 76h10m-5 -5v10M16 ${height - 20}h10m-5 -5v10M${width - 26} ${height - 20}h10m-5 -5v10" stroke="${color.muted}" stroke-opacity=".7"/>`
 }
 
 /** Produce a self-contained SVG without accessing the DOM or a telemetry source. */
@@ -72,27 +72,47 @@ export function renderSvg(
   return draw(defineDiagram(input), theme)
 }
 
+export function diagramCounts(diagram: Diagram) {
+  const nodes = diagram.nodes.length
+  const links = diagram.edges.length
+  return `${nodes} NODE${nodes === 1 ? "" : "S"}   /   ${links} LINK${links === 1 ? "" : "S"}`
+}
+
+function titleBlock(diagram: Diagram, width: number, color: Palette) {
+  const title = xml(diagram.title)
+  const idWidth = textWidth(diagram.id, 13) + 32
+  const keyX = width - idWidth
+  const counts = diagramCounts(diagram)
+  const showCounts = keyX > textWidth(diagram.title, 20) + textWidth(counts, 12) + 112
+  const id = xml(diagram.id)
+  return `<rect width="100%" height="56" fill="${color.header}"/>
+  <path d="M0 56H${width}" stroke="${color.grid}"/>
+  <path d="M22 37l7 -18h6l-7 18Zm9 0 7 -18h6l-7 18Zm9 0 7 -18h6l-7 18Z" fill="${color.accent}"/>
+  <text x="66" y="35" font-size="20" font-weight="bold">${title}</text>
+  ${showCounts ? `<text x="${keyX - 18}" y="33" font-family="monospace" font-size="12" fill="${color.muted}" text-anchor="end">${counts}</text>` : ""}
+  <path d="M${keyX} 0v56" stroke="${color.grid}"/>
+  <text x="${keyX + idWidth / 2}" y="33" font-family="monospace" font-weight="bold" font-size="13" text-anchor="middle">${id}</text>`
+}
+
 // Reserve space for live edge readings before placing any components.
 export function draw(diagram: Diagram, theme: Theme, live?: ReadonlySet<string>): string {
   const color = themes[theme]
   const { width, height, centers, routes, halfWidth } = layout(diagram)
   const labels = placeLabels(routes, centers, halfWidth, width, height, live)
+  // Mounted views put the title in the fixed path bar, outside the scrolling SVG.
+  const offset = live ? 56 : 0
   const title = xml(diagram.title)
   const id = xml(diagram.id)
   const description = [
     ...diagram.nodes.map((n) => `${n.id}: ${n.label}${n.description ? " — " + n.description : ""}`),
     ...diagram.edges.map((e) => `${e.from} → ${e.to}${e.label ? " (" + e.label + ")" : ""}`),
   ].join(". ")
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="${title}" data-diagram="${id}" font-family="Arial, sans-serif" fill="${color.text}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height - offset}" viewBox="0 ${offset} ${width} ${height - offset}" role="img" aria-label="${title}" data-diagram="${id}" font-family="Arial, sans-serif" fill="${color.text}">
   <title>${title}</title>
   <desc>${xml(description || diagram.id)}</desc>
-  <rect width="100%" height="100%" fill="${color.background}"/>
+  <rect width="100%" height="${height}" fill="${color.background}"/>
   ${grid(width, height, color)}
-  <rect width="100%" height="56" fill="${color.header}"/>
-  <path d="M0 56H${width}" stroke="${color.grid}"/>
-  <path d="M22 37l7 -18h6l-7 18Zm9 0 7 -18h6l-7 18Zm9 0 7 -18h6l-7 18Z" fill="${color.accent}"/>
-  <text x="66" y="35" font-size="20" font-weight="bold">${title}</text>
-  <text x="${width - 22}" y="33" font-family="monospace" font-size="13" fill="${color.muted}" text-anchor="end">${id}</text>
+  ${live ? "" : titleBlock(diagram, width, color)}
   <g text-anchor="middle">
     ${routes.map((r) => edgeMarkup(r, color)).join("\n    ")}
     ${diagram.nodes.map((n) => nodeMarkup(n, centers.get(n.id)!, color)).join("\n    ")}

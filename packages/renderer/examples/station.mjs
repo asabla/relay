@@ -53,7 +53,7 @@ export const gateway = defineDiagram({
     {
       id: "EXT-01",
       label: "Policy API",
-      symbol: "server",
+      symbol: "external",
       at: [2, 0],
       description: "External service that supplies the current admission policy.",
     },

@@ -33,7 +33,7 @@ export const network = diagram(
     [
       "auth",
       "Auth EXT",
-      "server",
+      "external",
       1,
       0,
       "External identity provider. The verifier records the HTTP response.",
@@ -67,7 +67,7 @@ export const network = diagram(
     [
       "orbit",
       "Orbit EXT",
-      "server",
+      "external",
       2,
       0,
       "External orbit provider. The resolver records the HTTP response.",
@@ -79,7 +79,7 @@ export const network = diagram(
     [
       "sms",
       "SMS EXT",
-      "antenna",
+      "external",
       4,
       2,
       "External message provider. The notifier records the HTTP response.",

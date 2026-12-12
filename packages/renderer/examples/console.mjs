@@ -1,6 +1,7 @@
 import { mount } from "@relay/renderer/browser"
 import { network, diagrams, nodes, measurement } from "./mission.mjs"
 import { simulate } from "./simulation.mjs"
+import { centerSelection } from "./viewport.mjs"
 
 const element = (id) => document.getElementById(id)
 const labels = new Map(nodes.map((node) => [node.id, node.label]))
@@ -35,17 +36,6 @@ function choose(id) {
   showEvidence()
 }
 
-function centerSelection() {
-  const viewport = host.querySelector("svg").parentElement
-  const selected = viewport.querySelector("[aria-pressed=true]")
-  if (!selected || viewport.scrollWidth <= viewport.clientWidth) return
-  // Use SVG coordinates so a zoom transition cannot move the scroll target.
-  if (!selected.hasAttribute("data-node")) return
-  const svg = selected.ownerSVGElement
-  const x = selected.transform.baseVal.getItem(0).matrix.e
-  viewport.scrollLeft = (x * svg.clientWidth) / svg.viewBox.baseVal.width - viewport.clientWidth / 2
-}
-
 function mountMap() {
   painted.clear()
   display = mount(host, network, {
@@ -68,7 +58,7 @@ function mountMap() {
       const target = key ?? display.selected ?? current().nodes[0].id
       display.select(target)
       choose(target)
-      if (current() !== network) centerSelection()
+      if (current() !== network) centerSelection(host)
     },
   })
 }
@@ -90,8 +80,9 @@ function inspectSpan(record) {
   }
   display.select(record.key)
   updating = false
-  centerSelection()
+  centerSelection(host)
   selector.value = String(record.frame)
+  traceTime()
   inspected = record
   showEvidence()
 }
@@ -115,10 +106,22 @@ function showEvidence() {
     : record
       ? "In progress"
       : "Select another operation or advance the timeline."
+  element("log").dataset.severity = log?.severity ?? ""
   element("log").classList.toggle("warn", !!log && log.severity !== "INFO")
 }
 
-// A row represents one attempt. Reuse its button so playback preserves keyboard focus.
+function traceTime() {
+  const pinned = !!selector.value
+  const info = element("trace-time")
+  const start = (focus[0].start / 1000).toFixed(3)
+  const label = `${pinned ? "Pinned" : "Following"} · Started T+${start} s`
+  if (info.textContent !== label) {
+    info.textContent = label
+    info.classList.toggle("pinned", pinned)
+  }
+}
+
+// Reuse attempt buttons so playback preserves keyboard focus.
 function waterfall() {
   const start = focus[0].start
   const scale = Math.max(
@@ -127,6 +130,7 @@ function waterfall() {
   )
   element("scale").textContent = "0 – " + scale
   element("trace").textContent = focus[0].traceId
+  traceTime()
   if (rows.dataset.trace !== focus[0].traceId) {
     rows.replaceChildren()
     rows.dataset.trace = focus[0].traceId
@@ -150,6 +154,7 @@ function waterfall() {
     bar.style.width = (elapsed / scale) * 100 + "%"
     row.lastChild.textContent = elapsed
     row.classList.toggle("running", running)
+    row.classList.toggle("fault", !running && s.log.severity === "ERROR")
     row.classList.toggle("warn", running ? elapsed > 200 : s.log.severity !== "INFO")
     row.title = running ? "In progress" : s.log.message
     row.setAttribute("aria-label", labels.get(s.key) + " · " + elapsed + " ms · " + row.title)
@@ -185,6 +190,10 @@ function readings() {
   element("phase").classList.toggle("warn", phase !== "Nominal" && phase !== "Recovered")
   element("narrative").textContent = narrative
   element("count").textContent = pad(state.delivered) + " / " + pad(run.batchCount)
+  element("progress").style.setProperty(
+    "--complete",
+    (100 * state.delivered) / run.batchCount + "%",
+  )
   element("depth").textContent = pad(state.waiting) + " jobs"
   element("depth").classList.toggle("warn", state.waiting > 1)
   element("retries").textContent = pad(state.retries)
@@ -257,13 +266,14 @@ function load(next) {
   run = simulate(next)
   selector.replaceChildren(new Option("Follow", ""))
   for (let i = 1; i <= run.batchCount; i++) selector.add(new Option("Frame " + pad(i), String(i)))
+  element("progress").style.setProperty("--frames", run.batchCount)
   seek.min = run.baseline
   seek.max = run.finish
   element("cue").hidden = scenario === "nominal"
   mountMap()
   jump(run.incident)
   display.select(scenario === "outage" ? "orbit" : "processor")
-  centerSelection()
+  centerSelection(host)
 }
 
 for (const button of scenarioButtons) button.onclick = () => load(button.dataset.scenario)

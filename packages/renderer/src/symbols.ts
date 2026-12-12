@@ -107,6 +107,16 @@ export function drawSymbol(name: string, color: Palette): string {
   switch (name) {
     case "antenna":
       return antenna()
+    case "external":
+      // A ground terminal with a globe above its network port.
+      return plate(66, 8, 41) + `
+  <path d="M69 84l15 -6" stroke="${color.trace}" stroke-width="3"/>
+  <g transform="translate(60 36)">
+    <circle r="31" fill="${color.board}"/>
+    <ellipse rx="15" ry="31" stroke="${color.trace}"/>
+    <path d="M-31 0h62M0 -31v62M-26 -17Q0 -7 26 -17M-26 17Q0 7 26 17" stroke="${color.trace}" stroke-width="1.5"/>
+    <path d="M-21 -23a31 31 0 0 1 43 0" stroke="${color.ink}"/>
+  </g>`
     case "server":
       return server()
     case "processor":

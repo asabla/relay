@@ -1,32 +1,35 @@
 import { mount } from "@relay/renderer/browser"
 import { decoder, gateway, station } from "./station.mjs"
+import { centerSelection } from "./viewport.mjs"
 
 const host = document.querySelector("#host")
 const transport = document.querySelector("#transport")
 const step = document.querySelector("#step")
 const play = document.querySelector("#play")
 const evidence = document.querySelector("#evidence")
+const spanLabel = document.querySelector("#span-id")
+const feed = document.querySelector("#feed")
 const mode = document.querySelector("#mode")
 const scenarios = document.querySelector("#scenarios")
 let live
 const views = { network: station, manual: station, decoder }
 const readings = [
-  // Target, key, label, unit, nominal value, slow value, optional upper limit
+  // Target, key, label, unit, nominal value, slow value, warning limit, scale maximum
   ["RX-01", "receive", "Throughput", "frames/s", 1240, 1240],
   ["GW-01", "route", "P95 latency", "ms", 12, 12],
-  ["DC-01", "decode.p95", "P95 latency", "ms", 38, 482, 200],
+  ["DC-01", "decode.p95", "P95 latency", "ms", 38, 482, 200, 500],
   ["DC-01", "decode.errors", "Error rate", "%", 0.04, 1.8, 1],
   ["ST-01", "store", "Throughput", "tiles/s", 980, 812],
   ["MQ-01", "events.rate", "Throughput", "events/s", 260, 260],
   ["UI-01", "display", "P95 latency", "ms", 17, 17],
-  ["frames", "queue", "Queue depth", "frames", 4, 97, 50],
+  ["frames", "queue", "Queue depth", "frames", 4, 97, 50, 100],
   ["GW-IN", "ingress", "Throughput", "frames/s", 1240, 1240],
   ["GW-FILTER", "filter", "P95 latency", "ms", 2, 2],
   ["EXT-01", "policy.p95", "P95 latency", "ms", 7, 7],
   ["GW-OUT", "router", "P95 latency", "ms", 3, 3],
   ["DC-IN", "buffer", "Throughput", "frames/s", 980, 980],
-  ["DC-A", "worker.a", "P95 latency", "ms", 31, 31, 200],
-  ["DC-B", "worker.b", "P95 latency", "ms", 33, 475, 200],
+  ["DC-A", "worker.a", "P95 latency", "ms", 31, 31, 200, 500],
+  ["DC-B", "worker.b", "P95 latency", "ms", 33, 475, 200, 500],
   ["DC-OUT", "writer", "Throughput", "tiles/s", 980, 812],
 ]
 
@@ -50,12 +53,30 @@ const spans = [
 
 let display
 let current
-let scenario = "nominal"
+let paused = false
+let lastSampleAt
 let slow = false
 let refresh
 let timer
 let index = 0
 let advancing = false
+
+function showConnections(id) {
+  const list = document.querySelector("#connections")
+  if (!list) return
+  const connections = current.edges.filter(
+    (edge) => !id || [edge.id, edge.from, edge.to].includes(id),
+  )
+  list.replaceChildren(
+    ...connections.map((edge) => {
+      const item = document.createElement("li")
+      const protocol = document.createElement("b")
+      protocol.textContent = edge.label
+      item.append(`${edge.from} → ${edge.to}`, protocol)
+      return item
+    }),
+  )
+}
 
 function inspect(id) {
   const target = current.edges.find((edge) => edge.id === id)?.to ?? id
@@ -63,6 +84,7 @@ function inspect(id) {
     if (location.hash !== "#manual") live.inspect(target)
     return
   }
+  if (location.hash === "#manual") showConnections(id)
   const i = spans.findIndex(([node]) => node === target)
   evidence.hidden = i < 0 || location.hash === "#manual"
   if (evidence.hidden) return
@@ -72,17 +94,20 @@ function inspect(id) {
   document.querySelector("#trace").textContent = slow
     ? "7f82ad15c506ae91817560c21fe3db13"
     : "9ba3fc19cab0421288152157a412e590"
+  if (spanLabel) spanLabel.textContent = "Span " + spanId
+  const prefix = spanLabel ? "" : `${spanId} · ${node} · `
   document.querySelector("#span").textContent =
-    `${spanId} · ${node} · ${operation} · ${warn ? delay : duration} ms`
+    `${prefix}${operation} · ${warn ? delay : duration} ms`
   const log = document.querySelector("#log")
-  log.textContent = `${warn ? "WARN" : "INFO"} · ${spanId} · ${warn ? warning : message}`
-  log.style.color = warn ? "#ff905a" : "inherit"
+  log.textContent = `${warn ? "WARN" : "INFO"} · ${spanLabel ? "" : spanId + " · "}${warn ? warning : message}`
+  log.style.color = warn ? "#ffb55f" : "inherit"
 }
 
 function pause() {
   clearInterval(timer)
   timer = undefined
   play.textContent = "Play flow"
+  play.dataset.playing = "false"
 }
 
 function advance() {
@@ -96,14 +121,14 @@ function advance() {
   if (index === current.edges.length) pause()
 }
 
-function setScenario(next) {
-  scenario = next
-  if (next !== "paused") slow = next === "slow"
-  for (const button of scenarios.querySelectorAll("button")) {
-    button.setAttribute("aria-pressed", button.dataset.scenario === next)
+function updateControls() {
+  for (const button of scenarios.querySelectorAll("[data-scenario]")) {
+    button.setAttribute("aria-pressed", button.dataset.scenario === (slow ? "slow" : "nominal"))
+    button.disabled = paused
   }
-  mode.textContent =
-    next === "paused" ? "Feed paused · stale after 5 s" : "Simulated · updated every second"
+  feed.textContent = paused ? "Resume feed" : "Pause feed"
+  feed.dataset.paused = String(paused)
+  mode.textContent = paused ? "Feed paused · stale after 5 s" : "Simulated · updated every second"
   refresh()
   inspect(display.selected)
 }
@@ -113,12 +138,13 @@ function bindings(diagram) {
   const targets = new Set([...diagram.nodes, ...diagram.edges].map((item) => item.id))
   return readings
     .filter(([target]) => targets.has(target))
-    .map(([target, key, label, unit, , , warningAbove]) => ({
+    .map(([target, key, label, unit, , , warningAbove, scaleMax]) => ({
       target,
       key,
       label,
       unit,
       warningAbove,
+      scaleMax,
       staleAfterMs: 5000,
     }))
 }
@@ -126,13 +152,15 @@ function bindings(diagram) {
 const source = {
   subscribe(emit) {
     refresh = () => {
-      if (scenario === "paused") return
-      const observedAt = Date.now()
+      // Remounting a paused view must preserve the original sample age.
+      if (!paused) lastSampleAt = Date.now()
       for (const [, key, , unit, normal, delayed] of readings) {
-        emit({ key, unit, value: slow ? delayed : normal, observedAt })
+        emit({ key, unit, value: slow ? delayed : normal, observedAt: lastSampleAt })
       }
     }
-    const timer = setInterval(refresh, 1000)
+    const timer = setInterval(() => {
+      if (!paused) refresh()
+    }, 1000)
     return () => clearInterval(timer)
   },
 }
@@ -142,9 +170,15 @@ function navigate(diagramId) {
   index = 0
   current = [station, decoder, gateway].find((d) => d.id === diagramId)
   step.textContent =
-    current === station ? "Select Gateway or Decoder to explore" : "Select a component to inspect"
-  if (!display.selected)
+    location.hash === "#manual"
+      ? "Select a component to see its connections"
+      : current === station
+        ? "Select Gateway or Decoder to explore"
+        : "Select a component to inspect"
+  if (!display.selected) {
     display.select(current === decoder ? "DC-B" : current === gateway ? "EXT-01" : "DC-01")
+    if (location.hash !== "#manual") centerSelection(host)
+  }
   inspect(display.selected)
 }
 
@@ -174,7 +208,7 @@ function show() {
   })
   navigate(diagram.id)
   if (manual) mode.textContent = "Manual · no telemetry"
-  else if (!live) setScenario(scenario)
+  else if (!live) updateControls()
 }
 
 export function startStation(createFeed) {
@@ -185,12 +219,20 @@ export function startStation(createFeed) {
       else location.hash = button.dataset.view
     }
   }
-  for (const button of scenarios.querySelectorAll("button")) {
-    button.onclick = () => setScenario(button.dataset.scenario)
+  for (const button of scenarios.querySelectorAll("[data-scenario]")) {
+    button.onclick = () => {
+      slow = button.dataset.scenario === "slow"
+      updateControls()
+    }
+  }
+  feed.onclick = () => {
+    paused = !paused
+    updateControls()
   }
   play.onclick = () => {
     if (timer) return pause()
     play.textContent = "Pause flow"
+    play.dataset.playing = "true"
     timer = setInterval(advance, 1400)
     advance()
   }

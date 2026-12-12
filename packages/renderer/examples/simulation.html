@@ -33,7 +33,7 @@
         <div><small>System state</small><strong id="phase"></strong></div>
         <div><small>Job queue</small><strong id="depth"></strong></div>
         <div><small>Orbit retries</small><strong id="retries"></strong></div>
-        <div><small>Indexed frames</small><strong id="count"></strong></div>
+        <div><small>Indexed frames</small><strong id="count"></strong><div id="progress" aria-hidden="true"></div></div>
       </section>
       <div class="transport">
         <button id="restart" title="Return to the first completed frame" aria-label="Restart">↺︎</button>
@@ -55,6 +55,7 @@
             <select id="frame" aria-label="Inspect frame"></select>
           </div>
           <div id="trace"></div>
+          <div id="trace-time"></div>
           <div class="scale"><span>Operation</span><span id="scale"></span><span>ms</span></div>
           <div id="rows"></div>
           <section id="evidence" aria-label="Span details">

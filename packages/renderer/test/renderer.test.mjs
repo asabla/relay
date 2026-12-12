@@ -32,6 +32,14 @@ test("renders a deterministic, self-contained diagram in both themes", () => {
     ],
     [[0, 1, "gRPC"]],
   )
+  const wide = diagram(
+    [
+      [0, 0],
+      [2, 0],
+    ],
+    [[0, 1, "gRPC"]],
+  )
+  assert.match(renderSvg(wide), /2 NODES +\/ +1 LINK</)
   const dark = renderSvg(d)
   const paper = renderSvg(d, { theme: "manual" })
   assert.equal(dark, renderSvg(structuredClone(d), { theme: "mission-control" }))
@@ -44,6 +52,7 @@ test("renders a deterministic, self-contained diagram in both themes", () => {
     assert.match(svg, />gRPC<\/text>/)
     assert.match(svg, /data-node="1"/)
     assert.match(svg, /data-edge="e0"/)
+    assert.doesNotMatch(svg, /NODES/)
     assert.doesNotMatch(svg, /<script|href=|url\(|var\(|undefined|NaN|Infinity/)
   }
 })
@@ -93,13 +102,14 @@ test("uses distinct symbols and a neutral fallback for unregistered names", () =
     "server",
     "queue",
     "monitor",
+    "external",
     "unknown",
     "__proto__",
   ].map((symbol) =>
     renderSvg({ ...diagram([]), nodes: [{ id: "n", label: "N", at: [0, 0], symbol }] }),
   )
-  assert.equal(new Set(drawings).size, 7)
-  assert.equal(drawings[6], drawings[7])
+  assert.equal(new Set(drawings).size, 8)
+  assert.equal(drawings[7], drawings[8])
 })
 
 test("detours around intervening components in either direction", () => {
