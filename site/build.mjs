@@ -70,6 +70,7 @@ const modules = {
   renderer: [
     "browser",
     "view",
+    "focus",
     "telemetry",
     "themes",
     "svg",

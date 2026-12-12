@@ -2,13 +2,11 @@ import type { Drawings } from "./drawing.js"
 
 export const instruments = {
   // Measurements
-  counter: ({ base, side, top, board, line, trace }) =>
-    base() +
-    side("M15 31L31 20H104V54L88 65H15Z") +
-    top("M15 31L31 20H104L88 31Z") +
-    board("M21 37H82V59H21Z") +
-    line("M88 31V65M41 37V59M62 37V59") +
-    trace("M28 42H34V54H28ZM48 42H54V54H48ZM70 44L73 42V54M95 38L99 35", 2),
+  counter: ({ box, detail, trace }) =>
+    box(12, 23, 96, 53, "side", 4) +
+    box(19, 30, 55, 39, "board", 2) +
+    detail("M46 31V68") +
+    trace("M28 39H38V60H28ZM55 43L61 39V60M55 60H67M82 49H100M91 40V58"),
   histogram: ({ board, line, side, detail, trace }) =>
     board("M15 14H105V82H15Z") +
     line("M23 23V74H97") +
@@ -22,56 +20,55 @@ export const instruments = {
     line("M63 31V36M84 53H79M63 75V70M42 53H47M50 40L46 36") +
     trace("M63 53L78 37M14 39H34M8 52H26M14 65H34") +
     node(63, 53, 5),
-  throughput: ({ detail, box, disc, trace, lamp }) =>
-    detail("M12 30H52M25 47H73M12 64H52") +
-    box(14, 23, 14, 14, "side", 2) +
-    box(34, 23, 14, 14, "side", 2) +
-    box(26, 40, 14, 14, "side", 2) +
-    box(46, 40, 14, 14, "side", 2) +
-    box(14, 57, 14, 14, "side", 2) +
-    box(34, 57, 14, 14, "side", 2) +
-    disc(83, 48, 26, "top") +
-    disc(83, 48, 20, "board") +
-    trace("M83 34V48L93 55M51 18H72L63 9M72 18L63 27", 3) +
-    lamp(83, 48),
-  percentile: ({ board, line, side, trace, lamp, detail }) =>
-    board("M13 16H107V81H13Z") +
-    line("M22 24V72H99") +
-    side("M24 70Q33 69 43 48T60 31Q68 31 77 51T96 70Z") +
-    trace("M24 70Q33 69 43 48T60 31Q68 31 77 51L78 53", 2.5) +
-    trace("M78 24V70", 3.5) +
-    lamp(78, 53, 5) +
-    detail("M84 28H98M84 34H94"),
-  budget: ({ disc, top, trace, detail }) =>
-    disc(60, 48, 38, "side") +
-    disc(60, 48, 27, "board") +
-    top("M60 10A38 38 0 0 1 98 48H87A27 27 0 0 0 60 21Z") +
-    trace("M92 54A33 33 0 1 1 54 16", 4) +
-    trace("M50 38L70 58M70 38L50 58", 4) +
-    detail("M69 13L67 19M83 20L79 25M93 33L87 36"),
-  span: ({ side, line, trace, node, detail }) =>
-    side("M20 38H100V58H20Z") +
-    line("M20 17V77M100 17V77M20 24H100") +
-    trace("M30 17L20 24L30 31M90 17L100 24L90 31M30 48H90", 3) +
-    node(20, 72, 5) +
-    node(100, 72, 5) +
-    detail("M32 72H88"),
-  exemplar: ({ line, side, lamp, trace, board, detail }) =>
-    line("M15 20V75H80") +
-    side("M22 55H32V74H22ZM38 40H48V74H38ZM54 28H64V74H54ZM70 49H80V74H70Z") +
-    lamp(59, 20, 5) +
-    trace("M59 20H102V41M94 33L102 41L110 33", 2.5) +
-    board("M64 46H111V83H64Z") +
-    detail("M72 55V73H87M72 64H81") +
-    trace("M72 55H103M81 64H92M88 73H100", 3),
-  baggage: ({ side, box, top, board, lamp, trace, detail }) =>
-    side("M41 31V17Q41 10 49 10H71Q79 10 79 17V31H71V18H49V31Z") +
-    box(14, 26, 92, 53, "side", 7) +
-    top("M26 26H36V79H26ZM84 26H94V79H84Z") +
-    board("M42 44L54 33H75V58H54Z") +
-    lamp(53, 46) +
-    trace("M63 41H69M63 50H69", 2) +
-    detail("M18 71H25M95 71H102"),
+  throughput: ({ box, trace, disc, line, detail, lamp }) =>
+    box(11, 19, 13, 13, "top", 2) +
+    box(11, 41, 13, 13, "top", 2) +
+    box(11, 63, 13, 13, "top", 2) +
+    trace("M31 25H55M48 18L55 25L48 32M31 47H43M31 69H43") +
+    disc(77, 53, 28, "side") +
+    box(70, 13, 14, 7, "top", 1) +
+    line("M77 20V25M96 32L102 25") +
+    detail("M57 53H60M77 73V70M97 53H94M77 33V36") +
+    trace("M77 38V53L88 60") +
+    lamp(77, 53, 4),
+  percentile: ({ line, top, detail, trace, node }) =>
+    line("M14 14V79H107") +
+    top("M21 72C40 71 38 19 58 19C69 19 72 43 80 55V72Z") +
+    detail("M80 55Q88 71 104 72M20 55H73") +
+    trace("M80 13V73", 3) +
+    node(80, 55, 6),
+  budget: ({ disc, trace, detail }) =>
+    disc(60, 48, 36, "side") +
+    disc(60, 48, 25, "board") +
+    trace("M60 17A31 31 0 1 0 91 48", 5) +
+    detail("M66 17L65 22M76 21L73 26M86 31L81 34M91 41L86 42") +
+    trace("M49 60L71 36", 3) +
+    disc(51, 39, 4, "top") +
+    disc(69, 57, 4, "top"),
+  span: ({ line, box, trace, node, detail }) =>
+    line("M20 19V77M100 19V77") +
+    box(20, 34, 80, 28, "side", 3) +
+    trace("M31 48H89M39 40L31 48L39 56M81 40L89 48L81 56") +
+    node(20, 19, 5) +
+    node(100, 19, 5) +
+    detail("M36 70V75M52 70V75M68 70V75M84 70V75"),
+  exemplar: ({ line, box, trace, node }) =>
+    line("M14 16V77H64") +
+    box(22, 53, 10, 18, "side", 1) +
+    box(38, 38, 10, 33, "top", 1) +
+    box(54, 48, 10, 23, "side", 1) +
+    trace("M43 32V20H83V33M77 27L83 33L89 27", 2.5) +
+    node(43, 32, 5) +
+    box(72, 41, 35, 9, "top", 1) +
+    line("M75 50V72H84M75 58H84") +
+    trace("M84 58H95M84 72H104"),
+  baggage: ({ side, top, line, board, lamp, trace }) =>
+    side("M18 29H102V79H18Z") +
+    top("M44 29V15H76V29H69V21H51V29Z") +
+    line("M28 29V79M92 29V79") +
+    board("M38 46L49 39H81V68H49L38 60Z") +
+    lamp(48, 53, 3) +
+    trace("M57 49H73M57 57H67", 2.5),
   heatmap: ({ box, detail, top, trace }) =>
     box(18, 13, 84, 70, "board", 3) +
     detail("M25 20H95V76H25ZM25 34H95M25 48H95M25 62H95M39 20V76M53 20V76M67 20V76M81 20V76") +
@@ -103,51 +100,56 @@ export const instruments = {
     detail("M39 21H61M39 28H55M39 49H80M39 72H62M39 78H52") +
     board("M24 34H84V44H24ZM36 55H97V65H36Z") +
     trace("M32 39H57M64 60H89", 2),
-  scraper: ({ box, board, detail, lamp, trace, side }) =>
-    box(12, 15, 77, 55, "side", 4) +
-    board("M18 29H83V64H18Z") +
-    detail("M24 38H47M24 46H40M24 54H44") +
-    lamp(21, 22, 2) +
-    lamp(28, 22, 2) +
-    trace("M34 22H40", 2) +
-    side("M52 63H63V75H94V63H105V85H52Z") +
-    trace("M78 41V68L68 58M78 68L88 58", 4),
-  detector: ({ side, top, line, detail, trace, disc }) =>
-    side("M33 32L53 21H80V59L60 70H33Z") +
-    top("M33 32L53 21H80L60 32Z") +
-    line("M60 32V70") +
-    detail("M40 41H54M40 49H51") +
-    trace("M19 30V12H37M83 12H101V30M19 65V83H37") +
-    disc(78, 57, 17, "board") +
-    trace("M89 70L104 85M70 56Q71 50 78 50", 3),
+  scraper: ({ box, line, lamp, trace, side }) =>
+    box(12, 17, 61, 54, "side", 4) +
+    line("M12 30H73") +
+    lamp(19, 23, 2) +
+    lamp(26, 23, 2) +
+    trace("M21 52H30L35 39L42 61L48 46H57", 2.5) +
+    trace("M82 46H95V69M87 61L95 69L103 61") +
+    side("M72 73V81H110V73"),
+  detector: ({ side, top, line, trace, disc, lamp }) =>
+    side("M27 21L55 9L83 21V53L55 66L27 53Z") +
+    top("M27 21L55 9L83 21L55 34Z") +
+    line("M55 34V66") +
+    trace("M35 33V46L46 51") +
+    side("M89 65L96 58L111 73L104 80Z") +
+    disc(80, 50, 18, "board") +
+    trace("M71 50H89M80 41V59", 2.5) +
+    lamp(80, 50, 4),
   connector: ({ side, top, trace, detail }) =>
     side("M12 35H29V23H49V73H29V61H12ZM108 35H91V23H71V73H91V61H108Z") +
     top("M39 19H49V77H39ZM71 19H81V77H71Z") +
     trace("M49 34H64M49 48H64M49 62H64") +
     detail("M86 35V61M33 35V61"),
-  tailsample: ({ box, detail, trace, line, disc }) =>
-    box(12, 16, 75, 63, "board", 3) +
-    detail("M19 38H81M19 58H81") +
-    trace("M22 26H70M31 34H45M22 46H55M35 54H47M22 66H79M37 74H66", 3) +
-    line("M81 10V85") +
-    disc(89, 65, 21, "top") +
-    trace("M78 65L86 73L100 56", 4),
-  annotation: ({ side, detail, top, line, trace }) =>
-    side("M18 15H89V65H49L31 81V65H18Z") +
-    detail("M28 26H67M28 34H58M28 42H49") +
-    top("M51 77L56 61L94 23L106 35L68 73Z") +
-    line("M56 61L68 73M86 31L98 43") +
-    trace("M68 59L87 40", 2),
+  tailsample: ({ box, line, trace, disc }) =>
+    box(13, 16, 72, 13, "top", 2) +
+    line("M18 29V72H31M18 42H31M18 57H31") +
+    box(31, 36, 33, 11, "side", 2) +
+    box(31, 51, 24, 11, "side", 2) +
+    box(31, 66, 29, 11, "side", 2) +
+    trace("M20 22H78", 3) +
+    disc(88, 61, 21, "board") +
+    trace("M77 61L85 69L100 52", 4),
+  annotation: ({ board, trace, line, node, detail }) =>
+    board("M17 12H78V46H53L40 58V46H17Z") +
+    trace("M26 23H68M26 34H51") +
+    line("M12 74H108M51 58V67") +
+    node(51, 74, 7) +
+    detail("M20 69V79M34 69V79M68 69V79M84 69V79M100 69V79"),
   breakpoint: ({ panel, detail, trace, lamp }) =>
     panel(
       detail("M42 27V65M49 33H70M49 40H62M49 53H75M49 60H66") +
         trace("M49 46H76") +
         lamp(35, 46, 5),
     ),
-  audit: ({ side, top, detail, disc, trace }) =>
-    side("M22 10H75L91 26V83H22Z") +
-    top("M75 10V26H91Z") +
-    detail("M32 23H63M32 31H58M32 41H49M32 57H49M32 72H49") +
-    disc(78, 59, 22, "board") +
-    trace("M67 58L75 67L90 50"),
+  audit: ({ box, disc, line, trace, lamp }) =>
+    box(16, 15, 69, 67, "side", 3) +
+    box(35, 9, 31, 12, "top", 2) +
+    disc(37, 39, 8, "top") +
+    line("M24 59Q37 43 50 59V62H24Z") +
+    trace("M54 34H75M54 43H67M26 71H57") +
+    disc(87, 62, 21, "board") +
+    trace("M87 49V62L98 67") +
+    lamp(87, 62, 3),
 } satisfies Drawings

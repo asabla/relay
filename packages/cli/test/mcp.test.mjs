@@ -143,3 +143,54 @@ test("exports stay in the selected directory and preserve editable source", (t) 
   )
   assert.equal(JSON.parse(readFileSync(example, "utf8")).details.length, 1)
 })
+test("a connected addition is one revision and one undo, even after an invalid edit", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "relay-linked-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const item = {
+    id: "Q",
+    symbol: "queue",
+    label: "Work queue",
+    from: "API",
+    via: "Publish",
+    revision: 1,
+  }
+  const [start, bad, added, selected, exported, invalid, undo, original] = session(
+    ["--output-dir", dir],
+    ["start", { id: "orders", title: "Orders", node: "API", label: "Entry", symbol: "api" }],
+    ["add", { ...item, from: "missing" }],
+    ["add", item],
+    ["describe", { target: "edge-1" }],
+    ["export", { name: "queue", format: "svg", target: "edge-1", revision: 2 }],
+    ["update", { id: "edge-1", to: "unknown", revision: 2 }],
+    ["undo", { revision: 2 }],
+    ["project"],
+  )
+  assert.equal(start.revision, 1)
+  assert.deepEqual(bad.error.suggestions, ["API"])
+  assert.equal(added.revision, 2)
+  assert.equal(added.connection, "edge-1")
+  assert.deepEqual(selected.edges, [{ from: "API", to: "Q", id: "edge-1", label: "Publish" }])
+  assert.match(readFileSync(join(dir, exported.file), "utf8"), /<desc>Highlighted edge-1/)
+  assert.equal(invalid.error.path, "to")
+  assert.equal(undo.revision, 3)
+  assert.equal(original.project.nodes.length, 1)
+  assert.deepEqual(original.project.edges, [])
+})
+
+test("a nested rename leaves the parent diagram untouched", () => {
+  const view = "order-internals"
+  const [renamed, changed, blocked, local, root] = session(
+    [example],
+    ["rename", { view, id: "VAL", name: "CHECK" }],
+    ["update", { view, id: "edge-1", label: "Validate" }],
+    ["remove", { view, id: "CHECK" }],
+    ["describe", { view, target: "CHECK" }],
+    ["describe", { target: "edge-1" }],
+  )
+  assert.equal(renamed.id, "CHECK")
+  assert.equal(changed.revision, 3)
+  assert.deepEqual(blocked.error.suggestions, ["edge-1", "edge-2"])
+  assert.equal(local.edges[0].to, "CHECK")
+  assert.equal(local.edges[0].label, "Validate")
+  assert.equal(root.edges[0].from, "WEB")
+})

@@ -48,30 +48,42 @@ Build a service and its database without writing JSON. Run these commands in a d
 
 ```sh
 node relay.mjs init --id orders --title Orders --node API --label Entry --symbol api -o start.relay.json
-node relay.mjs edit start.relay.json add --id DB --label Orders --symbol database -o storage.relay.json
-node relay.mjs edit storage.relay.json connect --from API --to DB --label SQL -o linked.relay.json
+node relay.mjs edit start.relay.json add --id DB --label Orders --symbol database --from API --via SQL -o linked.relay.json
 node relay.mjs edit linked.relay.json detail --parent API --diagram inside --title Processing --id JOB --label Jobs --symbol worker -o orders.relay.json
-node relay.mjs describe orders.relay.json
-node relay.mjs inspect orders.relay.json --view inside
+node relay.mjs describe orders.relay.json --target DB
+node relay.mjs inspect orders.relay.json --target edge-1
 node relay.mjs render orders.relay.json --view inside --theme manual -o inside.svg
-node relay.mjs render orders.relay.json -o orders.html
+node relay.mjs render orders.relay.json --target edge-1 -o orders.html
 ```
 
-Open **Entry** in `orders.html`. The detail diagram contains **Jobs**. The image in `inside.svg` shows only that diagram. Use **Save SVG** to save any open diagram without its controls or live measurements.
+Open `orders.html`. The SQL link is selected. Choose **From Entry · API** and then **Open detail** to see **Jobs**. The image in `inside.svg` shows only that detail diagram.
+
+`--from API` connects the existing sender to the new database. Use `--to` when the new component sends to an existing receiver. Set the link label with `--via`. Both changes succeed or fail together.
+
+Use `--target` with a node or link ID in the selected view. The default view is the overview.
+
+| Command | Effect of `--target` |
+| --- | --- |
+| `describe` | List a component and its direct connections, or a link and its endpoints. Positions appear only for pinned components. |
+| `inspect` | Show layout warnings that involve those links. |
+| `render` | Highlight the selection in SVG or open HTML with that item selected. The rest of the diagram stays visible. |
 
 Use `describe` to find IDs. Add `--view inside` to an edit to target the detail diagram. Without `-o`, an edit sends the new project to stdout. Use `-` as the input file to read a project from stdin. Never redirect output to the input file.
 
 | Task | Command |
 | --- | --- |
 | Find a symbol | `node relay.mjs symbols search otel --limit 5` |
-| Rename a component | `node relay.mjs edit orders.relay.json update --view inside --id JOB --label Worker` |
+| Change a component label | `node relay.mjs edit orders.relay.json update --view inside --id JOB --label Worker` |
+| Change an ID and keep its connections | `node relay.mjs edit orders.relay.json rename --id DB --name STORE` |
+| Change a link label | `node relay.mjs edit orders.relay.json update --id edge-1 --label Read` |
+| Highlight an existing link | `node relay.mjs render orders.relay.json --target edge-1 -o sql.svg` |
 | Set a position | `node relay.mjs edit orders.relay.json update --id DB --at 2,1 -o fixed.relay.json` |
 | Restore automatic placement | `node relay.mjs edit fixed.relay.json unpin --id DB` |
 | Arrange a vertical flow | `node relay.mjs edit orders.relay.json layout --direction vertical` |
 | Remove a connection | `node relay.mjs edit orders.relay.json remove --id edge-1` |
 | Fail a CI check on layout warnings | `node relay.mjs validate orders.relay.json --strict --json` |
 
-Remove connections before you remove a component. Relay rejects changes that leave an unreachable diagram. When you remove an edge, Relay saves the IDs of the remaining edges in that view. Automatic positions stay automatic.
+Remove connections before you remove a component. Relay rejects changes that leave an unreachable diagram. When deleting or renaming an item could change automatic link IDs, Relay saves those IDs in the edited view. Automatic positions stay automatic.
 
 ## Connect an MCP client
 
@@ -96,7 +108,7 @@ Omit the project path to start from a single component with `relay_start`. Omit 
 | --- | --- |
 | Find IDs and choose symbols | `relay_describe`, `relay_symbols` |
 | Build a diagram | `relay_start`, `relay_add`, `relay_connect`, `relay_detail` |
-| Change components or positions | `relay_update`, `relay_unpin`, `relay_layout`, `relay_remove` |
+| Change components or positions | `relay_update`, `relay_rename`, `relay_unpin`, `relay_layout`, `relay_remove` |
 | Check or reverse a change | `relay_inspect`, `relay_undo` |
 | Get editable source or save a file | `relay_project`, `relay_export` |
 

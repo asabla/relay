@@ -4,13 +4,16 @@ import { parseArgs } from "node:util"
 import { render } from "./export.mjs"
 import { search } from "./catalog.mjs"
 import { schema } from "./schema.mjs"
-import { Problem, readProject, findView, describe } from "./project.mjs"
+import { Problem, readProject, inspect, describe } from "./project.mjs"
 import { help, commands, invocation } from "./help.mjs"
 import { starter } from "./templates.mjs"
 import { readSource, outputFormat, protectSource, save } from "./files.mjs"
 
 const json = (value) => JSON.stringify(value, null, 2)
 const options = {
+  name: { type: "string" },
+  via: { type: "string" },
+  target: { type: "string" },
   "output-dir": { type: "string" },
   direction: { type: "string" },
   at: { type: "string" },
@@ -121,19 +124,23 @@ async function execute() {
     const result = edit(source, terms[0], fields, project)
     if (output === undefined) return json(result.source)
     save(output, json(result.source), { force })
-    return machine ? json({ output, issues: result.issues }) : output
+    return machine ? json({ output, issues: result.issues, connection: result.connection }) : output
   }
   if (command === "describe") {
-    const info = describe(project, values.view)
+    const info = describe({ project, source }, values.view, values.target)
     if (values.json) return json(info)
     return [
+      [info.id, info.layout.mode, info.layout.direction].join(" · "),
+      ...(info.target ? ["Selected " + info.target] : []),
       ...info.views.map((v) =>
         [v.id === info.id ? "*" : " ", v.id, v.title, v.nodes + " nodes", v.edges + " links"].join(
           "  ",
         ),
       ),
       ...info.nodes.map((n) =>
-        [n.id, n.label, n.symbol, n.detail && "opens " + n.detail].filter(Boolean).join("\t"),
+        [n.id, n.label, n.symbol, n.at && "at " + n.at.join(","), n.detail && "opens " + n.detail]
+          .filter(Boolean)
+          .join("\t"),
       ),
       ...info.edges.map((e) => [e.id, e.from + " → " + e.to, e.label].filter(Boolean).join("\t")),
     ].join("\n")
@@ -147,12 +154,7 @@ async function execute() {
           (issues.length === 1 ? "" : "s") +
           ". Run relay inspect for details.",
       )
-    const scoped = values.view === undefined ? undefined : findView(project, values.view)
-    const report = {
-      valid: true,
-      diagrams: scoped ? 1 : 1 + project.details.length,
-      issues: scoped ? issues.filter((issue) => issue.diagram === scoped.id) : issues,
-    }
+    const report = { valid: true, ...inspect({ project, issues }, values.view, values.target) }
     if (values.json || (command === "inspect" && !process.stdout.isTTY)) return json(report)
     const warnings = report.issues
     const summary = `Valid project. ${report.diagrams} diagram${report.diagrams === 1 ? "" : "s"}, ${warnings.length} warning${warnings.length === 1 ? "" : "s"}.`

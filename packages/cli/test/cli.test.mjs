@@ -384,3 +384,53 @@ test("detail exports contain only reachable views and diagnostics", () => {
   assert.match(run(["describe", "-", "--view", "absent"], fixture, 1), /order-internals/)
   assert.match(run(["describe", "-"], " ", 1), /empty/)
 })
+test("target scope is local and only explicit pins appear in the inventory", () => {
+  const pinned = run(["edit", "-", "update", "--id", "DB", "--at", "3,2"])
+  const db = JSON.parse(run(["describe", "-", "--target", "DB", "--json"], pinned))
+  assert.deepEqual(
+    db.nodes.map((n) => n.id),
+    ["ORD", "DB"],
+  )
+  assert.deepEqual(db.nodes[1].at, [3, 2])
+  assert.ok(!db.nodes[0].at)
+  assert.equal(db.edges[0].id, "edge-3")
+  const detail = ["--view", "order-internals", "--target", "VAL"]
+  assert.match(run(["render", "-", ...detail]), /<desc>Highlighted VAL\./)
+  const error = JSON.parse(run(["render", "-", "--target", "VAL", "--json"], fixture, 1)).errors[0]
+  assert.equal(error.code, "UNKNOWN_TARGET")
+  assert.ok(error.suggestions.includes("DB"))
+  const crowded = JSON.parse(fixture)
+  crowded.edges = Array.from({ length: 10 }, (_, i) => ({
+    from: "WEB",
+    to: "GW",
+    label: "Request " + i,
+  }))
+  const inspect = (id) =>
+    JSON.parse(run(["inspect", "-", "--target", id], JSON.stringify(crowded))).issues
+  assert.ok(inspect("WEB").length)
+  assert.deepEqual(inspect("DB"), [])
+})
+
+test("renaming and redirecting links preserves IDs and detail references", () => {
+  const change = (args, input = fixture) => run(["edit", "-", ...args.split(" ")], input)
+  const named = change("rename --id ORD --name PAY")
+  const renamed = JSON.parse(named)
+  assert.equal(renamed.nodes[2].detail, "order-internals")
+  assert.equal(renamed.edges[1].to, "PAY")
+  assert.equal(renamed.edges[2].from, "PAY")
+  assert.equal(renamed.edges[3].from, "PAY")
+  const link = change("rename --id edge-1 --name login", named)
+  const updated = JSON.parse(change("update --id login --label HTTP --from GW --to PAY", link))
+  assert.deepEqual(updated.edges[0], { id: "login", label: "HTTP", from: "GW", to: "PAY" })
+  assert.equal(updated.edges[1].id, "edge-2")
+  const extra = JSON.parse(fixture)
+  extra.nodes.push({ id: "edge-1", label: "Extra", symbol: "api" })
+  for (const command of ["rename --id edge-1 --name EXT", "remove --id edge-1"]) {
+    assert.equal(JSON.parse(change(command, JSON.stringify(extra))).edges[0].id, "edge-2")
+  }
+  assert.equal(
+    JSON.parse(change("add --id NEW --label Source --symbol api --to GW --via HTTP")).edges.at(-1)
+      .from,
+    "NEW",
+  )
+})

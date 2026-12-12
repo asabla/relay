@@ -1,5 +1,5 @@
 import { renderSvg } from "@relay/renderer"
-import { findView } from "./project.mjs"
+import { findView, checkTarget } from "./project.mjs"
 
 // Keep only the reachable diagrams so a scoped HTML export cannot expose its siblings.
 function subtree(project, view) {
@@ -12,10 +12,10 @@ function subtree(project, view) {
   included.delete(view)
   return { ...view, details: [...included] }
 }
-function html(project) {
+function html(project, target) {
   // Keep data inert even if a label contains a closing script tag.
   const { $schema, ...diagram } = project
-  const data = JSON.stringify(diagram).replaceAll("<", "\\u003c")
+  const data = JSON.stringify({ ...diagram, target }).replaceAll("<", "\\u003c")
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -24,17 +24,23 @@ body{margin:0;background:${project.theme === "manual" ? "#f5f2e7" : "#101b1e"}}
 main{max-width:1600px;margin:auto}
 noscript svg{display:block;width:100%;height:auto}
 </style></head>
-<body><main><noscript>${renderSvg(diagram, { theme: project.theme })}</noscript></main><script type="application/json" id="project">${data}</script>
+<body><main><noscript>${renderSvg(diagram, { theme: project.theme, target })}</noscript></main><script type="application/json" id="project">${data}</script>
 <script>${RELAY_BROWSER}</script></body></html>`
 }
 
-export function render({ project, issues }, format, { view: id, theme = project.theme } = {}) {
+export function render(
+  { project, issues },
+  format,
+  { view: id, target, theme = project.theme } = {},
+) {
   const view = findView(project, id)
+  checkTarget(view, target)
   const output = format === "html" ? subtree(project, view) : view
   const included = new Set([view.id])
   if (format === "html") for (const detail of output.details) included.add(detail.id)
   return {
-    content: format === "html" ? html({ ...output, theme }) : renderSvg(view, { theme }),
+    content:
+      format === "html" ? html({ ...output, theme }, target) : renderSvg(view, { theme, target }),
     issues: issues.filter((issue) => included.has(issue.diagram)),
   }
 }

@@ -118,13 +118,15 @@ export const platform = {
     board("M37 39H83L92 58H28Z") +
     top("M15 58H45L51 67H69L75 58H105V80H15Z") +
     trace("M60 10V50L48 38M60 50L72 38M51 74H69"),
-  dedup: ({ box, trace }) =>
-    box(10, 34, 31, 43, "side", 2) +
-    box(17, 26, 31, 43, "top", 2) +
-    box(24, 18, 31, 43, "board", 2) +
-    box(80, 26, 31, 43, "board", 2) +
-    trace("M32 31H47M32 39H47M32 47H41M88 39H103M88 47H103M88 55H97", 2.5) +
-    trace("M58 47H74L67 40M74 47L67 54"),
+  dedup: ({ box, trace, detail }) =>
+    box(13, 14, 29, 38, "side", 2) +
+    box(19, 21, 29, 38, "top", 2) +
+    box(25, 28, 29, 38, "board", 2) +
+    trace("M32 40H47M32 48H41", 2.5) +
+    box(82, 28, 29, 38, "board", 2) +
+    trace("M89 40H104M89 48H98", 2.5) +
+    trace("M60 47H76M69 40L76 47L69 54") +
+    detail("M14 76H54M82 76H111"),
   partition: ({ box, line, trace, lamp }) =>
     box(13, 39, 18, 18, "top", 3) +
     line("M31 48H62M45 48V23H62M45 48V73H62") +
@@ -143,18 +145,19 @@ export const platform = {
     trace("M20 31L25 36L34 25M53 19L58 24L67 13M86 31L91 36L100 25", 3.5) +
     detail("M34 73H46M74 73H86"),
   backoff: ({ line, detail, node, trace }) =>
-    line("M14 62H106M18 57V67M33 57V67M58 57V67M102 57V67") +
-    detail("M18 50V40M33 50V40M58 50V40M102 50V40") +
-    node(18, 32, 6) +
-    node(33, 32, 6) +
-    node(58, 32, 6) +
-    node(102, 32, 6) +
-    trace("M21 77H99L90 69M99 77L90 85", 3),
-  mirror: ({ trace, node, box }) =>
-    trace("M13 30H102L93 21M102 30L93 39M42 30L68 66H102L93 57M102 66L93 75") +
-    node(14, 30) +
-    node(42, 30, 6) +
-    box(66, 19, 14, 22, "side", 1) +
-    box(66, 55, 14, 22, "side", 1) +
-    trace("M71 26H75M71 32H75M71 62H75M71 68H75", 2),
+    line("M12 68H108M17 61V75M30 61V75M55 61V75M103 61V75") +
+    detail("M17 53V68M30 44V68M55 34V68M103 21V68") +
+    node(17, 52, 5) +
+    node(30, 44, 5) +
+    node(55, 34, 6) +
+    node(103, 21, 7) +
+    trace("M23 49L24 48M36 42L47 37M63 32L94 24", 3),
+  mirror: ({ line, trace, node, box, lamp }) =>
+    line("M26 30H85M48 30V67H85") +
+    trace("M75 22L83 30L75 38M75 59L83 67L75 75") +
+    node(19, 30, 9) +
+    box(86, 17, 24, 26, "top", 2) +
+    box(86, 54, 24, 26, "side", 2) +
+    trace("M93 25H103M93 33H99M93 62H103M93 70H99", 2.5) +
+    lamp(48, 30, 4),
 } satisfies Drawings

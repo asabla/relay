@@ -597,3 +597,40 @@ test("inspect the latest observation and follow a connection by keyboard", async
   assert.equal(await focus(), "DC-A")
   assert.equal(await host.locator("[data-node][aria-pressed=true]").count(), 0)
 })
+test("parallel protocols, loops and selection cleanup remain unambiguous", async (t) => {
+  const page = await open(t)
+  await page.evaluate(async () => {
+    const { mount } = await import("@relay/renderer/browser")
+    const { station } = await import("/station.mjs")
+    const host = document.createElement("main")
+    host.id = "fixture"
+    document.body.prepend(host)
+    const edge = station.edges[0]
+    const display = mount(
+      host,
+      {
+        ...station,
+        edges: [
+          edge,
+          { ...edge, id: "backup" },
+          { id: "loop", from: edge.from, to: edge.from, label: "Retry" },
+        ],
+      },
+      { showNavigator: true },
+    )
+    display.select(edge.from)
+  })
+  const host = page.locator("#fixture")
+  const buttons = host.locator("[data-related] button")
+  assert.equal(await buttons.filter({ hasText: "Loop · Retry" }).count(), 1)
+  assert.equal(await buttons.filter({ hasText: "UDP · link" }).count(), 1)
+  await buttons.filter({ hasText: "UDP · backup" }).click()
+  assert.equal(await host.locator("[data-edge][data-connected]").count(), 1)
+  assert.equal(await host.locator("[data-node][data-connected]").count(), 2)
+  assert.equal(
+    await host.locator("[data-edge][aria-pressed=true]").getAttribute("data-edge"),
+    "backup",
+  )
+  await host.getByRole("button", { name: "Clear selection" }).click()
+  assert.equal(await host.locator("[data-connected]").count(), 0)
+})

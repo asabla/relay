@@ -47,14 +47,15 @@ export const commands = {
     example: "init --template microservices -o checkout.relay.json",
   },
   render: {
-    options: ["output", "force", "theme", "format", "view"],
+    options: ["output", "force", "theme", "format", "view", "target"],
     usage:
-      "render <file> [-o file] [--view id] [--format svg|html] [--theme mission-control|manual]",
+      "render <file> [-o file] [--view id] [--target id] [--format svg|html] [--theme mission-control|manual]",
     description: "Export a documentation SVG or interactive offline HTML.",
     notes: [
       input,
       write,
       "The .svg or .html extension sets the format. Without an output path, stdout defaults to SVG.",
+      "Use --target to highlight a component or link. Other items remain visible.",
       "Use --view to start at a detail diagram. SVG contains only this view. --theme overrides the project theme.",
     ],
     example: "render architecture.relay.json -o architecture.html",
@@ -85,13 +86,17 @@ export const commands = {
       ),
     ],
     example:
-      "edit architecture.relay.json add --id PAY --symbol api --label Payments -o payments.relay.json",
+      "edit architecture.relay.json add --id PAY --symbol api --label Payments --to DB --via SQL -o payments.relay.json",
   },
   describe: {
-    options: ["view"],
-    usage: "describe <file> [--view id]",
+    options: ["view", "target"],
+    usage: "describe <file> [--view id] [--target id]",
     description: "List views, components and connections.",
-    notes: [input, "Use --view to inspect one diagram. Automatic edge IDs are included."],
+    notes: [
+      input,
+      "Use --view to inspect one diagram. Automatic edge IDs are included.",
+      "Use --target for a component and its direct connections or a link and its endpoints.",
+    ],
     example: "describe architecture.relay.json --json",
   },
   validate: {
@@ -105,11 +110,12 @@ export const commands = {
     example: "validate architecture.relay.json --json",
   },
   inspect: {
-    options: ["view"],
-    usage: "inspect <file> [--view id]",
+    options: ["view", "target"],
+    usage: "inspect <file> [--view id] [--target id]",
     description: "Locate crossing edges and crowded labels.",
     notes: [
       input,
+      "Use --target to check one link or the connections of one component.",
       "Each warning identifies the diagram and affected edges. Try changing the node order or pinning a position.",
     ],
     example: "inspect architecture.relay.json",

@@ -1,4 +1,4 @@
-import { Problem, readProject, describe, findView } from "./project.mjs"
+import { Problem, readProject, describe, findView, inspect } from "./project.mjs"
 import { render } from "./export.mjs"
 import { statSync } from "node:fs"
 import { join } from "node:path"
@@ -52,7 +52,10 @@ export function session(source, outputDir) {
   )
   const text = { type: "string", pattern: "\\S" }
   const hints = {
+    name: "Replacement component or link ID.",
+    via: "Protocol or action for the new link.",
     view: "Target diagram ID. Defaults to the overview.",
+    target: "Component or link ID in the selected diagram.",
     id: "Stable ID in the selected diagram.",
     symbol: "Built-in symbol ID from relay_symbols.",
     parent: "ID of the component that opens the detail.",
@@ -82,24 +85,24 @@ export function session(source, outputDir) {
   }
   tool(
     "describe",
-    "List all view IDs and the components and connections in one view.",
+    "List diagram IDs and inspect a view. Supply target for one component and its direct connections or one link and its endpoints.",
     [],
-    { view: text },
-    ({ view }) => describe(opened().project, view),
+    fields(["view", "target"]),
+    ({ view, target }) => describe(opened(), view, target),
   )
   if (outputDir)
     tool(
       "export",
-      "Save a new file in the enabled directory. Use a simple name without extension. JSON saves the entire project.",
+      "Save a new file in the enabled directory. Use a simple name without extension. JSON saves the entire project. SVG and HTML highlight the optional target in its diagram.",
       ["name", "format"],
       {
         name: { ...text, pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$" },
         format: { type: "string", enum: ["json", "svg", "html"] },
         theme: { type: "string", enum: ["manual", "mission-control"] },
-        view: text,
+        ...fields(["view", "target"]),
         revision: guard,
       },
-      ({ name, format, view, theme, revision: expected }) => {
+      ({ name, format, view, theme, target, revision: expected }) => {
         check(expected)
         if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(name))
           throw new Problem(
@@ -107,14 +110,14 @@ export function session(source, outputDir) {
             "Use a simple filename stem without a path or extension.",
             "name",
           )
-        if (format === "json" && (theme || view))
-          throw new Problem("ARGUMENT", "Use view or theme only with SVG and HTML.")
+        if (format === "json" && (theme || view || target))
+          throw new Problem("ARGUMENT", "Use view, target or theme only with SVG and HTML.")
         const file = name + (format === "json" ? ".relay.json" : "." + format)
         const state = opened()
         const { content, issues } =
           format === "json"
             ? { content: JSON.stringify(state.source, null, 2), issues: state.issues }
-            : render(state, format, { view, theme })
+            : render(state, format, { view, theme, target })
         try {
           save(join(outputDir, file), content)
         } catch (error) {
@@ -141,16 +144,10 @@ export function session(source, outputDir) {
   )
   tool(
     "inspect",
-    "Check the project for layout problems. Omit view for all diagrams.",
+    "Check for layout problems. Use target for the selected link or a component’s connections. Omit both fields for all diagrams.",
     [],
-    { view: text },
-    ({ view }) => {
-      const { project, issues } = opened()
-      if (view !== undefined) findView(project, view)
-      return {
-        issues: view === undefined ? issues : issues.filter((item) => item.diagram === view),
-      }
-    },
+    fields(["view", "target"]),
+    ({ view, target }) => inspect(opened(), view, target),
   )
   tool(
     "project",
@@ -183,7 +180,8 @@ export function session(source, outputDir) {
         return {
           ...commit(candidate),
           view: view.id,
-          id: name === "connect" ? view.edges.at(-1).id : args.id,
+          id: name === "connect" ? candidate.connection : name === "rename" ? args.name : args.id,
+          ...(name === "add" && candidate.connection ? { connection: candidate.connection } : {}),
         }
       },
     )

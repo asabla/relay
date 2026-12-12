@@ -1,5 +1,5 @@
 import { defineDiagram, DiagramError, type Diagram } from "@relay/core"
-import { renderSvg, diagramCounts, type RenderOptions } from "./svg.js"
+import { renderSvg, diagramCounts, type RenderOptions, type SvgOptions } from "./svg.js"
 import type { Binding, Sample, Source } from "./telemetry.js"
 import { themes } from "./themes.js"
 import { createView, type View } from "./view.js"
@@ -26,8 +26,8 @@ export interface Display {
   /** Diagram IDs in order from the root to the current view. */
   readonly path: readonly string[]
   readonly selected: string | null
-  /** Static SVG for the current view, without selection, animations or measurements. */
-  exportSvg(options?: RenderOptions): string
+  /** Export static artwork without live readings. Supply a target to highlight a component or link. */
+  exportSvg(options?: SvgOptions): string
   /** Scroll the current view horizontally to a node or edge. Defaults to the selection. */
   center(target?: string): boolean
   /** Cancel connection highlights without cancelling navigation. */
@@ -80,6 +80,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       bindings,
       hasDetail: (id) => linked.has(id),
       enter: open,
+      ...(options.showNavigator ? { saveTarget: download } : {}),
       onSelect: (id) => onSelect?.(id, diagram.id),
     })
     views.set(diagram.id, view)
@@ -122,6 +123,16 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   const fit = doc.createElement("button")
   const save = doc.createElement("button")
   let observer: ResizeObserver | undefined
+  function download(target?: string) {
+    const link = doc.createElement("a")
+    const svg = display.exportSvg(target === undefined ? {} : { target })
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }))
+    const name = target === undefined ? active.diagram.id : active.diagram.id + "-" + target
+    link.href = url
+    link.download = (name.replace(/[^a-zA-Z0-9_-]+/g, "-") || "diagram") + ".svg"
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
   function updateFit() {
     fit.hidden =
       !active.root.hasAttribute("data-fit") &&
@@ -129,29 +140,20 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   }
   if (options.showNavigator) {
     observer = new ResizeObserver(updateFit)
-    picker.setAttribute("aria-label", "Find component")
+    picker.setAttribute("aria-label", "Find component or link")
     fit.type = "button"
     fit.textContent = "Fit"
     fit.setAttribute("aria-label", "Fit diagram to width")
     fit.setAttribute("aria-pressed", "false")
     fit.title = "Fit diagram to width"
-    const style = `border:1px solid ${palette.muted};border-radius:2px;background:${palette.board};color:${palette.text};font:600 12px Arial,sans-serif;cursor:pointer;min-height:32px;padding:4px 8px`
-    picker.style.cssText = style + ";max-width:155px"
+    const style = `border:1px solid ${palette.muted};border-radius:2px;background:${palette.board};color:${palette.text};font:600 12px Arial,sans-serif;cursor:pointer;min-height:36px;padding:4px 8px`
+    picker.style.cssText = style + ";max-width:min(100%,196px);min-width:0"
     fit.style.cssText = style
     save.style.cssText = style
     save.type = "button"
     save.textContent = "Save SVG"
     save.title = "Save this diagram without live readings"
-    save.onclick = () => {
-      const link = doc.createElement("a")
-      const url = URL.createObjectURL(
-        new Blob([display.exportSvg()], { type: "image/svg+xml;charset=utf-8" }),
-      )
-      link.href = url
-      link.download = (active.diagram.id.replace(/[^a-zA-Z0-9_-]+/g, "-") || "diagram") + ".svg"
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(url), 1000)
-    }
+    save.onclick = () => download()
     picker.onchange = () => {
       const id = picker.value
       picker.selectedIndex = 0
@@ -189,14 +191,29 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     nav.append(title)
     if (options.showNavigator) {
       const placeholder = doc.createElement("option")
-      placeholder.textContent = "Find component"
+      placeholder.textContent = "Find component or link"
       placeholder.value = ""
-      picker.replaceChildren(placeholder)
+      const components = doc.createElement("optgroup")
+      components.label = "Components"
+      picker.replaceChildren(placeholder, components)
       for (const node of view.diagram.nodes) {
         const option = doc.createElement("option")
         option.value = node.id
         option.textContent = node.label + " · " + node.id
-        picker.append(option)
+        components.append(option)
+      }
+      if (view.diagram.edges.length) {
+        const connections = doc.createElement("optgroup")
+        connections.label = "Connections"
+        for (const edge of view.diagram.edges) {
+          const option = doc.createElement("option")
+          option.value = edge.id
+          option.textContent = [edge.from + " → " + edge.to, edge.label, edge.id]
+            .filter(Boolean)
+            .join(" · ")
+          connections.append(option)
+        }
+        picker.append(connections)
       }
       active.fitWidth(fit.getAttribute("aria-pressed") === "true")
       observer?.disconnect()
@@ -239,7 +256,8 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     const { view, node, scroll } = stack[index]!
     stack.length = index
     show(view)
-    view.viewport.scrollLeft = scroll
+    if (view.root.hasAttribute("data-fit")) view.viewport.scrollLeft = 0
+    else view.viewport.scrollLeft = scroll
     const control = view.controls.get(node)!
     control.focus({ preventScroll: true })
     const box = control.getBoundingClientRect()
@@ -262,7 +280,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       return [...stack.map(({ view }) => view.diagram.id), active.diagram.id]
     },
     exportSvg(options = {}) {
-      return renderSvg(active.diagram, { theme: options.theme ?? theme })
+      return renderSvg(active.diagram, { ...options, theme: options.theme ?? theme })
     },
     center(target) {
       return active.center(target)

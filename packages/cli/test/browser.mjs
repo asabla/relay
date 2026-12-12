@@ -26,7 +26,15 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
   const html = join(dir, "checkout.html")
   execFileSync(
     process.execPath,
-    [fileURLToPath(new URL("../dist/relay.mjs", import.meta.url)), "render", "-", "--output", html],
+    [
+      fileURLToPath(new URL("../dist/relay.mjs", import.meta.url)),
+      "render",
+      "-",
+      "--target",
+      "edge-3",
+      "--output",
+      html,
+    ],
     { input: JSON.stringify(project), cwd: dir },
   )
   await page.goto(pathToFileURL(html).href)
@@ -36,6 +44,15 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
     await page.locator('[data-node="WEB"] text').first().textContent(),
     project.nodes[0].label,
   )
+  assert.equal(
+    await page.locator("[data-edge][aria-pressed=true]").getAttribute("data-edge"),
+    "edge-3",
+  )
+  const marked = page.waitForEvent("download")
+  await page.getByRole("button", { name: "Save highlighted SVG" }).click()
+  const highlighted = await marked
+  assert.equal(highlighted.suggestedFilename(), "checkout-edge-3.svg")
+  assert.match(readFileSync(await highlighted.path(), "utf8"), /<desc>Highlighted edge-3/)
   await page.locator('[data-node="ORD"]').click()
   assert.equal(await page.locator("svg").getAttribute("data-diagram"), "order-internals")
   const download = page.waitForEvent("download")
@@ -49,6 +66,7 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
   assert.equal(await page.locator("svg").getAttribute("data-diagram"), "checkout")
   const staticPage = await browser.newPage({ offline: true, javaScriptEnabled: false })
   await staticPage.goto(pathToFileURL(html).href)
+  assert.match(await staticPage.locator("svg desc").textContent(), /^Highlighted edge-3/)
   assert.equal(await staticPage.locator("svg").getAttribute("data-diagram"), "checkout")
   assert.equal(
     await staticPage.locator('[data-node="WEB"] text').first().textContent(),

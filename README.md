@@ -22,7 +22,7 @@ npm run relay -- init --template microservices
 npm run relay -- render architecture.relay.json -o architecture.html
 ```
 
-Open `architecture.html` in a browser. Select **Order service** to see how a request moves through the validator and transaction worker. Select **Checkout platform** to return.
+Open `architecture.html` in a browser. Use **Find component or link** to inspect **Order service** and see the calls to the database and broker. Select **Open detail** to see how a request moves through the validator and transaction worker. Select **Checkout platform** to return.
 
 ### Modify the map and export an image
 
@@ -36,7 +36,7 @@ npm run relay -- render orders.relay.json -o architecture.html --force
 npm run relay -- render orders.relay.json -o architecture.svg --theme manual
 ```
 
-Refresh the HTML file to see **Orders DB**. The SVG contains the overview. Embed it with `![Checkout platform](architecture.svg)` in Markdown. Keep `orders.relay.json` for later edits. To export a single service, add `--view order-internals` to the render command. Use `--force` only when replacing an existing export.
+Refresh the HTML file to see **Orders DB**. The SVG contains the overview. Embed it with `![Checkout platform](architecture.svg)` in Markdown. Keep `orders.relay.json` for later edits. To export a single service, add `--view order-internals` to the render command. To highlight its validator, also add `--target VAL`. Use `--force` only when replacing an existing export.
 
 For a new project, run `npm run relay -- init --interactive` and choose a different file name. Use [the CLI guide](packages/cli) for templates, editor completion and troubleshooting.
 

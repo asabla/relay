@@ -18,12 +18,13 @@ For a project with an `inside` diagram and a `JOB` component, make the following
 
 | Tool | Arguments |
 | --- | --- |
-| `relay_describe` | `{"view":"inside"}` |
-| `relay_add` | `{"view":"inside","id":"Q","label":"Work queue","symbol":"queue","revision":1}` |
-| `relay_connect` | `{"view":"inside","from":"JOB","to":"Q","label":"Publish","revision":2}` |
+| `relay_describe` | `{"view":"inside","target":"JOB"}` |
+| `relay_add` | `{"view":"inside","id":"Q","label":"Work queue","symbol":"queue","from":"JOB","via":"Publish","revision":1}` |
 | `relay_inspect` | `{}` |
-| `relay_export` | `{"name":"queued","format":"json","revision":3}` |
-| `relay_export` | `{"name":"queued","format":"html","revision":3}` |
+| `relay_export` | `{"name":"queued","format":"json","revision":2}` |
+| `relay_export` | `{"name":"queued","format":"html","revision":2}` |
+
+Use `relay_add` with either an existing sender (`from`) or an existing receiver (`to`). The result includes the new link ID in `connection`. Use `relay_connect` for two existing components. Use `relay_rename` to change an ID and `relay_update` to change a label or redirect a link. A targeted SVG or HTML export highlights the selection. It still includes the rest of the chosen view.
 
 Failed edits leave the current revision intact. After a conflict, read the current view again. Use `relay_undo` once to reverse the most recent successful edit. It does not remove exports. Use `relay_project` only when you need the full editable source. If file export is disabled, save this source with the harness before closing the session.
 

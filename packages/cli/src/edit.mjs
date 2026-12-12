@@ -1,6 +1,11 @@
 import { Problem, findView, readProject } from "./project.mjs"
 
 export const actions = {
+  rename: {
+    description: "Replace an ID in this view and keep its connections.",
+    required: ["id", "name"],
+    optional: [],
+  },
   layout: {
     description: "Set horizontal or vertical automatic placement.",
     required: ["direction"],
@@ -23,9 +28,10 @@ export const actions = {
     optional: ["description"],
   },
   update: {
-    description: "Change a component without changing its ID.",
+    description:
+      "Change component fields or the label and endpoints of a link. The ID stays the same.",
     required: ["id"],
-    optional: ["label", "symbol", "description", "at"],
+    optional: ["label", "symbol", "description", "at", "from", "to"],
   },
   connect: {
     description: "Connect components in flow order.",
@@ -33,9 +39,10 @@ export const actions = {
     optional: ["id", "label"],
   },
   add: {
-    description: "Add a component.",
+    description:
+      "Add a component. Use from for an existing sender or to for an existing receiver. Use via for the link label.",
     required: ["id", "label", "symbol"],
-    optional: ["description", "at"],
+    optional: ["description", "at", "from", "to", "via"],
   },
 }
 
@@ -73,11 +80,34 @@ export function edit(source, action, args, resolved) {
   if (
     (action === "add" || action === "connect") &&
     fields.id !== undefined &&
-    before.edges.some((e) => e.id === fields.id)
+    [...before.nodes, ...before.edges].some((item) => item.id === fields.id)
   ) {
-    throw new Problem("DUPLICATE_ID", "A connection already uses this ID.", "id")
+    throw new Problem("DUPLICATE_ID", "This view already contains that ID.", "id")
+  }
+  // Removing or renaming an ID can free a number in the edge-N sequence.
+  function preserveEdgeIds() {
+    view.edges.forEach((item, i) => (item.id = before.edges[i].id))
   }
   switch (action) {
+    case "rename": {
+      const { id, name } = fields
+      if ([...before.nodes, ...before.edges].some((item) => item.id === name))
+        throw new Problem("DUPLICATE_ID", "Choose a new ID in this view.", "name")
+      const index = before.edges.findIndex((edge) => edge.id === id)
+      if (index !== -1) {
+        preserveEdgeIds()
+        view.edges[index].id = name
+        break
+      }
+      const item = node(id)
+      if (/^edge-[1-9]\d*$/.test(id)) preserveEdgeIds()
+      item.id = name
+      for (const edge of view.edges) {
+        if (edge.from === id) edge.from = name
+        if (edge.to === id) edge.to = name
+      }
+      break
+    }
     case "layout":
       view.layout = { ...view.layout, direction: fields.direction }
       break
@@ -88,15 +118,21 @@ export function edit(source, action, args, resolved) {
       const { id } = fields
       const index = view.nodes.findIndex((n) => n.id === id)
       if (index !== -1) {
-        if (view.edges.some((e) => e.from === id || e.to === id))
-          throw new Problem("CONNECTED", "Remove the attached connections first.", "id")
+        const attached = before.edges.filter((edge) => edge.from === id || edge.to === id)
+        if (attached.length)
+          throw new Problem(
+            "CONNECTED",
+            "Remove or redirect these connections first.",
+            "id",
+            attached.map((edge) => edge.id),
+          )
+        if (/^edge-[1-9]\d*$/.test(id)) preserveEdgeIds()
         view.nodes.splice(index, 1)
       } else {
         const edge = before.edges.findIndex((e) => e.id === id)
         if (edge === -1)
           throw new Problem("UNKNOWN_TARGET", "Run relay describe to list IDs.", "id")
-        // Keep surviving IDs stable when the next auto ID would otherwise be reused.
-        view.edges.forEach((item, i) => (item.id = before.edges[i].id))
+        preserveEdgeIds()
         view.edges.splice(edge, 1)
       }
       break
@@ -115,16 +151,47 @@ export function edit(source, action, args, resolved) {
       next.details.push({ id: diagram, title, nodes: [first], edges: [] })
       break
     }
-    case "update":
+    case "update": {
       if (Object.keys(fields).length === 1) throw new Problem("USAGE", "Supply a field to update.")
-      Object.assign(node(fields.id), fields)
+      const { id, ...changes } = fields
+      const index = before.edges.findIndex((edge) => edge.id === id)
+      if (index < 0) {
+        for (const key of ["from", "to"])
+          if (changes[key] !== undefined)
+            throw new Problem("ARGUMENT", "Choose a connection ID to change endpoints.", key)
+        Object.assign(node(id), changes)
+      } else {
+        for (const key of Object.keys(changes)) {
+          if (key === "from" || key === "to") node(changes[key], key)
+          else if (key !== "label")
+            throw new Problem("ARGUMENT", "A link accepts only label, from and to.", key)
+        }
+        Object.assign(view.edges[index], changes)
+      }
       break
+    }
     case "connect":
+      node(fields.from, "from")
+      node(fields.to, "to")
       view.edges.push(fields)
       break
-    case "add":
-      view.nodes.push(fields)
+    case "add": {
+      const { from, to, via, ...item } = fields
+      if (via !== undefined && from === undefined && to === undefined)
+        throw new Problem("ARGUMENT", "Specify a sender or receiver for the link.", "via")
+      const link = via === undefined ? {} : { label: via }
+      if (from !== undefined && to !== undefined)
+        throw new Problem("ARGUMENT", "Choose either from or to for one new connection.")
+      if (from !== undefined) node(from, "from")
+      if (to !== undefined) node(to, "to")
+      view.nodes.push(item)
+      if (from !== undefined) view.edges.push({ from, to: item.id, ...link })
+      if (to !== undefined) view.edges.push({ from: item.id, to, ...link })
       break
+    }
   }
-  return { source: next, ...readProject(next) }
+  const result = readProject(next)
+  const added = view.edges.length > before.edges.length
+  const connection = added ? findView(result.project, target).edges.at(-1).id : undefined
+  return { source: next, ...result, connection }
 }

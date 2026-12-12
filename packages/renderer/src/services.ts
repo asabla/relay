@@ -42,13 +42,11 @@ export const services = {
     box(87, 68, 24, 20, "side", 2) +
     trace("M93 18H105M93 48H105M93 78H105", 2.5) +
     node(51, 48, 6),
-  retry: ({ line, box, board, trace }) =>
-    line("M10 48H30M90 48H110") +
-    box(37, 29, 46, 38, "side") +
-    board("M43 35H77V61H43Z") +
-    trace("M51 41L58 48L51 55M63 55H71") +
+  retry: ({ side, trace }) =>
+    side("M42 28H78V68H42Z") +
+    trace("M52 40L68 48L52 56Z") +
     trace(
-      "M21 39A40 40 0 0 1 92 25L79 24M92 25L94 12M99 57A40 40 0 0 1 28 71L41 72M28 71L26 84",
+      "M24 46A36 36 0 0 1 85 22L92 29M92 14V29H77M96 50A36 36 0 0 1 35 74L28 67M28 82V67H43",
       3.5,
     ),
   deadletter: ({ side, top, line, board, trace }) =>
@@ -107,14 +105,15 @@ export const services = {
     node(60, 77, 6) +
     node(24, 64, 6) +
     node(96, 64, 6),
-  workflow: ({ line, box, side, trace, lamp }) =>
-    line("M20 18V48H43M77 48H101V18M101 48V78") +
-    box(7, 8, 26, 20, "side") +
-    side("M40 48L60 28L80 48L60 68Z") +
-    box(87, 8, 26, 20, "side") +
-    box(87, 68, 26, 20, "side") +
-    trace("M11 48H38L32 42M38 48L32 54M95 36L101 30L107 36M95 60L101 66L107 60", 2.5) +
-    lamp(60, 48, 5),
+  workflow: ({ box, line, board, trace, lamp }) =>
+    box(10, 38, 22, 20, "top", 3) +
+    line("M32 48H43M59 32V20H85M59 64V76H85") +
+    board("M43 48L59 32L75 48L59 64Z") +
+    trace("M77 14L84 20L77 26M77 70L84 76L77 82") +
+    box(86, 10, 23, 20, "top", 3) +
+    box(86, 66, 23, 20, "side", 3) +
+    trace("M92 19L96 23L103 16M93 72L102 81M102 72L93 81", 2.5) +
+    lamp(59, 48, 4),
   search: ({ side, disc, trace, detail }) =>
     side("M68 58L76 50L101 74L93 82Z") +
     disc(51, 39, 26, "side") +

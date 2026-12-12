@@ -2,10 +2,14 @@ import type { Drawings } from "./drawing.js"
 
 export const signals = {
   // Telemetry
-  profiles: ({ side, trace }) =>
-    side(
-      "M16 71H104V82H16ZM16 55H68V66H16ZM74 55H104V66H74ZM16 39H38V50H16ZM44 39H68V50H44ZM74 39H88V50H74ZM44 23H68V34H44ZM44 8H56V18H44Z",
-    ) + trace("M22 76H97M22 60H62M80 60H98M50 44H62M50 28H62", 3),
+  profiles: ({ box, trace }) =>
+    box(13, 68, 94, 14, "top", 2) +
+    box(13, 50, 58, 14, "side", 2) +
+    box(75, 50, 32, 14, "side", 2) +
+    box(13, 32, 22, 14, "board", 2) +
+    box(39, 32, 32, 14, "top", 2) +
+    box(39, 14, 19, 14, "top", 2) +
+    trace("M20 75H99M20 57H63M46 39H64M46 21H51", 4),
   alert: ({ base, disc, top, side, detail, trace, lamp }) =>
     base() +
     disc(60, 68, 9, "side") +
@@ -118,15 +122,15 @@ export const signals = {
     trace("M47 48H56L64 40M56 40H64V48", 2.5) +
     node(14, 48, 7) +
     detail("M53 16H59M53 80H59"),
-  pipeline: ({ side, board, box, trace, lamp }) =>
-    side("M14 34H106V62H14Z") +
-    board("M14 39H106V57H14Z") +
-    box(10, 27, 10, 42, "top", 1) +
-    box(100, 27, 10, 42, "top", 1) +
-    box(52, 27, 16, 42, "top", 1) +
-    trace("M27 48H44L38 42M44 48L38 54M75 48H92L86 42M92 48L86 54", 2.5) +
-    lamp(60, 35, 2) +
-    lamp(60, 61, 2),
+  pipeline: ({ line, box, trace, lamp }) =>
+    line("M18 26V15H102V26M18 71V82H102V71") +
+    box(9, 33, 23, 30, "top", 3) +
+    box(49, 33, 23, 30, "side", 3) +
+    box(89, 33, 23, 30, "top", 3) +
+    trace("M32 48H47M41 42L47 48L41 54M72 48H87M81 42L87 48L81 54") +
+    lamp(20, 48, 4) +
+    lamp(60, 48, 4) +
+    lamp(100, 48, 4),
   metrics: ({ line, detail, box, trace, node }) =>
     line("M14 13V80H107") +
     detail("M23 46H101M23 23H101") +

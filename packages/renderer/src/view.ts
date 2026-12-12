@@ -1,5 +1,6 @@
 import type { Diagram } from "@relay/core"
-import { draw, type RenderOptions } from "./svg.js"
+import { cornerPath, draw, type RenderOptions } from "./svg.js"
+import { neighborhood } from "./focus.js"
 import { textWidth } from "./layout.js"
 import { themes } from "./themes.js"
 import { createTelemetry, type Binding, type Reading } from "./telemetry.js"
@@ -7,6 +8,7 @@ import { createTelemetry, type Binding, type Reading } from "./telemetry.js"
 interface ViewOptions extends RenderOptions {
   readonly bindings?: readonly Binding[]
   readonly onSelect: (target: string | null) => void
+  readonly saveTarget?: (id: string) => void
   readonly enter: (node: string) => boolean
   readonly hasDetail: (node: string) => boolean
 }
@@ -90,6 +92,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     }
     [data-relay] [data-node]:is(:hover,[aria-pressed=true]) > rect { opacity:1 }
     [data-relay] [data-node]:is([aria-pressed=true],[data-state=warning]) > [data-corners] { opacity:1 }
+    [data-relay] [data-node][data-connected] > [data-corners] {opacity:1;stroke:var(--relay-focus);stroke-width:1.75}
     [data-relay] [data-node][data-state=warning] > [data-corners] { stroke:var(--relay-warning) }
     [data-relay] [data-limit] { color:var(--relay-muted);margin-inline-start:.6em }
     [data-relay] [data-scale]:not([hidden]) {
@@ -106,7 +109,12 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       content:attr(data-max);position:absolute;right:0;top:8px;
       font:11px monospace;letter-spacing:0;text-transform:none;color:var(--relay-muted)
     }
+    [data-relay] [data-edge][data-connected] {fill:var(--relay-focus)}
+    [data-relay] [data-edge][data-connected] > rect {stroke:var(--relay-focus)}
+    [data-relay] [data-edge][data-connected] > path:nth-of-type(2) {stroke:var(--relay-focus);stroke-width:3}
     [data-relay] [data-edge]:is(:hover,[aria-pressed=true]) > path:nth-of-type(2) { stroke-width:4 }
+    [data-relay] [data-edge][aria-pressed=true] > rect {stroke-width:3}
+    [data-relay] [data-edge][aria-pressed=true] > path:first-of-type {stroke-width:9}
   `
   panel.style.cssText = `border-top:1px solid ${color.grid};background:${color.header};padding:14px 20px;overflow-wrap:anywhere`
   panel.setAttribute("aria-label", "Selection")
@@ -236,7 +244,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     button.type = "button"
     button.style.cssText = `border:1px solid ${color.muted};border-radius:3px;color:${color.trace};background:${color.board};padding:6px 10px;min-height:36px;font:600 13px/1.4 Arial,sans-serif;cursor:pointer;max-width:100%;overflow-wrap:anywhere;white-space:normal`
     button.onclick = () => {
-      if (!disposed && button.parentNode === links) run()
+      if (!disposed && root.parentNode && button.parentNode === links) run()
     }
     links.append(button)
     return button
@@ -248,30 +256,56 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       center(id)
     })
   }
+  const highlighted = new Set<SVGGElement>()
+  function highlight(id: string) {
+    const group = controls.get(id)!
+    group.dataset.connected = ""
+    highlighted.add(group)
+  }
   function related(id: string) {
     if (options.hasDetail(id)) {
       const open = action("Open detail", () => options.enter(id))
       open.style.background = color.trace
       open.style.color = color.board
     }
-    for (const edge of diagram.edges) {
+    const neighbors = neighborhood(diagram, id)
+    for (const node of neighbors.nodes) if (node.id !== id) highlight(node.id)
+    const captions = new Map<string, number>()
+    function caption(edge: Diagram["edges"][number]) {
+      const label = edge.label ?? edge.id
+      if (edge.from === edge.to) return "Loop · " + label
+      return (
+        (edge.from === id ? "To " + names.get(edge.to) : "From " + names.get(edge.from)) +
+        " · " +
+        label
+      )
+    }
+    for (const edge of neighbors.edges) {
+      const key = caption(edge)
+      captions.set(key, (captions.get(key) ?? 0) + 1)
+    }
+    for (const edge of neighbors.edges) {
+      highlight(edge.id)
       if (edge.id === id) {
         follow("From " + names.get(edge.from) + " · " + edge.from, edge.from)
         follow("To " + names.get(edge.to) + " · " + edge.to, edge.to)
         return
       }
-      if (edge.from === id)
-        follow("To " + names.get(edge.to) + " · " + (edge.label ?? edge.id), edge.id)
-      if (edge.to === id)
-        follow("From " + names.get(edge.from) + " · " + (edge.label ?? edge.id), edge.id)
+      const key = caption(edge)
+      follow(captions.get(key)! > 1 ? key + " · " + edge.id : key, edge.id)
     }
   }
   function inspect() {
+    for (const group of highlighted) delete group.dataset.connected
+    highlighted.clear()
     rows.clear()
     details.replaceChildren()
     links.replaceChildren()
     if (selected !== null) {
       related(selected)
+      const target = selected
+      const { saveTarget } = options
+      if (saveTarget) action("Save highlighted SVG", () => saveTarget(target))
       const clear = action("Clear selection", clearSelection)
       clear.style.color = color.muted
       clear.style.borderColor = "transparent"
@@ -450,7 +484,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     hit.setAttribute("opacity", "0")
     const corners = doc.createElementNS(ns, "path")
     corners.dataset.corners = ""
-    corners.setAttribute("d", "M-55 -41v-14h14M41 -55h14v14M55 82v14H41M-41 96h-14V82")
+    corners.setAttribute("d", cornerPath)
     corners.setAttribute("fill", "none")
     corners.setAttribute("stroke", color.text)
     corners.setAttribute("stroke-width", "2.5")
@@ -505,7 +539,13 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       slot.setAttribute("dy", "16")
       label.append(slot)
     }
-    connect(group, edge.id, `${edge.from} → ${edge.to}`, edge.label ?? edge.id, slot)
+    connect(
+      group,
+      edge.id,
+      `${edge.from} → ${edge.to}`,
+      edge.label ? edge.label + " · " + edge.id : edge.id,
+      slot,
+    )
   })
 
   // Resolve the target in diagram coordinates, even during a zoom transition.
@@ -513,9 +553,12 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     const group = id === null ? undefined : controls.get(id)
     if (disposed || !group) return false
     const box = group.getBBox()
-    const x = group.hasAttribute("data-node")
-      ? group.transform.baseVal.getItem(0).matrix.e
-      : box.x + box.width / 2
+    const label = id === null ? undefined : labels.get(id)
+    const x = label
+      ? Number(label.getAttribute("x"))
+      : group.hasAttribute("data-node")
+        ? group.transform.baseVal.getItem(0).matrix.e
+        : box.x + box.width / 2
     viewport.scrollLeft =
       (x * svg.clientWidth) / svg.viewBox.baseVal.width - viewport.clientWidth / 2
     return true

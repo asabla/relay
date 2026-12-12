@@ -7,14 +7,12 @@ export const delivery = {
     node(59, 40, 6) +
     node(59, 67, 6) +
     node(76, 55, 6),
-  branch: ({ base, side, trace, node }) =>
-    base() +
-    side("M31 17H40V68H31Z") +
-    trace("M36 53Q36 38 60 38T84 20", 4) +
-    node(36, 16, 10) +
-    node(36, 66, 10) +
-    node(84, 17, 10) +
-    node(36, 46, 6),
+  branch: ({ trace, node }) =>
+    trace("M39 21V78M39 62C39 40 81 60 81 35V20", 4) +
+    node(39, 21, 9) +
+    node(39, 76, 9) +
+    node(81, 20, 9) +
+    node(39, 52, 7),
   build: ({ side, top, line, trace, node }) =>
     side("M32 10Q18 14 18 32T43 53L76 85Q84 91 91 84T91 68L57 37Q64 15 44 10L47 28L36 36L25 27Z") +
     top("M69 24L86 9L101 24L62 60L48 46Z") +
