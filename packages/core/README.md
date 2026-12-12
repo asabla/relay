@@ -22,6 +22,26 @@ const network = defineDiagram({
 })
 ```
 
+## Arrange nodes automatically
+
+Use `arrangeDiagram` to assign positions before rendering. Omit `at` for automatic placement or set a fixed cell for a specific node. Explicit cells stay reserved. The result is a validated, immutable `Diagram`. The input keeps its original values.
+
+```ts
+import { arrangeDiagram } from "@relay/core"
+
+const diagram = arrangeDiagram({
+  id: "ingest",
+  title: "Ingestion",
+  nodes: [
+    { id: "app", label: "Application", symbol: "container" },
+    { id: "collector", label: "Collector", symbol: "collector" },
+  ],
+  edges: [{ id: "export", from: "app", to: "collector", label: "OTLP" }],
+})
+```
+
+Pass `"vertical"` as the second argument for top-to-bottom flow. The default is `"horizontal"`. Input order breaks ties between siblings and within cycles. Feedback edges remain in the result. Long paths, explicit positions and dense networks can still produce crossings.
+
 ## Model rules
 
 - Give the diagram an ID and a title. Supply both lists. A single node can have an empty edge list.

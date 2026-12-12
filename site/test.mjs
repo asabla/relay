@@ -39,7 +39,7 @@ async function open(t, path = "", options = {}) {
   return page
 }
 
-test("the artifact only contains browser assets and standalone exports", async () => {
+test("the artifact contains browser assets, standalone exports and the skill archive", async () => {
   const files = await readdir(new URL("../dist/pages/", import.meta.url), { recursive: true })
   assert.equal(files.filter((name) => name.startsWith("svg/") && name.endsWith(".svg")).length, 14)
   const icons = Object.keys(symbols).flatMap((id) =>
@@ -68,6 +68,22 @@ test("the artifact only contains browser assets and standalone exports", async (
     const response = await fetch(base + "svg/ground-station-" + theme + ".svg")
     assert.equal(await response.text(), renderSvg(station, { theme }))
   }
+})
+
+test("all four views offer the same downloadable Relay skill", async (t) => {
+  const page = await open(t)
+  for (const name of ["", "exports.html", "symbols.html", "simulation.html"]) {
+    await page.goto(base + name)
+    const link = page.getByRole("link", { name: "Download agent skill" })
+    assert.equal(await link.getAttribute("href"), "./relay-skill.zip")
+    assert.equal(await link.getAttribute("download"), "")
+  }
+  const response = await fetch(base + "relay-skill.zip")
+  assert.equal(response.headers.get("content-type"), "application/zip")
+  assert.deepEqual(
+    Buffer.from(await response.arrayBuffer()),
+    await readFile(new URL("../dist/relay-skill.zip", import.meta.url)),
+  )
 })
 
 test("map navigation, service details and replay work under the project prefix", async (t) => {

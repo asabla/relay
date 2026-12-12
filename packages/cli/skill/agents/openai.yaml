@@ -1,0 +1,4 @@
+interface:
+  display_name: "Relay"
+  short_description: "Create SVG and interactive system diagrams"
+  default_prompt: "Use $relay to map this repository and generate an interactive diagram with editable source."

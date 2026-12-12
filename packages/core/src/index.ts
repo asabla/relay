@@ -121,3 +121,4 @@ export function parseDiagram(input: unknown): Diagram {
 
   return Object.freeze({ id, title, nodes, edges })
 }
+export { arrangeDiagram, type LayoutInput } from "./arrange.js"

@@ -30,6 +30,10 @@ The default theme is `mission-control`. Both themes use the same positions and c
 - A square marks the sender. An arrow points to the recipient. The renderer routes connections around intervening components. A crossing does not join two connections.
 - `renderSvg` produces a static image. A detail reference only enables navigation when the browser host supplies the matching diagram.
 
+## Inspect a layout
+
+Call `inspectDiagram(diagram)` before rendering. Each warning includes a `code` and the affected edge IDs in `edges`. An `EDGE_CROSSING` indicates an interior intersection of two perpendicular line segments. A `LABEL_COLLISION` indicates that the renderer could not place a label in a clear area. Use these warnings to review the static layout. Live telemetry can change label space.
+
 ## Symbols
 
 Use the [symbol library](https://asabla.github.io/relay/symbols.html) to preview each drawing in both themes. Filter by category or search by name, ID or keyword. For example, search for `OTLP` to see telemetry signals and processing components. Use the arrow keys to browse the results. Home and End move to the first and last matches. Press Enter to select a symbol and read how to use it in a diagram. **Copy** puts a property such as `symbol: "collector"` on the clipboard.

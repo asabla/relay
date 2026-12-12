@@ -19,6 +19,7 @@ export function placeLabels(
   width: number,
   height: number,
   live?: ReadonlySet<string>,
+  onCollision?: (id: string) => void,
 ) {
   const obstacles: Box[] = []
   for (const [x, y] of centers.values()) {
@@ -84,6 +85,7 @@ export function placeLabels(
         }
       }
     }
+    if (fewest > 0) onCollision?.(edge.id)
     if (best) {
       const box: Box = best
       labels.push({ id: edge.id, text: edge.label ?? "", x: box.left + radius, y: box.top + 13 })

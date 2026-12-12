@@ -1,0 +1,52 @@
+import { test } from "node:test"
+import assert from "node:assert/strict"
+import { execFileSync } from "node:child_process"
+import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
+import { chromium } from "playwright-core"
+
+test("standalone HTML works offline, preserves text and opens detail views", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "relay-browser-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ offline: true, reducedMotion: "reduce" })
+  page.setDefaultTimeout(5000)
+  const errors = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  page.on("request", (request) => {
+    if (!request.url().startsWith("file:")) errors.push(request.url())
+  })
+  const project = JSON.parse(
+    readFileSync(new URL("../skill/assets/checkout.relay.json", import.meta.url), "utf8"),
+  )
+  project.nodes[0].label = "</script><script>window.injected=true</script>"
+  const html = join(dir, "checkout.html")
+  execFileSync(
+    process.execPath,
+    [
+      fileURLToPath(new URL("../dist/relay.mjs", import.meta.url)),
+      "render",
+      "-",
+      "--format",
+      "html",
+      "--output",
+      html,
+    ],
+    { input: JSON.stringify(project), cwd: dir },
+  )
+  await page.goto(pathToFileURL(html).href)
+  assert.equal(await page.title(), project.title)
+  assert.equal(await page.evaluate(() => window.injected), undefined)
+  assert.equal(
+    await page.locator('[data-node="WEB"] text').first().textContent(),
+    project.nodes[0].label,
+  )
+  await page.locator('[data-node="ORD"]').click()
+  assert.equal(await page.locator("svg").getAttribute("data-diagram"), "order-internals")
+  await page.getByRole("button", { name: /Checkout platform/ }).click()
+  assert.equal(await page.locator("svg").getAttribute("data-diagram"), "checkout")
+  assert.deepEqual(errors, [])
+})
