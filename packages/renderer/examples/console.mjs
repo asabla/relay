@@ -1,6 +1,6 @@
 import { mount } from "@relay/renderer/browser"
 import { network, diagrams, nodes, measurement } from "./mission.mjs"
-import { simulate } from "./simulation.mjs"
+import { scenarios, simulate, spanSeverity } from "./simulation.mjs"
 
 const element = (id) => document.getElementById(id)
 const labels = new Map(nodes.map((node) => [node.id, node.label]))
@@ -15,10 +15,17 @@ const cues = element("cues")
 const rows = element("rows")
 const scenarioPicker = element("scenario")
 const eventPicker = element("event")
+const issues = element("issues")
+const logTime = element("log-time")
+const copyReplay = element("copy-replay")
+const replayUrl = element("replay-url")
+const copyStatus = element("copy-status")
 const scenarioButtons = document.querySelectorAll("[data-scenario]")
 const pad = (n) => String(n).padStart(2, "0")
+const timestamp = (at) => "T+" + (at / 1000).toFixed(3) + " s"
 let run, scenario, time, state, focus, display, inspected, animation
 let updating = false
+let copied
 let pendingPaint
 let cycle
 
@@ -78,6 +85,8 @@ function markActive() {
 
 function inspectSpan(record) {
   pause()
+  selector.value = String(record.frame)
+  if (focus[0].frame !== record.frame) draw(time)
   const control = document.activeElement
   updating = true
   if (!current().nodes.some((n) => n.id === record.key)) {
@@ -89,13 +98,27 @@ function inspectSpan(record) {
   updating = false
   display.center()
   control?.focus({ preventScroll: true })
-  selector.value = String(record.frame)
   traceTime()
   inspected = record
   showEvidence()
 }
 
+// The renderer timestamps delivery against the local clock. In a replay the
+// meaningful time is the offset of the latest measurement, even on rewind.
+function showSampleTime() {
+  const sample = state.latest.get(display.selected)
+  if (!sample || painted.get(sample.key) !== sample.value) return
+  const stamp = host.querySelector("[data-source] time")
+  if (!stamp) return
+  const label = "Latest sample " + timestamp(sample.at)
+  if (stamp.textContent === label) return
+  stamp.dateTime = "PT" + sample.at / 1000 + "S"
+  stamp.title = label
+  stamp.textContent = label
+}
+
 function showEvidence() {
+  showSampleTime()
   for (const row of rows.children) {
     const selected = row.dataset.id === inspected?.spanId
     if (row.getAttribute("aria-pressed") === String(selected)) continue
@@ -109,11 +132,23 @@ function showEvidence() {
     }
   }
   const record = inspected
+  if (copied && (copied.record !== record || copied.time !== time)) {
+    copied = undefined
+    copyStatus.textContent = ""
+    replayUrl.hidden = true
+    replayUrl.value = ""
+  }
   const ended = record && record.end <= time
   const log = ended ? record.log : undefined
   element("operation").textContent = record ? operationLabel(record) : "No span at this point"
   element("duration").textContent = record ? Math.min(time, record.end) - record.start + " ms" : ""
   element("span").textContent = record ? record.name + " · Span " + record.spanId : ""
+  logTime.hidden = !ended || record.end < run.baseline
+  if (!logTime.hidden) {
+    logTime.textContent = timestamp(record.end)
+    logTime.setAttribute("aria-label", "Show map at log time " + logTime.textContent)
+  }
+  copyReplay.hidden = !record
   const parent = focus.find((s) => s.spanId === record?.parentSpanId)
   element("parent-id").textContent = parent ? "Parent " + parent.spanId : ""
   element("parent").textContent = parent ? "Parent · " + labels.get(parent.key) : ""
@@ -130,14 +165,13 @@ function showEvidence() {
       ? "In progress"
       : "Select another operation or advance the timeline."
   element("log").dataset.severity = log?.severity ?? ""
-  element("log").classList.toggle("warn", !!log && log.severity !== "INFO")
+  element("log").classList.toggle("warn", !!record && spanSeverity(record, time) !== "INFO")
 }
 
 function traceTime() {
   const pinned = !!selector.value
   const info = element("trace-time")
-  const start = (focus[0].start / 1000).toFixed(3)
-  const label = `${pinned ? "Pinned" : "Following"} · Started T+${start} s`
+  const label = `${pinned ? "Pinned" : "Following"} · Started ${timestamp(focus[0].start)}`
   if (info.textContent !== label) {
     info.textContent = label
     info.classList.toggle("pinned", pinned)
@@ -148,8 +182,40 @@ function traceTime() {
 function operationLabel(record) {
   const name = labels.get(record.key)
   if (record.key !== "orbit") return name
-  const attempt = focus.filter((s) => s.key === record.key && s.start <= record.start).length
+  const attempt = state.visible.filter(
+    (s) => s.frame === record.frame && s.key === record.key && s.start <= record.start,
+  ).length
   return name + " #" + attempt
+}
+
+// Only rebuild when the set changes. Replacing the options on each animation
+// frame can dismiss a native picker while someone is using it.
+function showIssues() {
+  const signature = state.issues.map((s) => s.spanId).join(",")
+  if (issues.dataset.spans === signature) return
+  issues.dataset.spans = signature
+  const count = state.issues.length
+  issues.parentElement.hidden = !count
+  const prompt = new Option(count === 1 ? "1 issue" : count + " issues", "")
+  element("issue-count").textContent = prompt.textContent
+  prompt.disabled = true
+  issues.replaceChildren(prompt)
+  const errors = document.createElement("optgroup")
+  errors.label = "Errors"
+  const queued = document.createElement("optgroup")
+  queued.label = "Queue waits · over 200 ms"
+  const slow = document.createElement("optgroup")
+  slow.label = "Slow spans · over 200 ms"
+  for (const record of state.issues) {
+    const group =
+      spanSeverity(record, time) === "ERROR" ? errors : record.key === "queue" ? queued : slow
+    group.append(
+      new Option("Frame " + pad(record.frame) + " · " + operationLabel(record), record.spanId),
+    )
+  }
+  issues.classList.toggle("fault", !!errors.childElementCount)
+  for (const group of [errors, slow, queued]) if (group.childElementCount) issues.append(group)
+  issues.selectedIndex = 0
 }
 
 // Reuse attempt buttons so playback preserves keyboard focus.
@@ -186,8 +252,9 @@ function waterfall() {
     bar.style.width = (elapsed / scale) * 100 + "%"
     row.lastChild.textContent = elapsed
     row.classList.toggle("running", running)
-    row.classList.toggle("fault", !running && s.log.severity === "ERROR")
-    row.classList.toggle("warn", running ? elapsed > 200 : s.log.severity !== "INFO")
+    const severity = spanSeverity(s, time)
+    row.classList.toggle("fault", severity === "ERROR")
+    row.classList.toggle("warn", severity !== "INFO")
     row.title = running ? "In progress" : s.log.message
     row.setAttribute(
       "aria-label",
@@ -207,7 +274,7 @@ function status() {
   if (state.latest.get("orbit").value >= 400) {
     return ["API outage", "Orbit API returned 503. The resolver will retry while new frames queue."]
   }
-  if (state.visible.some((s) => s.key === "east" && s.end > time && time - s.start > 200)) {
+  if (state.issues.some((s) => s.key === "east" && s.end > time)) {
     return [
       "Slow worker",
       "Worker B is delaying the merge. Open Processor to inspect both workers.",
@@ -250,7 +317,7 @@ function readings() {
     if (i === active) button.setAttribute("aria-current", "step")
     else button.removeAttribute("aria-current")
   }
-  const clock = "T+" + (time / 1000).toFixed(3) + " s"
+  const clock = timestamp(time)
   element("clock").textContent = clock
   seek.setAttribute("aria-valuetext", clock)
   // Between events the current stage remains a valid destination.
@@ -271,6 +338,7 @@ function paintMeasurements(allowRetry = true) {
     if (display.update({ key, value, unit, observedAt })) painted.set(key, value)
     else retry = true
   }
+  if (!allowRetry) showSampleTime()
   if (retry && allowRetry) pendingPaint = setTimeout(() => paintMeasurements(false), 4)
 }
 
@@ -298,6 +366,7 @@ function draw(next, animate = false) {
   }
   markActive()
   readings()
+  showIssues()
   if (!focus.includes(inspected) || (animate && !selector.value)) {
     const target = current().edges.find((e) => e.id === display.selected)?.to ?? display.selected
     inspected = target ? focus.findLast((s) => s.key === target) : focus.at(-1)
@@ -349,7 +418,7 @@ function showCues() {
   )
 }
 
-function load(next) {
+function load(next, replay) {
   const running = animation !== undefined
   pause()
   cycle = 1
@@ -358,6 +427,8 @@ function load(next) {
   for (const button of scenarioButtons)
     button.setAttribute("aria-pressed", button.dataset.scenario === next)
   run = simulate(next)
+  issues.removeAttribute("data-spans")
+  rows.removeAttribute("data-trace")
   selector.replaceChildren(new Option("Follow", ""))
   for (let i = 1; i <= run.batchCount; i++) selector.add(new Option("Frame " + pad(i), String(i)))
   element("progress").style.setProperty("--frames", run.batchCount)
@@ -365,6 +436,16 @@ function load(next) {
   seek.max = run.finish
   showCues()
   mountMap()
+  const at = Number(replay?.get("at"))
+  if (Number.isInteger(at) && at >= run.baseline && at <= run.finish) {
+    const record = run.records.find((s) => s.spanId === replay.get("span") && s.start <= at)
+    if (record) {
+      selector.value = String(record.frame)
+      draw(at)
+      inspectSpan(record)
+      return
+    }
+  }
   draw(run.incident)
   display.select(run.cues.find((cue) => cue.at === run.incident).target)
   display.center()
@@ -415,7 +496,27 @@ eventPicker.onchange = () => {
   const cue = run.cues[eventPicker.selectedIndex - 1]
   if (cue) jumpToEvent(cue, eventPicker)
 }
-selector.onchange = () => draw(time)
+issues.onpointerdown = pause
+issues.onkeydown = (event) => {
+  if (event.key !== "Tab") pause()
+}
+// Service navigation temporarily transfers focus to the diagram path.
+issues.onblur = () => {
+  if (!updating) issues.selectedIndex = 0
+}
+issues.onchange = () => {
+  const record = state.issues.find((s) => s.spanId === issues.value)
+  if (record) inspectSpan(record)
+}
+logTime.onclick = () => {
+  inspectSpan(inspected)
+  jump(inspected.end)
+  showMap()
+}
+selector.onchange = () => {
+  pause()
+  draw(time)
+}
 seek.oninput = () => jump(Number(seek.value))
 element("step").onclick = () => {
   pause()
@@ -425,4 +526,52 @@ element("step").onclick = () => {
 }
 play.onclick = start
 pauseButton.onclick = pause
-load("outage")
+
+function showMap() {
+  display.center()
+  const target =
+    host.querySelector('[aria-pressed="true"][data-node], [aria-pressed="true"][data-edge]') ??
+    host.querySelector("select")
+  target.focus({ preventScroll: true })
+  host.scrollIntoView({ block: "nearest" })
+  const box = target.getBoundingClientRect()
+  if (box.top < 0 || box.bottom > innerHeight)
+    target.scrollIntoView({ block: "center", inline: "nearest" })
+}
+
+element("to-map").onclick = showMap
+element("to-trace").onclick = () => {
+  pause()
+  const control = issues.parentElement.hidden ? selector : issues
+  control.focus({ preventScroll: true })
+  control.closest("aside").scrollIntoView({ block: "start" })
+}
+
+copyReplay.onclick = async () => {
+  pause()
+  const request = { record: inspected, time }
+  copied = request
+  replayUrl.hidden = true
+  const url = new URL(location.pathname, location.origin)
+  url.hash = new URLSearchParams({ scenario, at: time, span: inspected.spanId })
+  try {
+    await navigator.clipboard.writeText(url.href)
+    if (copied === request) copyStatus.textContent = "Copied"
+  } catch {
+    if (copied !== request) return
+    replayUrl.value = url.href
+    replayUrl.hidden = false
+    replayUrl.select()
+    copyStatus.textContent = "Selected"
+  }
+}
+
+function openReplay() {
+  pause()
+  const params = new URLSearchParams(location.hash.slice(1))
+  const name = params.get("scenario")
+  if (scenarios.includes(name)) load(name, params)
+  else load("outage")
+}
+window.addEventListener("hashchange", openReplay)
+openReplay()

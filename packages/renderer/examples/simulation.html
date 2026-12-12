@@ -29,6 +29,7 @@
         <button data-scenario="cascade">Cascade</button>
       </div>
       <label class="compact">Scenario <select id="scenario"></select></label>
+      <button class="jump" id="to-trace">Trace ↓</button>
       <a href="./">Ground station</a>
     </header>
     <div class="screen">
@@ -59,21 +60,32 @@
           <div id="host"></div>
           <div class="legend"><span>↗︎ Service detail</span><span>EXT &nbsp;External API</span><span>Dashed outline &nbsp;In progress</span></div>
         </div>
-        <aside>
+        <aside aria-label="Trace inspector">
           <div class="title">
             <h1>Trace</h1>
+            <div class="issue-menu" hidden>
+              <span id="issue-count"></span>
+              <select id="issues" aria-label="Inspect an issue" aria-describedby="issue-count"></select>
+            </div>
             <select id="frame" aria-label="Inspect frame"></select>
           </div>
           <div id="trace-time"></div>
           <section id="evidence" aria-label="Span details">
             <div class="summary"><strong id="operation"></strong><span id="duration"></span></div>
             <div id="log"></div>
-            <button id="parent" title="Inspect parent span"></button>
+            <div class="context">
+              <button id="parent" title="Inspect parent span"></button>
+              <button id="log-time" title="Show the map at log time"></button>
+              <button id="to-map" class="jump">Map ↑</button>
+            </div>
             <details>
               <summary>Trace and span IDs</summary>
               <div id="trace" aria-label="Trace ID"></div>
               <div id="span"></div>
               <div id="parent-id"></div>
+              <button id="copy-replay">Copy replay link</button>
+              <span id="copy-status" role="status"></span>
+              <input id="replay-url" aria-label="Replay link" readonly hidden>
             </details>
           </section>
           <div class="scale"><span>Operation</span><span id="scale"></span><span>ms</span></div>

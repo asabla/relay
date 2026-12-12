@@ -111,3 +111,17 @@ test("a burst builds a backlog without an outage, while cascade also blocks the 
   assert.ok(late.waiting > peak.waiting)
   assert.equal(state("Complete").waiting, 0)
 })
+
+test("the issue history uses only elapsed time and completed logs", () => {
+  const run = simulate("cascade")
+  const failed = run.records.find((record) => record.log.severity === "ERROR")
+  const worker = run.records.find((record) => record.key === "east" && record.frame === 4)
+  const issues = (at) => run.stateAt(at).issues
+  assert.deepEqual(issues(failed.end - 1), [])
+  assert.deepEqual(issues(failed.end), [failed])
+  assert.ok(!issues(worker.start + 200).includes(worker))
+  assert.ok(issues(worker.start + 201).includes(worker))
+  assert.ok(issues(run.finish).includes(worker))
+  assert.ok(issues(run.finish).includes(failed))
+  assert.deepEqual(issues(run.baseline), [])
+})

@@ -32,6 +32,10 @@ Run `npm run demo` and select **Simulation**, or open [the local simulator](http
 
 A pinned trace stays on its frame while the clock runs. Select **Follow** to track new work. Each new cycle clears the pin and starts at the first completed frame.
 
+To investigate a failure after recovery, select **Complete**. Open the issue menu beside **Trace**. Choose **Frame 02 · Orbit EXT #1**. The map shows the latest measurement and the trace shows the first failed call. Select **T+0.265 s** in the span details to see the map at the time of the error. The issue menu only lists errors and delays observed up to the replay time. It disappears when there are none.
+
+Expand **Trace and span IDs** and select **Copy replay link**. The link opens the simulator paused with the same scenario, time and span. It contains only the scenario name, the time offset in milliseconds and the simulated span ID. If clipboard access is unavailable, copy the selected address. Links from the local demo require a running local server.
+
 A dashed outline marks work in progress. Durations show elapsed time during a call and the last duration after completion. **EXT** marks external dependencies. The status code comes from the caller.
 
 ## Follow an OpenTelemetry request

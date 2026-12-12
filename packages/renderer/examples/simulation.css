@@ -16,7 +16,31 @@
 body { margin:0; padding:clamp(6px,1.3vw,24px) }
 main { background:var(--paper); max-width:1510px; margin:auto; padding:0 12px; border-radius:5px }
 header,footer,.title,.transport,.switches,.legend,.brand { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
-header,footer,.title { justify-content:space-between }
+header,footer { justify-content:space-between }
+.title { gap:6px }
+.title :is(h1,h2) { margin-right:auto }
+.title select { padding-inline:7px; min-width:0 }
+/* Keep the issue count visible while the native menu moves between long span names. */
+.issue-menu { position:relative }
+#issue-count {
+  position:absolute; inset:0; pointer-events:none; padding-left:9px;
+  display:flex; align-items:center; font:600 13px Arial,sans-serif; color:var(--alert)
+}
+.issue-menu:has(.fault) #issue-count { color:#ffa49a }
+#issues {
+  width:96px; color:transparent; border-color:#936538; background-color:#302922;
+  appearance:none; background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),
+    linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:right 12px center,right 7px center;
+  background-size:5px 5px; background-repeat:no-repeat
+}
+#issues.fault { border-color:#95544d; background-color:#332527 }
+@media(forced-colors:active) {
+  #issues { appearance:auto; color:ButtonText; background-image:none; width:100% }
+  #issue-count { display:none }
+}
+#issues option,#issues optgroup { background:var(--panel); color:var(--paper) }
+.jump { display:none }
 header { padding:14px 7px }
 .brand { gap:16px }
 .brand strong { font:bold italic 25px Arial; letter-spacing:-1.3px }
@@ -119,8 +143,17 @@ h1,h2 { margin:0; color:var(--trace); font-size:13px }
 .summary { display:flex; align-items:baseline; justify-content:space-between; gap:5px; color:#f1f0df }
 #operation { font:600 16px Arial }
 #duration { white-space:nowrap; font-size:14px }
-#parent,summary { min-height:28px; font:inherit; cursor:pointer }
-#parent { background:none; padding:0; border:0; color:var(--trace); text-decoration:underline; text-underline-offset:3px }
+.context { display:flex; align-items:center; flex-wrap:wrap; gap:0 12px }
+.context button,summary { min-height:28px; font:inherit; cursor:pointer }
+.context button {
+  background:none; padding:0; border:0; color:var(--trace);
+  text-decoration:underline; text-underline-offset:3px
+}
+#log-time::before { content:"↶ " / "" }
+.context button:hover { color:white }
+#copy-replay { margin-top:9px; color:var(--paper); background:#233336; border-color:#627677 }
+#copy-status { display:inline-block; margin-left:6px; color:var(--trace) }
+#replay-url { width:100%; min-height:34px; margin-top:8px; background:var(--screen); color:var(--paper); border:1px solid var(--muted) }
 summary { line-height:28px }
 summary:hover { color:white }
 summary:focus-visible { outline:2px solid #ef742f }
@@ -140,6 +173,10 @@ summary:focus-visible { outline:2px solid #ef742f }
 #host [data-node][aria-pressed=true] > [data-corners] { stroke:var(--paper); stroke-width:3 }
 footer { padding:13px 7px; font:13px/1.4 monospace }
 @media(max-width:1279px){
+ .jump { display:inline-block; min-height:36px }
+ #to-map { margin-left:auto }
+ #to-trace { color:var(--ink); background:var(--paper); border-color:#687571; min-height:40px }
+ #host,aside { scroll-margin-block-start:12px }
  .panels { grid-template-columns:1fr }
  #rows { max-height:none }
  aside { border-left:none; border-top:1px solid var(--line) }
@@ -147,11 +184,21 @@ footer { padding:13px 7px; font:13px/1.4 monospace }
 @media(max-width:1279px) and (min-height:640px) {
   #evidence { position:sticky; top:0; z-index:1; box-shadow:0 6px var(--screen) }
   .screen { overflow:clip }
-  #rows button { scroll-margin-block-start:180px }
-  aside:has(details[open]) #rows button { scroll-margin-block-start:260px }
+  #rows button { scroll-margin-block-start:200px }
+  aside:has(details[open]) #rows button { scroll-margin-block-start:370px }
 }
 @media(max-width:900px){
  .map:not(:has([data-fit])) .legend::after { content:"Scroll the map horizontally to see more" }
+}
+@media(min-width:721px) and (max-width:1020px){
+ .simulation.showcase .brand { flex-basis:100% }
+ .simulation.showcase .switches { flex:1; width:auto }
+ .simulation #to-trace { align-self:flex-end }
+ #instruments strong { font-size:clamp(16px,2.1vw,21px) }
+ #instruments > div { padding-inline:10px }
+ #instruments small { font-size:10px; letter-spacing:1px }
+ #phase::before { margin-right:6px; width:7px; height:7px }
+ #progress { left:10px; right:10px }
 }
 @media(max-width:720px){
  main { padding:0 5px }
@@ -192,6 +239,12 @@ footer { padding:13px 7px; font:13px/1.4 monospace }
 @media(max-width:370px){
  .transport { grid-template-columns:1fr 1fr 1.9fr auto }
  #speed,#event { padding-inline:0 }
+ .title select { padding-inline:3px; font-size:12px }
+ #issues { width:82px }
+ #issue-count { font-size:12px; padding-left:6px }
+ .context { column-gap:8px; font-size:11px }
+ .compact { gap:6px }
+ #to-trace { padding-inline:6px }
  #cycle { font-size:10px }
  #instruments > div { padding-inline:5px }
  #instruments small { font-size:9px }

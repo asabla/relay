@@ -21,6 +21,8 @@ Choose **Play** on the system map. Each segment above a stage represents one con
 
 Open [Simulation](http://127.0.0.1:8080/relay/simulation.html) and select **Orbit EXT #1** in the trace. The clock stops and frame 02 stays selected. Compare the retry delays for **Orbit EXT #1** and **Orbit EXT #2**. Select **Complete** to see the third call succeed. On a phone, use the event menu beside **Step**. Choose **Follow** in the trace menu to track the active frame again.
 
+To return to an earlier error after recovery, open the issue menu beside **Trace** and choose **Frame 02 · Orbit EXT #1**. Select **T+0.265 s** to rewind to the failure. Expand **Trace and span IDs** and select **Copy replay link** to share this point in the simulation. On narrow screens, **Trace** and **Map** move between the two panels.
+
 ## Inspect an export
 
 Open [the pipeline diagram](http://127.0.0.1:8080/relay/exports.html#diagram=telemetry&theme=manual) or [the collector symbol](http://127.0.0.1:8080/relay/symbols.html#symbol=collector&theme=manual). The URL records your selection and theme. You can also link to a [symbol category](http://127.0.0.1:8080/relay/symbols.html#group=Pipelines). Filter by category and search by ID, name or keyword. Try `k8s`, `DLQ` or `OTLP`. Search text stays local. Without JavaScript, the symbol grid opens individual mission control SVGs and the diagram page lists both themes.

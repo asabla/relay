@@ -3,6 +3,13 @@ import { nodes, measurement, external } from "./mission.mjs"
 
 export const scenarios = ["nominal", "slow", "outage", "burst", "cascade"]
 const batchCount = 18
+const slowThreshold = 200
+
+// A running operation can exceed the latency limit before it has a log.
+export function spanSeverity(span, time) {
+  if (span.end <= time) return span.log.severity
+  return time - span.start > slowThreshold ? "WARN" : "INFO"
+}
 // Repeatable, nonzero identifiers keep the same frame selectable on each replay.
 const identifier = (n) =>
   ((0x9e3779b97f4a7c15n * BigInt(n)) & 0xffffffffffffffffn).toString(16).padStart(16, "0")
@@ -156,7 +163,7 @@ function project(events, origin) {
       endTimeUnixNano: time,
     })
     const value = code ?? end - start
-    const severityText = code >= 400 ? "ERROR" : end - start > 200 ? "WARN" : "INFO"
+    const severityText = code >= 400 ? "ERROR" : end - start > slowThreshold ? "WARN" : "INFO"
     send("logs", key, {
       traceId,
       spanId,
@@ -232,6 +239,7 @@ export function simulate(scenario) {
     if (!Number.isFinite(time) || time < baseline || time > finish)
       throw new RangeError("Time outside the replay")
     const visible = records.filter((s) => s.start <= time)
+    const issues = visible.filter((s) => spanSeverity(s, time) !== "INFO")
     const complete = visible.filter((s) => s.end <= time)
     const latest = new Map()
     for (const sample of samples) if (sample.at <= time) latest.set(sample.key, sample)
@@ -250,6 +258,7 @@ export function simulate(scenario) {
     return {
       latest,
       visible,
+      issues,
       frame: following.frame,
       delivered: complete.filter((s) => s.key === "catalog").length,
       retries: attempts.length - lookups.size,
