@@ -34,19 +34,22 @@ Run `npm run demo` and open [the local ground station](http://127.0.0.1:8080/).
 1. Select **Slow decode**. Decoder latency increases from 38 ms to 482 ms. The queue on the gRPC connection grows.
 2. Click **Decoder** on the map. The view zooms into the service. Compare the workers and read the span and log for Worker B.
 3. Select **Ground station network** above the diagram to go back. Open **Gateway** to inspect the external Policy API.
-4. Use **Play flow** or **Next step** to follow the connections in the current diagram. Select **Pause feed** to see stale readings after five seconds.
+4. Select **Play** to follow 12 steps through the network, Gateway and Decoder. The route repeats until you select **Pause**. Select **Step** to advance one connection. If you open a service manually, playback stays inside that service. Select **Pause feed** to see stale readings after five seconds.
 5. The **Decoder** tab opens the same service on its own. **Manual** hides telemetry.
 
 The [browser example](packages/renderer/examples/interactive.mjs) runs locally. To run its Chromium tests, set `CHROMIUM_PATH` to an installed executable or run `npx playwright-core install chromium`. Then run `npm run test:browser`.
 
 ## Replay a distributed system
 
-Run `npm run demo` and select **Simulation**, or open [the local simulator](http://127.0.0.1:8080/simulation). The browser generates OTLP JSON for seven image frames. No receiver or external service is required.
+Run `npm run demo` and select **Simulation**, or open [the local simulator](http://127.0.0.1:8080/simulation). The browser generates OTLP JSON for 18 image frames per cycle. No receiver or external service is required.
 
 1. **API outage** opens during a retry delay. Select either failed **Orbit EXT** call in the trace to pin frame 02. Select its parent span to inspect the resolver.
-2. Select **Play** to watch the next attempt succeed and the queue drain. The map follows the system clock. The pinned trace stays on frame 02. Select **Follow** to track the processor again.
-3. Select **Slow worker** and open **Processor**. Compare Worker A with Worker B. The merger must wait for both tiles.
-4. Select **Nominal** for a healthy replay. Use **Step** to advance to the next start or completion. Drag the time slider to inspect an earlier point. **Incident** returns to the fault and **End** shows the final state.
+2. Select **Play** to watch the retries and recovery. Each cycle starts again automatically. Use **Pause** to hold the current time. Use **Step** to advance to the next start or completion. Select a speed from 0.05× to 1×.
+3. Select **Slow worker** and open **Processor**. Compare the two workers. The merger must wait for both tiles.
+4. Select **Traffic burst** to see the queue grow while all external services stay available. Compare it with **Cascade**, where a burst coincides with failed orbit requests and a slow tile.
+5. Select **Nominal** for a healthy cycle. Select a timestamped event or drag the slider to pause at a specific point.
+
+A pinned trace stays on its frame while the clock runs. Select **Follow** to track new work. Each new cycle clears the pin and starts at the first completed frame.
 
 A dashed outline marks work in progress. Durations show elapsed time during a call and the last duration after completion. **EXT** marks external dependencies. The status code comes from the caller.
 

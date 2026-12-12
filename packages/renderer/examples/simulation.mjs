@@ -1,21 +1,24 @@
 import { createOtlpStore } from "@relay/otlp"
 import { nodes, measurement, external } from "./mission.mjs"
 
-export const scenarios = ["nominal", "slow", "outage"]
-const batchCount = 7
+export const scenarios = ["nominal", "slow", "outage", "burst", "cascade"]
+const batchCount = 18
 // Repeatable, nonzero identifiers keep the same frame selectable on each replay.
 const identifier = (n) =>
   ((0x9e3779b97f4a7c15n * BigInt(n)) & 0xffffffffffffffffn).toString(16).padStart(16, "0")
 const nano = (ms) => String(BigInt(ms) * 1_000_000n)
 
-// The second frame encounters the fault. The first provides a healthy baseline.
+// In the burst, frames arrive faster than one processor can dispatch them.
+// The cascade combines this pressure with a failed lookup and a late tile.
 function schedule(scenario) {
   const events = []
   let available = 0
+  let begin = 0
+  const burst = scenario === "burst" || scenario === "cascade"
   for (let frame = 1; frame <= batchCount; frame++) {
     const seed = (scenarios.indexOf(scenario) + 1) * 100 + frame
     const traceId = identifier(seed) + identifier(seed + 1)
-    const begin = (frame - 1) * 180
+    if (frame > 1) begin += burst && frame >= 3 && frame <= 10 ? 32 : 180
     function operation(key, start, duration, parent, message, code) {
       const span = {
         key,
@@ -51,7 +54,7 @@ function schedule(scenario) {
     const load = operation("fetch", start, 0, processing, "Orbit solution loaded")
     const resolve = operation("resolver", start + 2, 0, load, "Orbit solution received")
     let at = resolve.start
-    const failures = scenario === "outage" && frame === 2 ? 2 : 0
+    const failures = (scenario === "outage" || scenario === "cascade") && frame === 2 ? 2 : 0
     for (let i = 0; i < failures; i++) {
       const delay = 220 * 2 ** i
       const failed = operation(
@@ -67,7 +70,7 @@ function schedule(scenario) {
     const ok = operation("orbit", at, 15, resolve, "GET /orbit returned 200", 200)
     resolve.end = ok.end + 1
     load.end = resolve.end + 2
-    const slow = scenario === "slow" && frame === 2
+    const slow = (scenario === "slow" && frame === 2) || (scenario === "cascade" && frame === 4)
     const west = operation("west", load.end, 32, processing, "Western tile complete")
     const east = operation(
       "east",
@@ -184,10 +187,47 @@ export function simulate(scenario) {
   const steps = [...new Set(records.flatMap((s) => [s.start, s.end]))].sort((a, b) => a - b)
   const baseline = records.find((s) => s.key === "catalog" && s.frame === 1).end
   const finish = steps.at(-1)
+  const span = (frame, key) => records.find((s) => s.frame === frame && s.key === key)
   const incident =
-    scenario === "nominal"
-      ? baseline
-      : records.find((s) => s.frame === 5 && s.key === "queue").start
+    scenario === "nominal" ? baseline : span(scenario === "burst" ? 10 : 5, "queue").start
+  // Each shortcut is tied to a real event in the generated trace.
+  const cues = [{ label: "Baseline", at: baseline, target: "catalog" }]
+  if (scenario === "nominal") {
+    cues.push(
+      { label: "Verify", at: span(2, "auth").start, target: "auth" },
+      { label: "Parallel tiles", at: span(2, "west").end, target: "processor" },
+      { label: "Index", at: span(2, "catalog").end, target: "catalog" },
+    )
+  } else {
+    if (scenario === "outage" || scenario === "cascade") {
+      cues.push(
+        { label: "HTTP 503", at: span(2, "orbit").end, target: "orbit" },
+        {
+          label: scenario === "cascade" ? "Surge" : "Retry",
+          at: incident,
+          target: scenario === "cascade" ? "queue" : "orbit",
+        },
+      )
+    }
+    if (scenario === "burst") {
+      cues.push(
+        { label: "Burst", at: span(3, "queue").start, target: "queue" },
+        { label: "Backlog", at: incident, target: "queue" },
+      )
+    }
+    if (scenario === "slow") {
+      cues.push(
+        { label: "Tile A ready", at: span(2, "west").end, target: "processor" },
+        { label: "Tile B late", at: incident, target: "processor" },
+      )
+    }
+    if (scenario === "cascade") {
+      cues.push({ label: "Tile B late", at: span(4, "east").start + 201, target: "processor" })
+    }
+    const drain = records.find((s) => s.key === "processor" && s.end > cues.at(-1).at)
+    cues.push({ label: "Drain", at: drain.end, target: "queue" })
+  }
+  cues.push({ label: "Complete", at: finish, target: "catalog" })
   function stateAt(time) {
     if (!Number.isFinite(time) || time < baseline || time > finish)
       throw new RangeError("Time outside the replay")
@@ -202,12 +242,15 @@ export function simulate(scenario) {
       }
     }
     const active = visible.findLast((s) => s.key === "processor")
+    const intake = visible.findLast((s) => s.key === "rx")
+    // Follow a new arrival immediately when the processor is idle.
+    const following = active && active.end > intake.start ? active : intake
     const attempts = visible.filter((s) => s.key === "orbit")
     const lookups = new Set(attempts.map((s) => s.parentSpanId))
     return {
       latest,
       visible,
-      frame: active?.frame ?? 1,
+      frame: following.frame,
       delivered: complete.filter((s) => s.key === "catalog").length,
       retries: attempts.length - lookups.size,
       waiting: latest.get("queue")?.value ?? 0,
@@ -215,11 +258,14 @@ export function simulate(scenario) {
   }
   return {
     records,
+    cues,
     steps: steps.filter((t) => t >= baseline),
     baseline,
     incident,
     finish,
     batchCount,
+    // Preserve the usual gap between indexing one frame and receiving the next.
+    cycleDuration: finish - baseline + (span(2, "rx").start - baseline),
     stateAt,
   }
 }

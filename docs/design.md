@@ -158,13 +158,15 @@ The [static showcase](../site) builds all three modes from the same diagram defi
 
 ## Distributed simulation
 
-The [Earth observation model](../packages/renderer/examples/mission.mjs) contains 13 components in the overview and seven inside Intake and Processor. The [simulation](../packages/renderer/examples/simulation.mjs) schedules seven frames at 180 ms intervals. It builds synthetic OTLP JSON in the browser and passes the exports through the same adapter as the local receiver. It makes no calls to the external APIs.
+The [Earth observation model](../packages/renderer/examples/mission.mjs) contains 13 components in the overview and seven inside Intake and Processor. The [simulation](../packages/renderer/examples/simulation.mjs) schedules 18 frames per cycle. The normal interval is 180 ms. It builds synthetic OTLP JSON in the browser and passes the exports through the same adapter as the local receiver. It makes no calls to the external APIs.
 
 The raw store publishes a receipt on the event bus. The notifier can deliver it while the image waits in the job queue. A single processor handles jobs in arrival order. Two workers run in parallel within a job. The merger waits for both workers before the next job can start.
 
-The first frame establishes normal readings. Both faults affect the second frame. A slow worker takes 660 ms. In the outage scenario the orbit provider returns HTTP 503 twice. The resolver waits 220 ms and then 440 ms before retrying. Each attempt has a distinct span ID and the same parent span ID. The third call succeeds.
+The first frame establishes normal readings. In the slow worker scenario, Worker B takes 660 ms on frame 02. In the outage scenario the orbit provider returns HTTP 503 twice. The resolver waits 220 ms and then 440 ms before retrying. Each attempt has a distinct span ID and the same parent span ID. The third call succeeds.
 
-The replay starts at the first completed frame or at the selected incident. Queue depth counts jobs that have arrived and have yet to start. The timeline uses simulated milliseconds and plays at one tenth of the original speed. A trace row shows a completion log only after the operation ends. Selecting a row pins its frame and opens the relevant diagram. The map continues to show system readings at the chosen time.
+A traffic burst reduces the interval to 32 ms for frames 03 through 10. Normal processing takes 67 ms, so the queue grows even when all external services respond. The cascade combines this burst with failed orbit requests on frame 02 and a slow worker on frame 04.
+
+The replay starts at the first completed frame or at the selected incident. Queue depth counts jobs that have arrived and have yet to start. The timeline uses simulated milliseconds and plays at one tenth of the original speed by default. Playback repeats the same recording and clears pinned traces at the start of each cycle. Event shortcuts pause the clock and select a component. The final shortcut preserves a pinned trace. A trace row shows a completion log only after the operation ends. Selecting a row pins its frame and opens the relevant diagram. The map continues to show system readings at the chosen time.
 
 ## Local OpenTelemetry integration
 
