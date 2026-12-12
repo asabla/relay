@@ -37,10 +37,28 @@ small { color:var(--muted); display:block; margin-bottom:5px }
 #instruments strong.warn,.warn,#rows .warn { color:var(--alert) }
 .transport { padding:11px 16px; border-block:1px solid var(--line); gap:7px }
 .transport button,select { color:inherit; background:#233336; border-color:#536668 }
-#restart { font-size:19px; line-height:1 }
-#play { min-width:70px; color:#142427; background:var(--trace); border-color:transparent }
-#clock { font:13px monospace; margin:0 6px; white-space:nowrap; min-width:90px }
-#seek { flex:1; min-width:90px; margin:0 12px 0 0; cursor:pointer; accent-color:var(--trace) }
+#play:enabled,#pause:enabled { color:#142427; background:var(--trace); border-color:transparent }
+.transport button { min-width:85px }
+.transport button::before {
+  content:""; display:inline-block; width:10px; height:10px; margin-right:8px;
+  background:currentColor; clip-path:polygon(0 0,95% 50%,0 100%)
+}
+#pause::before { clip-path:inset(0); background:linear-gradient(90deg,currentColor 34%,transparent 34% 66%,currentColor 66%) }
+#step::before { clip-path:polygon(0 0,75% 50%,0 100%,0 0,80% 0,80% 100%,100% 100%,100% 0) }
+#cycle,#clock { font:13px monospace; margin:0 6px; white-space:nowrap; min-width:9ch }
+#cycle { color:var(--trace); text-transform:uppercase; letter-spacing:1px }
+#seek { flex:1; min-width:70px; margin:0; cursor:pointer; accent-color:var(--trace) }
+#cues { display:flex; background:var(--line); gap:1px; border-bottom:1px solid var(--line) }
+#cues button {
+  flex:1; border-radius:0; background:#1b2c30; border:0; border-top:3px solid transparent;
+  padding:10px 4px 12px; color:#d5e0dc; font-size:13px; outline-offset:-3px
+}
+#cues button span { font:12px monospace; margin-right:10px; color:var(--muted) }
+#cues button[aria-current],#cues button:hover { border-top-color:var(--trace); background:#2b4043; color:white }
+#cues button[aria-current] span { color:var(--trace) }
+@media(max-width:1100px){
+  #cues button span { display:block; margin:0 0 4px }
+}
 .panels { display:grid; grid-template-columns:minmax(0,1fr) clamp(315px,26vw,375px) }
 .map { min-width:0; display:flex; flex-direction:column; justify-content:space-between; background:var(--panel) }
 #host svg { min-width:860px !important }
@@ -63,7 +81,7 @@ h1 { margin:0; color:var(--trace); font-size:13px }
 .scale { font-size:10px; padding:4px 5px; color:var(--muted); border-block:1px solid var(--line) }
 .scale span:nth-child(2) { text-align:center }
 .scale span:last-child,#rows button span:last-child { text-align:right }
-#rows { max-height:430px; overflow:auto }
+#rows { height:430px; overflow:auto }
 #rows button { width:100%; min-height:23px; padding:2px 4px; background:none; color:inherit; font:12px monospace; border:1px solid transparent; border-radius:0 }
 #rows button:hover,#rows button[aria-pressed=true] { background:#26393a; box-shadow:none; border-color:#516666 }
 #rows button:focus-visible { outline-offset:-2px }
@@ -91,7 +109,7 @@ h1 { margin:0; color:var(--trace); font-size:13px }
 footer { padding:13px 7px; font:13px/1.4 monospace }
 @media(max-width:1310px){
  .panels { grid-template-columns:1fr }
- #rows { max-height:none }
+ #rows { height:auto }
  aside { border-left:none; border-top:1px solid var(--line) }
  #host svg { min-width:850px !important }
 }
@@ -108,20 +126,28 @@ footer { padding:13px 7px; font:13px/1.4 monospace }
  #instruments > div { padding:8px 10px }
  #instruments strong { font-size:16px }
  #phase::before { margin-right:7px; width:7px; height:7px }
- .transport { padding:9px }
- #seek { order:4; flex-basis:100% }
- .transport button { padding:0 8px }
- #clock { margin:0; min-width:auto }
+ .transport { padding:9px; display:grid; grid-template-columns:repeat(3,1fr) auto; gap:7px }
+ #cycle { grid-row:2; margin:0; font-size:11px; min-width:0 }
+ #seek { grid-row:2; grid-column:2/4; width:100%; min-width:0 }
+ #clock { grid-row:2; grid-column:4; text-align:center; margin:0; min-width:auto }
+ #speed { padding-inline:4px; min-width:0 }
+ #cues { display:grid; grid-template-columns:repeat(6,1fr) }
+ #cues button { font-size:12px; padding:6px 1px 8px }
+ #cues button span { font-size:11px }
+ .transport button { min-width:0; padding:0 8px }
+ .switches,.simulation.showcase .switches { display:grid; grid-template-columns:repeat(6,1fr) }
+ .switches button { min-width:0 }
+ :is(#cues,.switches) button { grid-column:span 2 }
+ :is(#cues,.switches):has(> :last-child:nth-child(5)) button:nth-child(n+4) { grid-column:span 3 }
 }
 #host [data-diagram="NET 07"] [data-node] > text { font-size:18px }
 #host [data-diagram="NET 07"] [data-node] > text:last-of-type { font-size:15px }
 #host [data-diagram="NET 07"] [data-edge-label] text { font-size:15px }
 #host [data-node][data-active][data-state="warning"] > rect { stroke:var(--alert) }
 @media(max-width:520px){
- .transport { display:grid; grid-template-columns:.75fr 1fr 1fr 1.4fr 1fr; gap:5px }
- #seek { grid-row:2; grid-column:1/4; width:100%; min-width:0 }
- #clock { grid-row:2; grid-column:4/6; text-align:center }
- .transport button { padding:0 3px; font-size:12px; min-width:0 }
- #play { min-width:0 }
+ .transport button { padding:0 3px; font-size:12px }
+ .transport button::before { display:none }
  #rows button { min-height:32px }
+ #clock { font-size:11px }
+ .transport { gap:5px; padding:8px 6px }
 }

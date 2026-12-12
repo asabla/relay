@@ -25,6 +25,8 @@
         <button data-scenario="nominal">Nominal</button>
         <button data-scenario="slow">Slow worker</button>
         <button data-scenario="outage">API outage</button>
+        <button data-scenario="burst">Traffic burst</button>
+        <button data-scenario="cascade">Cascade</button>
       </div>
       <a href="./">Ground station</a>
     </header>
@@ -36,14 +38,20 @@
         <div><small>Indexed frames</small><strong id="count"></strong><div id="progress" aria-hidden="true"></div></div>
       </section>
       <div class="transport">
-        <button id="restart" title="Return to the first completed frame" aria-label="Restart">↺︎</button>
         <button id="play">Play</button>
+        <button id="pause" disabled>Pause</button>
         <button id="step">Step</button>
-        <output id="clock" for="seek"></output>
+        <span id="cycle"></span>
         <input type="range" id="seek" min="0" aria-label="Simulation time in milliseconds">
-        <button id="cue">Incident</button>
-        <button id="end">End</button>
+        <output id="clock" for="seek"></output>
+        <select id="speed" aria-label="Playback speed">
+          <option value="0.05">0.05×</option>
+          <option value="0.1" selected>0.1×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1">1×</option>
+        </select>
       </div>
+      <div id="cues" role="group" aria-label="Jump to event"></div>
       <div class="panels">
         <div class="map">
           <div id="host"></div>

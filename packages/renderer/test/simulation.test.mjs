@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { simulate, scenarios } from "../examples/simulation.mjs"
 import { nodes, external } from "../examples/mission.mjs"
 
-test("all three scenarios produce complete, correlated traces", () => {
+test("all scenarios produce complete, correlated traces", () => {
   for (const scenario of scenarios) {
     const run = simulate(scenario)
     const { records, batchCount } = run
@@ -77,4 +77,37 @@ test("a slow tile delays the merge while its sibling finishes normally", () => {
   assert.equal(run.stateAt(run.finish).latest.get("east").value, 38)
   const nominal = simulate("nominal")
   assert.ok(nominal.steps.every((t) => nominal.stateAt(t).waiting === 0))
+})
+
+test("every scenario has ordered shortcuts and complete traces for 18 frames", () => {
+  for (const scenario of scenarios) {
+    const run = simulate(scenario)
+    assert.equal(run.batchCount, 18)
+    assert.equal(run.cues[0].at, run.baseline)
+    assert.equal(run.cues.at(-1).at, run.finish)
+    assert.ok(run.cues.some((cue) => cue.at === run.incident))
+    for (const [i, cue] of run.cues.entries()) {
+      if (i) assert.ok(run.cues[i - 1].at < cue.at)
+      const state = run.stateAt(cue.at)
+      assert.ok(state.visible.some((s) => s.frame === state.frame && s.key === cue.target))
+      if (cue.label === "Drain") assert.ok(state.waiting > 0)
+    }
+  }
+})
+
+test("a burst builds a backlog without an outage, while cascade also blocks the worker", () => {
+  const burst = simulate("burst")
+  const peak = burst.stateAt(burst.incident)
+  assert.equal(peak.waiting, 5)
+  assert.equal(peak.retries, 0)
+  assert.equal(peak.latest.get("orbit").value, 200)
+  const cascade = simulate("cascade")
+  const state = (label) => cascade.stateAt(cascade.cues.find((cue) => cue.label === label).at)
+  assert.equal(state("Surge").latest.get("orbit").value, 503)
+  const late = state("Tile B late")
+  assert.equal(late.retries, 2)
+  assert.equal(late.latest.get("orbit").value, 200)
+  assert.equal(late.latest.get("east").value, 201)
+  assert.ok(late.waiting > peak.waiting)
+  assert.equal(state("Complete").waiting, 0)
 })

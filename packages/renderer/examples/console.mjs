@@ -1,7 +1,7 @@
 import { mount } from "@relay/renderer/browser"
 import { network, diagrams, nodes, measurement } from "./mission.mjs"
 import { simulate } from "./simulation.mjs"
-import { centerSelection } from "./viewport.mjs"
+import { centerSelection, clearPulses, activePulses } from "./viewport.mjs"
 
 const element = (id) => document.getElementById(id)
 const labels = new Map(nodes.map((node) => [node.id, node.label]))
@@ -10,12 +10,16 @@ const host = element("host")
 const selector = element("frame")
 const seek = element("seek")
 const play = element("play")
+const pauseButton = element("pause")
+const speed = element("speed")
+const cues = element("cues")
 const rows = element("rows")
 const scenarioButtons = document.querySelectorAll("[data-scenario]")
 const pad = (n) => String(n).padStart(2, "0")
 let run, scenario, time, state, focus, display, inspected, animation
 let updating = false
 let pendingPaint
+let cycle
 
 function bindings(diagram) {
   return diagram.nodes.map(({ id }) => ({
@@ -43,13 +47,11 @@ function mountMap() {
     details: diagrams.slice(1).map((diagram) => ({ diagram, bindings: bindings(diagram) })),
     onSelect(id) {
       if (updating) return
-      pause()
       choose(id)
     },
     onNavigate() {
       markActive()
       if (updating) return
-      pause()
       const key =
         current() === network
           ? null
@@ -71,7 +73,6 @@ function markActive() {
 }
 
 function inspectSpan(record) {
-  pause()
   updating = true
   if (!current().nodes.some((n) => n.id === record.key)) {
     display.back()
@@ -163,6 +164,12 @@ function waterfall() {
 }
 
 function status() {
+  if (scenario === "cascade" && state.latest.get("orbit").value >= 400 && state.waiting) {
+    return [
+      "Cascade",
+      "Orbit lookup failed during a burst. Receipts continue while processing is blocked.",
+    ]
+  }
   if (state.latest.get("orbit").value >= 400) {
     return ["API outage", "Orbit API returned 503. The resolver will retry while new frames queue."]
   }
@@ -172,13 +179,19 @@ function status() {
       "Worker B is delaying the merge. Open Processor to inspect both workers.",
     ]
   }
+  if (scenario === "burst" && state.waiting && time <= run.incident) {
+    return [
+      "Traffic burst",
+      "Frames arrive every 32 ms. The processor needs 67 ms to process each frame.",
+    ]
+  }
   if (state.waiting) {
     return ["Draining", "Processing has resumed. Waiting frames leave the queue in arrival order."]
   }
   if (time === run.finish) {
     return [
       scenario === "nominal" ? "Nominal" : "Recovered",
-      "All seven frames are indexed. Restart to replay the sequence.",
+      `All ${run.batchCount} frames are indexed. The queue is empty.`,
     ]
   }
   return ["Nominal", "Select a service or a trace row to inspect the request."]
@@ -194,9 +207,15 @@ function readings() {
     "--complete",
     (100 * state.delivered) / run.batchCount + "%",
   )
-  element("depth").textContent = pad(state.waiting) + " jobs"
+  element("depth").textContent = pad(state.waiting) + (state.waiting === 1 ? " job" : " jobs")
   element("depth").classList.toggle("warn", state.waiting > 1)
   element("retries").textContent = pad(state.retries)
+  element("cycle").textContent = "Cycle " + pad(cycle)
+  const active = run.cues.findLastIndex((cue) => cue.at <= time)
+  for (const [i, button] of Array.from(cues.children).entries()) {
+    if (i === active) button.setAttribute("aria-current", "step")
+    else button.removeAttribute("aria-current")
+  }
   element("clock").textContent = "T+" + (time / 1000).toFixed(3) + " s"
 }
 
@@ -219,7 +238,6 @@ function draw(next, animate = false) {
   time = next
   state = run.stateAt(time)
   seek.value = time
-  element("step").disabled = time === run.finish
   const frame = Number(selector.value) || state.frame
   focus = state.visible.filter((s) => s.frame === frame)
   const lastFrame = Math.max(...state.visible.map((s) => s.frame))
@@ -232,9 +250,17 @@ function draw(next, animate = false) {
   // Replaying older offsets delivers a new snapshot to the live renderer.
   paintMeasurements()
   if (animate) {
+    let busy
     for (const s of state.visible) {
       if (s.start <= previous || s.start > time) continue
-      for (const edge of current().edges) if (edge.to === s.key) display.pulse(edge.id)
+      busy ??= new Set(
+        activePulses(host).map((pulse) => pulse.effect.target.closest("[data-edge]").dataset.edge),
+      )
+      for (const edge of current().edges) {
+        if (edge.to !== s.key || busy.has(edge.id)) continue
+        display.pulse(edge.id)
+        busy.add(edge.id)
+      }
     }
   }
   markActive()
@@ -247,9 +273,12 @@ function draw(next, animate = false) {
 }
 
 function pause() {
+  clearPulses(host)
   cancelAnimationFrame(animation)
   animation = undefined
-  play.textContent = "Play"
+  play.disabled = false
+  if (document.activeElement === pauseButton) play.focus({ preventScroll: true })
+  pauseButton.disabled = true
 }
 
 function jump(next) {
@@ -258,8 +287,33 @@ function jump(next) {
   draw(next)
 }
 
+function showCues() {
+  cues.replaceChildren(
+    ...run.cues.map(({ label, at, target }) => {
+      const button = document.createElement("button")
+      const stamp = document.createElement("span")
+      stamp.textContent = "T+" + (at / 1000).toFixed(3)
+      button.append(stamp, label)
+      button.onclick = () => {
+        if (at === run.finish && selector.value) return jump(at)
+        pause()
+        selector.value = ""
+        if (current() !== network) display.back()
+        draw(at)
+        display.select(target)
+        choose(target)
+        centerSelection(host)
+        button.focus({ preventScroll: true })
+      }
+      return button
+    }),
+  )
+}
+
 function load(next) {
+  const running = animation !== undefined
   pause()
+  cycle = 1
   scenario = next
   for (const button of scenarioButtons)
     button.setAttribute("aria-pressed", button.dataset.scenario === next)
@@ -269,35 +323,58 @@ function load(next) {
   element("progress").style.setProperty("--frames", run.batchCount)
   seek.min = run.baseline
   seek.max = run.finish
-  element("cue").hidden = scenario === "nominal"
+  showCues()
   mountMap()
-  jump(run.incident)
-  display.select(scenario === "outage" ? "orbit" : "processor")
+  draw(run.incident)
+  display.select(run.cues.find((cue) => cue.at === run.incident).target)
   centerSelection(host)
+  if (running) start()
 }
 
-for (const button of scenarioButtons) button.onclick = () => load(button.dataset.scenario)
-selector.onchange = () => jump(time)
-seek.oninput = () => jump(Number(seek.value))
-element("restart").onclick = () => jump(run.baseline)
-element("cue").onclick = () => jump(run.incident)
-element("end").onclick = () => jump(run.finish)
-element("step").onclick = () => {
-  pause()
-  draw(run.steps.find((t) => t > time) ?? run.finish, true)
+// Reuse the finite OTLP recording. A new cycle cannot expose the previous
+// cycle's pinned span or completion log before that operation starts.
+function nextCycle(count = 1, offset = 0) {
+  clearPulses(host)
+  cycle += count
+  selector.value = ""
+  inspected = undefined
+  draw(run.baseline + offset)
 }
-play.onclick = () => {
-  if (animation !== undefined) return pause()
-  if (time === run.finish) jump(run.baseline)
-  const start = performance.now()
-  const offset = time
-  play.textContent = "Pause"
+
+function start() {
+  if (animation !== undefined) return
+  if (time === run.finish) nextCycle()
+  pauseButton.disabled = false
+  if (document.activeElement === play) pauseButton.focus({ preventScroll: true })
+  play.disabled = true
+  let last = performance.now()
+  let offset = time - run.baseline
   function tick(now) {
-    const next = Math.min(run.finish, offset + Math.floor((now - start) / 10))
-    if (next >= time + 3 || next === run.finish) draw(next, true)
-    if (time >= run.finish) return pause()
+    offset += Math.max(0, now - last) * Number(speed.value)
+    last = now
+    if (offset >= run.cycleDuration) {
+      // A background tab may skip multiple cycles between animation frames.
+      const cycles = Math.floor(offset / run.cycleDuration)
+      offset %= run.cycleDuration
+      nextCycle(cycles, Math.min(Math.floor(offset), run.finish - run.baseline))
+    } else {
+      const next = Math.min(run.finish, run.baseline + Math.floor(offset))
+      if (next >= time + 3 || (next === run.finish && time < run.finish)) draw(next, true)
+    }
     animation = requestAnimationFrame(tick)
   }
   animation = requestAnimationFrame(tick)
 }
+
+for (const button of scenarioButtons) button.onclick = () => load(button.dataset.scenario)
+selector.onchange = () => draw(time)
+seek.oninput = () => jump(Number(seek.value))
+element("step").onclick = () => {
+  pause()
+  if (time === run.finish) return nextCycle()
+  const next = run.steps.find((t) => t > time)
+  draw(next, true)
+}
+play.onclick = start
+pauseButton.onclick = pause
 load("outage")

@@ -1,11 +1,15 @@
 import { mount } from "@relay/renderer/browser"
 import { decoder, gateway, station } from "./station.mjs"
-import { centerSelection } from "./viewport.mjs"
+import { centerSelection, clearPulses } from "./viewport.mjs"
 
 const host = document.querySelector("#host")
 const transport = document.querySelector("#transport")
 const step = document.querySelector("#step")
 const play = document.querySelector("#play")
+const pauseButton = document.querySelector("#pause")
+const route = document.querySelector("#route")
+const legs = document.querySelector("#legs")
+const hint = document.querySelector("#hint")
 const evidence = document.querySelector("#evidence")
 const spanLabel = document.querySelector("#span-id")
 const feed = document.querySelector("#feed")
@@ -60,6 +64,41 @@ let refresh
 let timer
 let index = 0
 let advancing = false
+let priorSelection
+let flow
+
+// Follow the request into each service before returning to the main route.
+const stages = [
+  [station, "Receive", ["link"]],
+  [gateway, "Gateway", ["packets", "policy", "accepted"]],
+  [station, "Dispatch", ["frames"]],
+  [decoder, "Decode", ["in-a", "in-b", "out-a", "out-b"]],
+  [station, "Archive", ["tiles"]],
+  [station, "Notify", ["events", "status"]],
+]
+
+function prepareFlow() {
+  index = 0
+  flow = []
+  legs?.replaceChildren()
+  for (const [diagram, label, edges] of stages) {
+    if (current !== station && diagram !== current) continue
+    const first = flow.length
+    const button = document.createElement("button")
+    button.textContent = label
+    button.onclick = () => {
+      pause()
+      index = first
+      advance()
+    }
+    legs?.append(button)
+    for (const id of edges) {
+      flow.push({ diagram, edge: diagram.edges.find((edge) => edge.id === id), button })
+    }
+  }
+  if (legs) legs.hidden = current !== station
+  step.textContent = `0/${flow.length} · Ready`
+}
 
 function showConnections(id) {
   const list = document.querySelector("#connections")
@@ -104,21 +143,40 @@ function inspect(id) {
 }
 
 function pause() {
+  clearPulses(host)
   clearInterval(timer)
   timer = undefined
-  play.textContent = "Play flow"
-  play.dataset.playing = "false"
+  play.disabled = false
+  if (document.activeElement === pauseButton) play.focus({ preventScroll: true })
+  pauseButton.disabled = true
 }
 
 function advance() {
-  if (index === current.edges.length) index = 0
-  const edge = current.edges[index++]
+  if (index === flow.length) index = 0
+  const { diagram, edge, button } = flow[index++]
   advancing = true
-  display.select(edge.id)
+  if (current !== diagram) {
+    clearPulses(host)
+    const focused = document.activeElement
+    if (current !== station) {
+      display.select(priorSelection)
+      display.back()
+    }
+    if (diagram !== station) {
+      display.open(station.nodes.find((n) => n.detail === diagram.id).id)
+      priorSelection = display.selected
+    }
+    // Programmatic navigation must leave the playback controls accessible.
+    if (focused?.isConnected) focused.focus({ preventScroll: true })
+  }
+  // Show the destination metrics unless the connection has its own queue gauge.
+  display.select(edge.id === "frames" ? edge.id : edge.to)
   advancing = false
+  centerSelection(host, edge.to)
   display.pulse(edge.id)
-  step.textContent = `${index}/${current.edges.length} · ${edge.from} → ${edge.to}`
-  if (index === current.edges.length) pause()
+  for (const stage of legs?.children ?? []) stage.setAttribute("aria-pressed", stage === button)
+  step.textContent = `${index}/${flow.length} · ${edge.from} → ${edge.to}`
+  if (hint) hint.textContent = edge.label + " · " + diagram.title
 }
 
 function updateControls() {
@@ -166,15 +224,17 @@ const source = {
 }
 
 function navigate(diagramId) {
-  pause()
-  index = 0
   current = [station, decoder, gateway].find((d) => d.id === diagramId)
-  step.textContent =
-    location.hash === "#manual"
-      ? "Select a component to see its connections"
-      : current === station
-        ? "Select Gateway or Decoder to explore"
-        : "Select a component to inspect"
+  if (advancing) return
+  pause()
+  if (!live && location.hash !== "#manual") prepareFlow()
+  if (hint)
+    hint.textContent =
+      location.hash === "#manual"
+        ? "Select a component to see its connections"
+        : current === station
+          ? "Play loops through all stages"
+          : "Play loops through this service"
   if (!display.selected) {
     display.select(current === decoder ? "DC-B" : current === gateway ? "EXT-01" : "DC-01")
     if (location.hash !== "#manual") centerSelection(host)
@@ -187,6 +247,7 @@ function show() {
   const diagram = views[view]
   current = diagram
   const manual = view === "manual"
+  if (route) route.hidden = manual || !!live
   scenarios.style.display = transport.style.display = manual || live ? "none" : "flex"
   for (const button of document.querySelectorAll("[data-view]")) {
     button.setAttribute("aria-pressed", button.dataset.view === view)
@@ -230,12 +291,14 @@ export function startStation(createFeed) {
     updateControls()
   }
   play.onclick = () => {
-    if (timer) return pause()
-    play.textContent = "Pause flow"
-    play.dataset.playing = "true"
+    if (timer !== undefined) return
+    pauseButton.disabled = false
+    if (document.activeElement === play) pauseButton.focus({ preventScroll: true })
+    play.disabled = true
     timer = setInterval(advance, 1400)
     advance()
   }
+  pauseButton.onclick = pause
   document.querySelector("#next").onclick = () => {
     pause()
     advance()

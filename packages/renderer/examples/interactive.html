@@ -21,6 +21,7 @@
     nav a { color:inherit; font:bold 12px Arial; padding:9px 5px; text-underline-offset:3px }
     button { font:600 12px Arial; color:inherit; border:1px solid #93938b; border-radius:3px; background:#f6f3eb; min-height:36px; padding:0 13px; cursor:pointer }
     button[aria-pressed=true] { color:#fff9ed; background:#263130; border-color:#263130; box-shadow:inset 0 -3px #e75a29 }
+    button:disabled { opacity:.55; cursor:default }
     #panel { border:4px solid #202626; border-radius:5px; overflow:hidden }
     #transport, footer { font:12px monospace }
     #step { padding:0 8px; color:#424642 }
@@ -46,8 +47,9 @@
       </label>
       <div id="transport">
         <span id="step"></span>
-        <button id="play">Play flow</button>
-        <button id="next">Next step</button>
+        <button id="play">Play</button>
+        <button id="pause" disabled>Pause</button>
+        <button id="next">Step</button>
       </div>
     </header>
     <div id="panel">
