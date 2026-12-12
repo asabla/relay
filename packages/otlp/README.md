@@ -1,5 +1,7 @@
 # @relay/otlp
 
+[Follow a request through a local service](../../docs/examples.md#follow-an-opentelemetry-request) to see a measurement, a span and its log together.
+
 Use this adapter in the host application to select measurements, spans and logs from [OTLP/HTTP JSON exports](https://opentelemetry.io/docs/specs/otlp/). The adapter has no runtime dependencies. The host owns transport and decides which records to expose to the browser.
 
 ## Map an operation

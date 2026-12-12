@@ -120,6 +120,7 @@ export function readProject(input) {
   checkLinks(views)
   return {
     project: {
+      ...(input.$schema === undefined ? {} : { $schema: input.$schema }),
       version: input.version,
       theme: input.theme ?? "mission-control",
       ...views[0].diagram,
