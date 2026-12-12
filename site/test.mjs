@@ -3,7 +3,7 @@ import { once } from "node:events"
 import { readdir, readFile } from "node:fs/promises"
 import { before, after, test } from "node:test"
 import { chromium } from "playwright-core"
-import { renderSvg, renderSymbol, symbols } from "@relay/renderer"
+import { renderSvg, renderSymbol, symbols, symbolGroups } from "@relay/renderer"
 import { station } from "../packages/renderer/examples/station.mjs"
 import { preview } from "./preview.mjs"
 
@@ -41,9 +41,15 @@ async function open(t, path = "", options = {}) {
 test("the artifact only contains browser assets and standalone exports", async () => {
   const files = await readdir(new URL("../dist/pages/", import.meta.url), { recursive: true })
   assert.equal(files.filter((name) => name.startsWith("svg/") && name.endsWith(".svg")).length, 14)
+  const icons = Object.keys(symbols).flatMap((id) =>
+    ["manual", "mission-control"].map((theme) => `symbols/${id}-${theme}.svg`),
+  )
+  assert.deepEqual(files.filter((file) => file.startsWith("symbols/")).sort(), icons.sort())
   assert.ok(
     !files.some((name) =>
-      /live|receiver|server\.mjs|send|node_modules|\.d\.ts|\.env|\.png/.test(name),
+      /(?:^|\/)(?:live|receiver|server|send)\.(?:mjs|js)$|node_modules|\.d\.ts|\.env|\.png/.test(
+        name,
+      ),
     ),
   )
   for (const path of [
@@ -345,4 +351,81 @@ test("the component picker inspects services without drilling in and fit is reve
   assert.ok((await width()) > 360)
   const box = await page.locator('[data-node="DC-B"]').boundingBox()
   assert.ok(box.x > 0 && box.x + box.width < 360)
+})
+
+test("categories, keywords and keyboard selection work together on narrow screens", async (t) => {
+  const page = await open(t, "symbols.html#group=Compute&theme=manual", {
+    viewport: { width: 320, height: 720 },
+  })
+  const select = page.getByLabel("Category")
+  const filter = page.getByLabel("Find a symbol")
+  const visible = page.locator("#symbols a:visible")
+  const preview = page.locator("#spec h2")
+  assert.equal(await visible.count(), symbolGroups.Compute.length)
+  await filter.fill("K8S")
+  assert.equal(await visible.count(), 2)
+  await visible.last().focus()
+  await page.keyboard.press("Enter")
+  await page.waitForURL(/symbol=pod&theme=manual&group=Compute/)
+  await page.reload()
+  assert.equal(await select.inputValue(), "Compute")
+  assert.equal(await preview.innerText(), "Pod")
+  await filter.fill("otel")
+  assert.ok(await page.locator("#no-results").isVisible())
+  await page.getByRole("button", { name: "Mission control" }).click()
+  assert.equal(await filter.inputValue(), "otel")
+  assert.equal(await visible.count(), 0)
+  await page.getByRole("button", { name: "Manual" }).click()
+  await page.locator("#reset").click()
+  assert.equal(await select.inputValue(), "")
+  await filter.fill("OTLP")
+  assert.equal(
+    await visible.count(),
+    symbolGroups.Observability.length + symbolGroups.Pipelines.length,
+  )
+  await select.selectOption("Pipelines")
+  await filter.fill("otel exporter")
+  assert.equal(await visible.count(), 1)
+  assert.equal(await preview.innerText(), "Exporter")
+  await page.getByRole("button", { name: "Mission control" }).click()
+  await page.waitForURL(/symbol=exporter&theme=mission-control&group=Pipelines/)
+  assert.match(
+    await page.locator(".download").getAttribute("href"),
+    /exporter-mission-control.svg$/,
+  )
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320)
+})
+
+test("all symbols have visible artwork and clear the SVG frame in both themes", async (t) => {
+  const page = await open(t, "symbols.html")
+  const failures = await page.evaluate(async () => {
+    const canvas = document.createElement("canvas")
+    canvas.width = 120
+    canvas.height = 96
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })
+    const failures = []
+    for (const link of document.querySelectorAll("#symbols a")) {
+      for (const theme of ["manual", "mission-control"]) {
+        const image = new Image()
+        image.src = "./symbols/" + link.dataset.symbol + "-" + theme + ".svg"
+        await image.decode()
+        ctx.clearRect(0, 0, canvas.width, canvas.height)
+        ctx.drawImage(image, 0, 0)
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+        let ink = 0
+        let clipped = false
+        for (let i = 3; i < pixels.length; i += 4) {
+          if (!pixels[i]) continue
+          ink++
+          const x = Math.floor(i / 4) % canvas.width
+          const y = Math.floor(i / 4 / canvas.width)
+          if (x === 0 || y === 0 || x === canvas.width - 1 || y === canvas.height - 1)
+            clipped = true
+        }
+        if (!ink || clipped) failures.push(image.src)
+      }
+    }
+    return failures
+  })
+  assert.deepEqual(failures, [])
 })

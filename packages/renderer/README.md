@@ -32,20 +32,35 @@ The default theme is `mission-control`. Both themes use the same positions and c
 
 ## Symbols
 
-Use the [symbol library](https://asabla.github.io/relay/symbols.html) to preview each drawing in both themes. **Copy** puts a property such as `symbol: "collector"` on the clipboard.
+Use the [symbol library](https://asabla.github.io/relay/symbols.html) to preview each drawing in both themes. Filter by category or search by name, ID or keyword. For example, search for `OTLP` to see telemetry signals and processing components. **Copy** puts a property such as `symbol: "collector"` on the clipboard.
 
 | Use | Symbol IDs |
 | --- | --- |
-| Space and networks | `antenna`, `satellite`, `gateway`, `balancer`, `external`, `cloud` |
-| Computing | `server`, `container`, `processor`, `monitor` |
-| Data and messaging | `storage`, `database`, `bucket`, `cache`, `queue`, `bus` |
-| Observability | `collector`, `metrics`, `traces`, `logs` |
+| Space | `antenna`, `satellite`, `rover`, `observatory`, `telescope`, `station`, `capsule`, `lander`, `planet`, `orbit` |
+| Networks | `gateway`, `balancer`, `external`, `cloud`, `router`, `switch`, `wifi`, `dns`, `proxy`, `cdn` |
+| Compute | `server`, `container`, `processor`, `rack`, `cluster`, `pod`, `vm`, `gpu`, `memory`, `edge` |
+| Clients | `monitor`, `browser`, `laptop`, `phone`, `tablet`, `terminal`, `user`, `team`, `kiosk`, `watch` |
+| Storage | `storage`, `database`, `bucket`, `cache`, `disk`, `tape`, `folder`, `file`, `backup`, `warehouse` |
+| Data | `table`, `graph`, `document`, `vector`, `timeseries`, `lake`, `stream`, `index`, `shard`, `replica` |
+| Messaging | `queue`, `bus`, `topic`, `broker`, `mail`, `webhook`, `pubsub`, `retry`, `deadletter`, `batch` |
+| Services | `api`, `function`, `worker`, `scheduler`, `microservice`, `mesh`, `workflow`, `search`, `payment`, `notification` |
+| Security | `firewall`, `lock`, `key`, `vault`, `certificate`, `shield`, `identity`, `fingerprint`, `token`, `vpn` |
+| Observability | `collector`, `metrics`, `logs`, `traces`, `profiles`, `alert`, `dashboard`, `gauge`, `heartbeat`, `events` |
+| Pipelines | `receiver`, `exporter`, `sampler`, `filter`, `transform`, `aggregate`, `buffer`, `enrich`, `route`, `pipeline` |
+| Delivery | `git`, `branch`, `build`, `test`, `deploy`, `package`, `registry`, `config`, `code`, `flag` |
+| Facilities | `factory`, `pump`, `valve`, `tank`, `motor`, `fan`, `power`, `battery`, `solar`, `transformer` |
+| Sensors | `sensor`, `temperature`, `pressure`, `flow`, `meter`, `camera`, `radar`, `gps`, `tower`, `humidity` |
+| AI | `model`, `agent`, `inference`, `embedding`, `dataset`, `training`, `prompt`, `context`, `tool`, `chatbot` |
+| Reliability | `breaker`, `timeout`, `limiter`, `failover`, `redundancy`, `health`, `scale`, `snapshot`, `incident`, `maintenance` |
+| Boundaries | `region`, `zone`, `datacenter`, `subnet`, `ingress`, `egress`, `peering`, `tunnel`, `endpoint`, `private` |
+| Transport | `drone`, `aircraft`, `vessel`, `truck`, `train`, `car`, `depot`, `port`, `beacon`, `conveyor` |
 
 ```ts
-import { symbols, isSymbolName, renderSymbol, type SymbolName } from "@relay/renderer"
+import { symbols, symbolGroups, isSymbolName, renderSymbol, type SymbolName } from "@relay/renderer"
 
 const name: SymbolName = "collector"
 const label = symbols[name]
+const instruments = symbolGroups.Observability.map(id => ({ id, label: symbols[id] }))
 const icon = renderSymbol(name, { theme: "manual" })
 
 function preview(input: unknown) {
@@ -53,7 +68,9 @@ function preview(input: unknown) {
 }
 ```
 
-`symbols` maps each ID to a label. `renderSymbol` returns a transparent 120 × 96 SVG. Use the manual theme on light backgrounds. An unknown ID passed directly to `renderSymbol` throws a `RangeError`.
+`symbols` maps each ID to a label. `symbolGroups` contains read-only arrays of IDs grouped by use. Store the ID with your diagram. The position in the catalog can change.
+
+`renderSymbol` returns a transparent 120 × 96 SVG. Use the manual theme on light backgrounds. An unknown ID passed directly to `renderSymbol` throws a `RangeError`.
 
 ## Mount a browser view
 

@@ -2,7 +2,7 @@
   <div class="heading">
     <div>
       <h1>Symbol library</h1>
-      <p>Choose a component for your diagram. Each symbol also works as a standalone SVG.</p>
+      <p>Browse by category, copy a TypeScript property or download an SVG.</p>
     </div>
     <div class="switches" role="group" aria-label="Theme">
       <button data-theme="mission-control" aria-pressed="true">Mission control</button>
@@ -12,12 +12,17 @@
   <div class="housing">
     <div class="catalog-tools">
       <label for="filter">Find a symbol</label>
-      <input id="filter" type="search" placeholder="Name or ID" autocomplete="off">
-      <output for="filter" id="matches"></output>
+      <input id="filter" type="search" placeholder="Name, ID or keyword" autocomplete="off">
+      <label for="category">Category</label>
+      <select id="category">
+        <option value="">All categories</option>
+        <!-- categories -->
+      </select>
+      <output for="filter category" id="matches"></output>
     </div>
     <div class="catalog">
       <div id="symbols"><!-- symbols --></div>
-      <div id="no-results" hidden>No matching symbols. <button id="reset">Clear search</button></div>
+      <div id="no-results" hidden>No matching symbols. <button id="reset">Clear filters</button></div>
       <section id="spec" aria-label="Selected symbol">
         <div class="sheet">
           <span id="part"></span>

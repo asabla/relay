@@ -201,6 +201,16 @@ test("the two gateway protocols appear on separate branches", () => {
   assert.ok(nats.y > centers.get("0")[1])
 })
 
+test("the catalog lists each symbol once and keeps its groups immutable", async () => {
+  const { symbols, symbolGroups } = await import("@relay/renderer")
+  assert.ok(Object.isFrozen(symbolGroups))
+  for (const ids of Object.values(symbolGroups)) {
+    assert.ok(Object.isFrozen(ids) && ids.length > 0)
+  }
+  assert.deepEqual(Object.values(symbolGroups).flat().sort(), Object.keys(symbols).sort())
+  assert.equal(new Set(Object.values(symbols)).size, Object.keys(symbols).length)
+})
+
 test("the public symbol catalog and both render paths share the same vector artwork", async () => {
   const { symbols, renderSymbol, isSymbolName } = await import("@relay/renderer")
   assert.ok(Object.isFrozen(symbols))
@@ -210,6 +220,13 @@ test("the public symbol catalog and both render paths share the same vector artw
   }
   assert.throws(() => renderSymbol("server", { theme: "constructor" }), TypeError)
   for (const theme of ["manual", "mission-control"]) {
+    const fallback = renderSvg(
+      {
+        ...diagram([]),
+        nodes: [{ id: "n", label: "N", at: [0, 0], symbol: "unknown" }],
+      },
+      { theme },
+    )
     const seen = new Set()
     for (const [symbol, title] of Object.entries(symbols)) {
       assert.ok(isSymbolName(symbol))
@@ -217,7 +234,7 @@ test("the public symbol catalog and both render paths share the same vector artw
       assert.ok(svg.includes("<title>" + title + "</title>"))
       assert.doesNotMatch(svg, /<script|href=|url\(|undefined|NaN|Infinity/)
       const artwork = svg.slice(svg.indexOf("<g "), svg.indexOf("</svg>")).trim()
-      assert.ok(!seen.has(artwork), symbol)
+      assert.ok(!seen.has(artwork) && !fallback.includes(artwork), symbol)
       seen.add(artwork)
       const node = { id: "n", label: title, at: [0, 0], symbol }
       assert.ok(renderSvg({ ...diagram([]), nodes: [node] }, { theme }).includes(artwork))
