@@ -64,7 +64,10 @@ renderSymbol("exporter")
 // @ts-expect-error The catalog is read-only.
 symbolGroups.Space.push("planet")
 const id: unknown = title
-if (isSymbolName(id)) renderSymbol(id, options)
+if (isSymbolName(id)) {
+  renderSymbol(id, options)
+}
+
 // @ts-expect-error Standalone icons must be built in.
 renderSymbol("my-component")
 const path: readonly string[] = display.path

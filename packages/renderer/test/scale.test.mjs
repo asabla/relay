@@ -16,7 +16,8 @@ function grid(size) {
     .map(({ id }, i) => ({ id: "E" + i, from: "N" + i, to: id, label: "HTTP" }))
   return { id: "net", title: "Network", nodes, edges }
 }
-for (const size of [10, 50, 100, 500])
+
+for (const size of [10, 50, 100, 500]) {
   test("automatic routing and stable placement at " + size + " services", () => {
     const input = grid(size),
       diagram = arrangeDiagram(input)
@@ -26,11 +27,18 @@ for (const size of [10, 50, 100, 500])
     assert.equal(bands.length, 5)
     assert.equal(new Set([...centers.values()].map(String)).size, size)
     assert.deepEqual(inspectDiagram(diagram), [])
-    for (const { points } of routes)
-      for (const [i, [x, y]] of points.entries())
-        if (i) assert.ok(x === points[i - 1][0] || y === points[i - 1][1])
+    for (const { points } of routes) {
+      for (const [i, [x, y]] of points.entries()) {
+        if (i) {
+          assert.ok(x === points[i - 1][0] || y === points[i - 1][1])
+        }
+      }
+    }
+
     assert.equal(renderSvg(diagram).match(/data-node=/g).length, size)
   })
+}
+
 test("zones respect explicit positions and escape supplied captions", () => {
   const source = grid(3)
   source.nodes.forEach((n, i) => {
@@ -61,12 +69,14 @@ test("instruments and drawings are portable and reject active content", async ()
     "lamp",
     "segments",
     "custom",
-  ])
+  ]) {
     for (const theme of ["manual", "mission-control"]) {
       const svg = renderInstrument({ ...data, kind, theme })
       assert.match(svg, /&lt;LOAD&gt; · Warning · 77/)
       assert.doesNotMatch(svg, /NaN|undefined|<script/)
     }
+  }
+
   assert.throws(() => renderInstrument({ ...data, kind: "custom", plot: () => '"><script>' }))
   const d = grid(10)
   d.nodes[0].description = "<hello>"
@@ -78,6 +88,7 @@ test("instruments and drawings are portable and reject active content", async ()
   assert.match(svg, /data-note="N0"[\s\S]*&lt;hello&gt;/)
   assert.throws(() => renderSvg(diagram, { glyphs: { server: { outline: '" onload="alert(1)' } } }))
 })
+
 test("intersecting column bends use separate vertical lanes", () => {
   const diagram = arrangeDiagram({
     id: "branches",
@@ -117,7 +128,9 @@ test("trend plots preserve time gaps and include the warning limit", async () =>
     [1, 2],
     [0, 2, 1],
     [1, NaN, 3],
-  ])
+  ]) {
     assert.throws(() => renderInstrument({ ...data, times }), RangeError)
+  }
+
   assert.doesNotMatch(renderInstrument({ ...data, times: [0, 0, 0] }), /NaN|Infinity/)
 })

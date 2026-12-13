@@ -93,7 +93,9 @@ Check the [troubleshooting guide](packages/cli/README.md#troubleshooting). When 
 
 [Emil Söderling](https://github.com/asabla) maintains Relay. Read the [contribution guidelines](AGENTS.md) before you open a pull request.
 
-Run `npm test` to check the packages. For browser tests, install Chromium with `npx playwright-core install chromium` or set `CHROMIUM_PATH` to an existing Chromium executable.
+Run `npm run check` to check formatting and lint rules. Run `npm test` to test the packages.
+
+For browser tests, install Chromium with `npx playwright-core install chromium` or set `CHROMIUM_PATH` to an existing Chromium executable.
 
 ```sh
 npm run test:browser

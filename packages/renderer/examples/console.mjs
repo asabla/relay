@@ -55,13 +55,19 @@ function mountMap() {
     details: diagrams.slice(1).map((diagram) => ({ diagram, bindings: bindings(diagram) })),
     showNavigator: true,
     onSelect(id) {
-      if (updating) return
+      if (updating) {
+        return
+      }
+
       pause()
       choose(id)
     },
     onNavigate() {
       markActive()
-      if (updating) return
+      if (updating) {
+        return
+      }
+
       pause()
       const key =
         current() === network
@@ -71,7 +77,9 @@ function mountMap() {
       const target = key ?? display.selected ?? current().nodes[0].id
       display.select(target)
       choose(target)
-      if (current() !== network) display.center()
+      if (current() !== network) {
+        display.center()
+      }
     },
   })
 }
@@ -86,14 +94,20 @@ function markActive() {
 function inspectSpan(record) {
   pause()
   selector.value = String(record.frame)
-  if (focus[0].frame !== record.frame) draw(time)
+  if (focus[0].frame !== record.frame) {
+    draw(time)
+  }
+
   const control = document.activeElement
   updating = true
   if (!current().nodes.some((n) => n.id === record.key)) {
     display.back()
     const detail = diagrams.slice(1).find((d) => d.nodes.some((n) => n.id === record.key))
-    if (detail) display.open(network.nodes.find((n) => n.detail === detail.id).id)
+    if (detail) {
+      display.open(network.nodes.find((n) => n.detail === detail.id).id)
+    }
   }
+
   display.select(record.key)
   updating = false
   display.center()
@@ -107,37 +121,41 @@ function inspectSpan(record) {
 // meaningful time is the offset of the latest measurement, even on rewind.
 function showSampleTime() {
   const sample = state.latest.get(display.selected)
-  if (!sample || painted.get(sample.key) !== sample.value) return
+  if (!sample || painted.get(sample.key) !== sample.value) {
+    return
+  }
+
   const stamp = host.querySelector("[data-source] time")
-  if (!stamp) return
+  if (!stamp) {
+    return
+  }
+
   const label = "Latest sample " + timestamp(sample.at)
-  if (stamp.textContent === label) return
+  if (stamp.textContent === label) {
+    return
+  }
+
   stamp.dateTime = "PT" + sample.at / 1000 + "S"
   stamp.title = label
   stamp.textContent = label
 }
 
-function showEvidence() {
-  showSampleTime()
-  for (const row of rows.children) {
-    const selected = row.dataset.id === inspected?.spanId
-    if (row.getAttribute("aria-pressed") === String(selected)) continue
-    row.setAttribute("aria-pressed", selected)
-    // Keep the selected operation in the waterfall without scrolling the page.
-    if (selected && rows.scrollHeight > rows.clientHeight) {
-      const top = row.offsetTop
-      if (top < rows.scrollTop) rows.scrollTop = top
-      else if (top + row.offsetHeight > rows.scrollTop + rows.clientHeight)
-        rows.scrollTop = top + row.offsetHeight - rows.clientHeight
-    }
-  }
-  const record = inspected
+function clearStaleReplay(record) {
   if (copied && (copied.record !== record || copied.time !== time)) {
     copied = undefined
     copyStatus.textContent = ""
     replayUrl.hidden = true
     replayUrl.value = ""
   }
+}
+
+function showEvidence() {
+  showSampleTime()
+  syncSelectedRow()
+
+  const record = inspected
+  clearStaleReplay(record)
+
   const ended = record && record.end <= time
   const log = ended ? record.log : undefined
   element("operation").textContent = record ? operationLabel(record) : "No span at this point"
@@ -148,17 +166,10 @@ function showEvidence() {
     logTime.textContent = timestamp(record.end)
     logTime.setAttribute("aria-label", "Show map at log time " + logTime.textContent)
   }
+
   copyReplay.hidden = !record
-  const parent = focus.find((s) => s.spanId === record?.parentSpanId)
-  element("parent-id").textContent = parent ? "Parent " + parent.spanId : ""
-  element("parent").textContent = parent ? "Parent · " + labels.get(parent.key) : ""
-  element("parent").hidden = !parent
-  element("parent").onclick = parent
-    ? () => {
-        inspectSpan(parent)
-        rows.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true })
-      }
-    : null
+  showParent(record)
+
   element("log").textContent = log
     ? log.severity + " · " + log.message
     : record
@@ -181,7 +192,10 @@ function traceTime() {
 // Only count calls that have started. Later retries must stay hidden on rewind.
 function operationLabel(record) {
   const name = labels.get(record.key)
-  if (record.key !== "orbit") return name
+  if (record.key !== "orbit") {
+    return name
+  }
+
   const attempt = state.visible.filter(
     (s) => s.frame === record.frame && s.key === record.key && s.start <= record.start,
   ).length
@@ -192,7 +206,10 @@ function operationLabel(record) {
 // frame can dismiss a native picker while someone is using it.
 function showIssues() {
   const signature = state.issues.map((s) => s.spanId).join(",")
-  if (issues.dataset.spans === signature) return
+  if (issues.dataset.spans === signature) {
+    return
+  }
+
   issues.dataset.spans = signature
   const count = state.issues.length
   issues.parentElement.hidden = !count
@@ -213,8 +230,14 @@ function showIssues() {
       new Option("Frame " + pad(record.frame) + " · " + operationLabel(record), record.spanId),
     )
   }
+
   issues.classList.toggle("fault", !!errors.childElementCount)
-  for (const group of [errors, slow, queued]) if (group.childElementCount) issues.append(group)
+  for (const group of [errors, slow, queued]) {
+    if (group.childElementCount) {
+      issues.append(group)
+    }
+  }
+
   issues.selectedIndex = 0
 }
 
@@ -233,7 +256,11 @@ function waterfall() {
     rows.scrollTop = 0
     rows.dataset.trace = focus[0].traceId
   }
-  while (rows.childElementCount > focus.length) rows.lastChild.remove()
+
+  while (rows.childElementCount > focus.length) {
+    rows.lastChild.remove()
+  }
+
   focus.forEach((s, i) => {
     let row = rows.children[i]
     if (!row) {
@@ -245,6 +272,7 @@ function waterfall() {
       row.onclick = () => inspectSpan(s)
       rows.append(row)
     }
+
     const running = s.end > time
     const elapsed = Math.min(time, s.end) - s.start
     const bar = row.querySelector("b")
@@ -271,30 +299,36 @@ function status() {
       "Orbit lookup failed during a burst. Receipts continue while processing is blocked.",
     ]
   }
+
   if (state.latest.get("orbit").value >= 400) {
     return ["API outage", "Orbit API returned 503. The resolver will retry while new frames queue."]
   }
+
   if (state.issues.some((s) => s.key === "east" && s.end > time)) {
     return [
       "Slow worker",
       "Worker B is delaying the merge. Open Processor to inspect both workers.",
     ]
   }
+
   if (scenario === "burst" && state.waiting && time <= run.incident) {
     return [
       "Traffic burst",
       "Frames arrive every 32 ms. The processor needs 67 ms to process each frame.",
     ]
   }
+
   if (state.waiting) {
     return ["Draining", "Processing has resumed. Waiting frames leave the queue in arrival order."]
   }
+
   if (time === run.finish) {
     return [
       scenario === "nominal" ? "Nominal" : "Recovered",
       `All ${run.batchCount} frames are indexed. The queue is empty.`,
     ]
   }
+
   return ["Nominal", "Select a service or a trace row to inspect the request."]
 }
 
@@ -314,16 +348,22 @@ function readings() {
   element("cycle").textContent = "Cycle " + pad(cycle)
   const active = run.cues.findLastIndex((cue) => cue.at <= time)
   for (const [i, button] of Array.from(cues.children).entries()) {
-    if (i === active) button.setAttribute("aria-current", "step")
-    else button.removeAttribute("aria-current")
+    if (i === active) {
+      button.setAttribute("aria-current", "step")
+    } else {
+      button.removeAttribute("aria-current")
+    }
   }
+
   const clock = timestamp(time)
   element("clock").textContent = clock
   seek.setAttribute("aria-valuetext", clock)
   // Between events the current stage remains a valid destination.
   const cue = run.cues[active]
-  if (eventPicker.options[0].textContent !== cue.label)
+  if (eventPicker.options[0].textContent !== cue.label) {
     eventPicker.options[0].textContent = cue.label
+  }
+
   eventPicker.selectedIndex = cue.at === time ? active + 1 : 0
 }
 
@@ -334,12 +374,24 @@ function paintMeasurements(allowRetry = true) {
   const observedAt = Date.now()
   let retry = false
   for (const { key, value, unit } of state.latest.values()) {
-    if (painted.get(key) === value) continue
-    if (display.update({ key, value, unit, observedAt })) painted.set(key, value)
-    else retry = true
+    if (painted.get(key) === value) {
+      continue
+    }
+
+    if (display.update({ key, value, unit, observedAt })) {
+      painted.set(key, value)
+    } else {
+      retry = true
+    }
   }
-  if (!allowRetry) showSampleTime()
-  if (retry && allowRetry) pendingPaint = setTimeout(() => paintMeasurements(false), 4)
+
+  if (!allowRetry) {
+    showSampleTime()
+  }
+
+  if (retry && allowRetry) {
+    pendingPaint = setTimeout(() => paintMeasurements(false), 4)
+  }
 }
 
 function draw(next, animate = false) {
@@ -347,23 +399,24 @@ function draw(next, animate = false) {
   time = next
   state = run.stateAt(time)
   seek.value = time
-  const frame = Number(selector.value) || state.frame
-  focus = state.visible.filter((s) => s.frame === frame)
-  const lastFrame = Math.max(...state.visible.map((s) => s.frame))
-  for (const option of selector.options) option.disabled = Number(option.value) > lastFrame
-  if (!focus.length) {
-    selector.value = ""
-    focus = state.visible.filter((s) => s.frame === state.frame)
-  }
-  selector.options[0].textContent = "Follow · " + pad(state.frame)
+  selectFrame()
+
   // Replaying older offsets delivers a new snapshot to the live renderer.
   paintMeasurements()
   if (animate) {
     for (const s of state.visible) {
-      if (s.start <= previous || s.start > time) continue
-      for (const edge of current().edges) if (edge.to === s.key) display.pulse(edge.id)
+      if (s.start <= previous || s.start > time) {
+        continue
+      }
+
+      for (const edge of current().edges) {
+        if (edge.to === s.key) {
+          display.pulse(edge.id)
+        }
+      }
     }
   }
+
   markActive()
   readings()
   showIssues()
@@ -371,6 +424,7 @@ function draw(next, animate = false) {
     const target = current().edges.find((e) => e.id === display.selected)?.to ?? display.selected
     inspected = target ? focus.findLast((s) => s.key === target) : focus.at(-1)
   }
+
   waterfall()
 }
 
@@ -379,21 +433,33 @@ function pause() {
   cancelAnimationFrame(animation)
   animation = undefined
   play.disabled = false
-  if (document.activeElement === pauseButton) play.focus({ preventScroll: true })
+  if (document.activeElement === pauseButton) {
+    play.focus({ preventScroll: true })
+  }
+
   pauseButton.disabled = true
 }
 
 function jump(next) {
   pause()
-  if (!selector.value) inspected = undefined
+  if (!selector.value) {
+    inspected = undefined
+  }
+
   draw(next)
 }
 
 function jumpToEvent({ at, target }, control) {
-  if (at === run.finish && selector.value) return jump(at)
+  if (at === run.finish && selector.value) {
+    return jump(at)
+  }
+
   pause()
   selector.value = ""
-  if (current() !== network) display.back()
+  if (current() !== network) {
+    display.back()
+  }
+
   draw(at)
   display.select(target)
   choose(target)
@@ -424,13 +490,18 @@ function load(next, replay) {
   cycle = 1
   scenario = next
   scenarioPicker.value = next
-  for (const button of scenarioButtons)
+  for (const button of scenarioButtons) {
     button.setAttribute("aria-pressed", button.dataset.scenario === next)
+  }
+
   run = simulate(next)
   issues.removeAttribute("data-spans")
   rows.removeAttribute("data-trace")
   selector.replaceChildren(new Option("Follow", ""))
-  for (let i = 1; i <= run.batchCount; i++) selector.add(new Option("Frame " + pad(i), String(i)))
+  for (let i = 1; i <= run.batchCount; i++) {
+    selector.add(new Option("Frame " + pad(i), String(i)))
+  }
+
   element("progress").style.setProperty("--frames", run.batchCount)
   seek.min = run.baseline
   seek.max = run.finish
@@ -446,10 +517,13 @@ function load(next, replay) {
       return
     }
   }
+
   draw(run.incident)
   display.select(run.cues.find((cue) => cue.at === run.incident).target)
   display.center()
-  if (running) start()
+  if (running) {
+    start()
+  }
 }
 
 // Reuse the finite OTLP recording. A new cycle cannot expose the previous
@@ -463,13 +537,23 @@ function nextCycle(count = 1, offset = 0) {
 }
 
 function start() {
-  if (animation !== undefined) return
-  if (time === run.finish) nextCycle()
+  if (animation !== undefined) {
+    return
+  }
+
+  if (time === run.finish) {
+    nextCycle()
+  }
+
   pauseButton.disabled = false
-  if (document.activeElement === play) pauseButton.focus({ preventScroll: true })
+  if (document.activeElement === play) {
+    pauseButton.focus({ preventScroll: true })
+  }
+
   play.disabled = true
   let last = performance.now()
   let offset = time - run.baseline
+
   function tick(now) {
     offset += Math.max(0, now - last) * Number(speed.value)
     last = now
@@ -480,10 +564,14 @@ function start() {
       nextCycle(cycles, Math.min(Math.floor(offset), run.finish - run.baseline))
     } else {
       const next = Math.min(run.finish, run.baseline + Math.floor(offset))
-      if (next >= time + 3 || (next === run.finish && time < run.finish)) draw(next, true)
+      if (next >= time + 3 || (next === run.finish && time < run.finish)) {
+        draw(next, true)
+      }
     }
+
     animation = requestAnimationFrame(tick)
   }
+
   animation = requestAnimationFrame(tick)
 }
 
@@ -491,39 +579,58 @@ for (const button of scenarioButtons) {
   scenarioPicker.add(new Option(button.textContent, button.dataset.scenario))
   button.onclick = () => load(button.dataset.scenario)
 }
+
 scenarioPicker.onchange = () => load(scenarioPicker.value)
 eventPicker.onchange = () => {
   const cue = run.cues[eventPicker.selectedIndex - 1]
-  if (cue) jumpToEvent(cue, eventPicker)
+  if (cue) {
+    jumpToEvent(cue, eventPicker)
+  }
 }
+
 issues.onpointerdown = pause
 issues.onkeydown = (event) => {
-  if (event.key !== "Tab") pause()
+  if (event.key !== "Tab") {
+    pause()
+  }
 }
+
 // Service navigation temporarily transfers focus to the diagram path.
 issues.onblur = () => {
-  if (!updating) issues.selectedIndex = 0
+  if (!updating) {
+    issues.selectedIndex = 0
+  }
 }
+
 issues.onchange = () => {
   const record = state.issues.find((s) => s.spanId === issues.value)
-  if (record) inspectSpan(record)
+  if (record) {
+    inspectSpan(record)
+  }
 }
+
 logTime.onclick = () => {
   inspectSpan(inspected)
   jump(inspected.end)
   showMap()
 }
+
 selector.onchange = () => {
   pause()
   draw(time)
 }
+
 seek.oninput = () => jump(Number(seek.value))
 element("step").onclick = () => {
   pause()
-  if (time === run.finish) return nextCycle()
+  if (time === run.finish) {
+    return nextCycle()
+  }
+
   const next = run.steps.find((t) => t > time)
   draw(next, true)
 }
+
 play.onclick = start
 pauseButton.onclick = pause
 
@@ -535,8 +642,9 @@ function showMap() {
   target.focus({ preventScroll: true })
   host.scrollIntoView({ block: "nearest" })
   const box = target.getBoundingClientRect()
-  if (box.top < 0 || box.bottom > innerHeight)
+  if (box.top < 0 || box.bottom > innerHeight) {
     target.scrollIntoView({ block: "center", inline: "nearest" })
+  }
 }
 
 element("to-map").onclick = showMap
@@ -556,9 +664,14 @@ copyReplay.onclick = async () => {
   url.hash = new URLSearchParams({ scenario, at: time, span: inspected.spanId })
   try {
     await navigator.clipboard.writeText(url.href)
-    if (copied === request) copyStatus.textContent = "Copied"
+    if (copied === request) {
+      copyStatus.textContent = "Copied"
+    }
   } catch {
-    if (copied !== request) return
+    if (copied !== request) {
+      return
+    }
+
     replayUrl.value = url.href
     replayUrl.hidden = false
     replayUrl.select()
@@ -570,8 +683,61 @@ function openReplay() {
   pause()
   const params = new URLSearchParams(location.hash.slice(1))
   const name = params.get("scenario")
-  if (scenarios.includes(name)) load(name, params)
-  else load("outage")
+  if (scenarios.includes(name)) {
+    load(name, params)
+  } else {
+    load("outage")
+  }
 }
+
 window.addEventListener("hashchange", openReplay)
 openReplay()
+
+function syncSelectedRow() {
+  for (const row of rows.children) {
+    const selected = row.dataset.id === inspected?.spanId
+    if (row.getAttribute("aria-pressed") === String(selected)) {
+      continue
+    }
+
+    row.setAttribute("aria-pressed", selected)
+    // Keep the selected operation in the waterfall without scrolling the page.
+    if (selected && rows.scrollHeight > rows.clientHeight) {
+      const top = row.offsetTop
+      if (top < rows.scrollTop) {
+        rows.scrollTop = top
+      } else if (top + row.offsetHeight > rows.scrollTop + rows.clientHeight) {
+        rows.scrollTop = top + row.offsetHeight - rows.clientHeight
+      }
+    }
+  }
+}
+
+function showParent(record) {
+  const parent = focus.find((s) => s.spanId === record?.parentSpanId)
+  element("parent-id").textContent = parent ? "Parent " + parent.spanId : ""
+  element("parent").textContent = parent ? "Parent · " + labels.get(parent.key) : ""
+  element("parent").hidden = !parent
+  element("parent").onclick = parent
+    ? () => {
+        inspectSpan(parent)
+        rows.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true })
+      }
+    : null
+}
+
+function selectFrame() {
+  const frame = Number(selector.value) || state.frame
+  focus = state.visible.filter((s) => s.frame === frame)
+  const lastFrame = Math.max(...state.visible.map((s) => s.frame))
+  for (const option of selector.options) {
+    option.disabled = Number(option.value) > lastFrame
+  }
+
+  if (!focus.length) {
+    selector.value = ""
+    focus = state.visible.filter((s) => s.frame === state.frame)
+  }
+
+  selector.options[0].textContent = "Follow · " + pad(state.frame)
+}

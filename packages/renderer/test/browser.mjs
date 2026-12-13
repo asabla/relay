@@ -129,6 +129,7 @@ test("a silent source expires without moving the diagram or losing selection", a
     assert.equal(await scale.isVisible(), false)
     assert.ok((await panel.innerText()).includes(value + " ms"))
   }
+
   await page.clock.runFor(1)
   await page.evaluate(() => window.emit(0))
   assert.equal(await state(), "nominal")
@@ -196,6 +197,7 @@ test("keyboard drill-down, playback and logs follow the selected request", async
     await page.locator("#next").click()
     assert.match(await span.textContent(), operation)
   }
+
   await page.locator('[data-node="GW-01"]').press("Enter")
   await page.locator('[data-node="EXT-01"]').waitFor()
   assert.equal(await page.locator("#trace").textContent(), trace)
@@ -548,6 +550,7 @@ test("arrows move focus without selecting and modified activation inspects in pl
   await page.keyboard.press("Escape")
   assert.equal(await current(), "DC-01")
 })
+
 test("inspect the latest observation and follow a connection by keyboard", async (t) => {
   const page = await open(t)
   await page.evaluate(async () => {
@@ -600,6 +603,7 @@ test("inspect the latest observation and follow a connection by keyboard", async
   assert.equal(await focus(), "DC-A")
   assert.equal(await host.locator("[data-node][aria-pressed=true]").count(), 0)
 })
+
 test("parallel protocols, loops and selection cleanup remain unambiguous", async (t) => {
   const page = await open(t)
   await page.evaluate(async () => {

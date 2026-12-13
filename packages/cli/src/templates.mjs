@@ -27,39 +27,41 @@ const templates = {
 export const templateNames = Object.keys(templates)
 
 function getTemplate(name) {
-  if (!Object.hasOwn(templates, name))
+  if (!Object.hasOwn(templates, name)) {
     throw new Problem("USAGE", `Choose a template from ${templateNames.join(", ")}.`, "--template")
+  }
+
   return templates[name]
 }
 
 export async function starter(options) {
   let { template = "simple", theme, title, output = "architecture.relay.json" } = options
   if (["id", "node", "symbol", "label"].some((key) => options[key] !== undefined)) {
-    if (options.template || options.interactive)
-      throw new Problem("USAGE", "Use a template, interactive setup or a single component.")
-    for (const key of ["id", "title", "node", "symbol", "label"])
-      if (options[key] === undefined)
-        throw new Problem("USAGE", "Supply --" + key + " to create a single component.", key)
-    return {
-      source: { ...single(options), ...(theme ? { theme } : {}) },
-      output,
-      template: "single",
-    }
+    return singleComponent(options, theme, output)
   }
+
   if (options.interactive) {
-    if (options.json || !process.stdin.isTTY || !process.stderr.isTTY)
+    if (options.json || !process.stdin.isTTY || !process.stderr.isTTY) {
       throw new Problem("USAGE", "Use --template instead of --interactive for automation.")
+    }
+
     const terminal = createInterface({ input: process.stdin, output: process.stderr })
+
     async function ask(label, initial) {
       return (await terminal.question(`${label} [${initial}] `)).trim() || initial
     }
+
     async function choose(label, choices, initial) {
       while (true) {
         const answer = await ask(`${label} (${choices.join(", ")})`, initial)
-        if (choices.includes(answer)) return answer
+        if (choices.includes(answer)) {
+          return answer
+        }
+
         process.stderr.write("Enter one of the listed names.\n")
       }
     }
+
     try {
       template = await choose("Template", templateNames, template)
       title = await ask("Diagram title", title ?? getTemplate(template).title)
@@ -69,8 +71,33 @@ export async function starter(options) {
       terminal.close()
     }
   }
+
   const source = { ...getTemplate(template) }
-  if (theme !== undefined) source.theme = theme
-  if (title !== undefined) source.title = title
+  if (theme !== undefined) {
+    source.theme = theme
+  }
+
+  if (title !== undefined) {
+    source.title = title
+  }
+
   return { source, output, template }
+}
+
+function singleComponent(options, theme, output) {
+  if (options.template || options.interactive) {
+    throw new Problem("USAGE", "Use a template, interactive setup or a single component.")
+  }
+
+  for (const key of ["id", "title", "node", "symbol", "label"]) {
+    if (options[key] === undefined) {
+      throw new Problem("USAGE", "Supply --" + key + " to create a single component.", key)
+    }
+  }
+
+  return {
+    source: { ...single(options), ...(theme ? { theme } : {}) },
+    output,
+    template: "single",
+  }
 }

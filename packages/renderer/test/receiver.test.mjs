@@ -47,6 +47,7 @@ test("the OpenTelemetry SDK exports one request across two services", async (t) 
   const byKey = new Map(spans.map((span) => [span.key, span]))
   assert.equal(byKey.get("DC-01").parentSpanId, byKey.get("GW-01").spanId)
   assert.equal(byKey.get("EXT-01").parentSpanId, byKey.get("GW-01").spanId)
-  for (const worker of ["DC-A", "DC-B"])
+  for (const worker of ["DC-A", "DC-B"]) {
     assert.equal(byKey.get(worker).parentSpanId, byKey.get("DC-01").spanId)
+  }
 })

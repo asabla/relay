@@ -3,15 +3,24 @@ import { findView, checkTarget, Problem } from "./project.mjs"
 
 // Keep only the reachable diagrams so a scoped HTML export cannot expose its siblings.
 function subtree(project, view) {
-  if (view === project) return project
+  if (view === project) {
+    return project
+  }
+
   const views = new Map(project.details.map((detail) => [detail.id, detail]))
   const included = new Set([view])
   for (const current of included) {
-    for (const node of current.nodes) if (node.detail) included.add(views.get(node.detail))
+    for (const node of current.nodes) {
+      if (node.detail) {
+        included.add(views.get(node.detail))
+      }
+    }
   }
+
   included.delete(view)
   return { ...view, details: [...included] }
 }
+
 function html(project, target) {
   // Keep data inert even if a label contains a closing script tag.
   const { $schema, ...diagram } = project
@@ -33,26 +42,37 @@ export function render(
   format,
   { view: id, target, theme = project.theme, direction, notes } = {},
 ) {
-  if (format !== "svg" && (notes || direction !== undefined))
+  if (format !== "svg" && (notes || direction !== undefined)) {
     throw new Problem(
       "ARGUMENT",
       "Use notes and direction only with SVG.",
       notes ? "notes" : "direction",
     )
+  }
+
   if (direction !== undefined) {
-    if (!["upstream", "downstream"].includes(direction))
+    if (!["upstream", "downstream"].includes(direction)) {
       throw new Problem("ARGUMENT", "Choose upstream or downstream.", "direction", [
         "upstream",
         "downstream",
       ])
-    if (!target)
+    }
+
+    if (!target) {
       throw new Problem("REQUIRED", "Supply a target for the dependency direction.", "target")
+    }
   }
+
   const view = findView(project, id)
   checkTarget(view, target)
   const output = format === "html" ? subtree(project, view) : view
   const included = new Set([view.id])
-  if (format === "html") for (const detail of output.details) included.add(detail.id)
+  if (format === "html") {
+    for (const detail of output.details) {
+      included.add(detail.id)
+    }
+  }
+
   return {
     content:
       format === "html"

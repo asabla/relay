@@ -127,6 +127,7 @@ for (const [pkg, files] of Object.entries(modules)) {
     )
   }
 }
+
 for (const file of [
   "interactive.mjs",
   "station.mjs",
@@ -137,9 +138,11 @@ for (const file of [
 ]) {
   await copyFile(new URL(file, examples), new URL(file, output))
 }
+
 for (const file of ["showcase.css", "exports.mjs", "symbols.mjs", "keywords.mjs"]) {
   await copyFile(new URL(file, site), new URL(file, output))
 }
+
 await copyFile(new URL("../dist/relay-skill.zip", site), new URL("relay-skill.zip", output))
 await emit(
   "index.html",
@@ -149,7 +152,10 @@ await emit(
 // Keep one simulator document for the local server and the static site.
 const simulator = await text(new URL("simulation.html", examples))
 const heading = /<!-- local-heading -->[\s\S]*?<!-- \/local-heading -->/
-if (!heading.test(simulator)) throw new Error("Missing simulator heading")
+if (!heading.test(simulator)) {
+  throw new Error("Missing simulator heading")
+}
+
 await emit(
   "simulation.html",
   simulator
@@ -172,9 +178,11 @@ const gallery = [
   ["intake", diagrams[1]],
   ["processor", diagrams[2]],
 ]
+
 function escape(value) {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;")
 }
+
 await mkdir(new URL("symbols/", output))
 const sections = []
 const categories = []
@@ -185,15 +193,18 @@ for (const [group, ids] of Object.entries(symbolGroups)) {
     for (const theme of ["mission-control", "manual"]) {
       await emit(`symbols/${id}-${theme}.svg`, renderSymbol(id, { theme }))
     }
+
     const src = `./symbols/${id}-mission-control.svg`
     cards.push(
       `<a data-symbol="${id}" aria-description="${escape(meanings[id])}" href="${src}"><img width="100" height="80" alt="" loading="lazy" src="${src}">${escape(symbols[id])}</a>`,
     )
   }
+
   sections.push(
     `<section data-group="${escape(group)}"><h2>${escape(group)}</h2>${cards.join("\n")}</section>`,
   )
 }
+
 const catalog = (await text(new URL("symbols.html", site)))
   .replace("<!-- categories -->", () => categories.sort().join(""))
   .replace("<!-- symbols -->", () => sections.join("\n"))
@@ -205,11 +216,13 @@ for (const [slug, diagram] of gallery) {
   for (const theme of ["manual", "mission-control"]) {
     await emit(`svg/${slug}-${theme}.svg`, renderSvg(diagram, { theme }))
   }
+
   links.push(
     `<div>${escape(diagram.title)} <a href="./svg/${slug}-manual.svg">Manual</a> <a href="./svg/${slug}-mission-control.svg">Mission control</a></div>`,
   )
   options.push(`<option value="${slug}">${escape(diagram.title)}</option>`)
 }
+
 const exportsPage = (await text(new URL("exports.html", site)))
   .replace("<!-- diagrams -->", () => options.join(""))
   .replace("<!-- static-links -->", () => links.join(""))

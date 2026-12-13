@@ -7,9 +7,13 @@ const slowThreshold = 200
 
 // A running operation can exceed the latency limit before it has a log.
 export function spanSeverity(span, time) {
-  if (span.end <= time) return span.log.severity
+  if (span.end <= time) {
+    return span.log.severity
+  }
+
   return time - span.start > slowThreshold ? "WARN" : "INFO"
 }
+
 // Repeatable, nonzero identifiers keep the same frame selectable on each replay.
 const identifier = (n) =>
   ((0x9e3779b97f4a7c15n * BigInt(n)) & 0xffffffffffffffffn).toString(16).padStart(16, "0")
@@ -25,7 +29,10 @@ function schedule(scenario) {
   for (let frame = 1; frame <= batchCount; frame++) {
     const seed = (scenarios.indexOf(scenario) + 1) * 100 + frame
     const traceId = identifier(seed) + identifier(seed + 1)
-    if (frame > 1) begin += burst && frame >= 3 && frame <= 10 ? 32 : 180
+    if (frame > 1) {
+      begin += burst && frame >= 3 && frame <= 10 ? 32 : 180
+    }
+
     function operation(key, start, duration, parent, message, code) {
       const span = {
         key,
@@ -42,6 +49,7 @@ function schedule(scenario) {
       events.push(span)
       return span
     }
+
     const root = operation("rx", begin, 6, null, "Frame received")
     const intake = operation("intake", root.end, 32, root, "Processing job published")
     const parse = operation("parse", intake.start, 5, intake, "Header decoded")
@@ -58,25 +66,8 @@ function schedule(scenario) {
     const start = Math.max(available, intake.end)
     const queued = operation("queue", intake.end, start - intake.end, intake, "Frame dispatched")
     const processing = operation("processor", start, 0, queued, "Tiles merged")
-    const load = operation("fetch", start, 0, processing, "Orbit solution loaded")
-    const resolve = operation("resolver", start + 2, 0, load, "Orbit solution received")
-    let at = resolve.start
-    const failures = (scenario === "outage" || scenario === "cascade") && frame === 2 ? 2 : 0
-    for (let i = 0; i < failures; i++) {
-      const delay = 220 * 2 ** i
-      const failed = operation(
-        "orbit",
-        at,
-        45,
-        resolve,
-        `GET /orbit returned 503. Retry in ${delay} ms.`,
-        503,
-      )
-      at = failed.end + delay
-    }
-    const ok = operation("orbit", at, 15, resolve, "GET /orbit returned 200", 200)
-    resolve.end = ok.end + 1
-    load.end = resolve.end + 2
+    const load = resolveOrbit(operation, scenario, processing)
+
     const slow = (scenario === "slow" && frame === 2) || (scenario === "cascade" && frame === 4)
     const west = operation("west", load.end, 32, processing, "Western tile complete")
     const east = operation(
@@ -98,6 +89,7 @@ function schedule(scenario) {
     const tiles = operation("tiles", available, 16, processing, "Image stored")
     operation("catalog", tiles.end, 8, tiles, "Image indexed")
   }
+
   return events
 }
 
@@ -128,19 +120,26 @@ function project(events, origin) {
   const depth = (at) => messages.filter((e) => e.start <= at && at < e.end).length
   const samples = []
   const records = []
+
   function send(signal, key, record) {
     const resource = {
       attributes: [{ key: "service.name", value: { stringValue: owner[key] ?? key } }],
     }
-    if (signal === "metrics")
+    if (signal === "metrics") {
       store.ingest(signal, {
         resourceMetrics: [{ resource, scopeMetrics: [{ metrics: [record] }] }],
       })
-    if (signal === "traces")
+    }
+
+    if (signal === "traces") {
       store.ingest(signal, { resourceSpans: [{ resource, scopeSpans: [{ spans: [record] }] }] })
-    if (signal === "logs")
+    }
+
+    if (signal === "logs") {
       store.ingest(signal, { resourceLogs: [{ resource, scopeLogs: [{ logRecords: [record] }] }] })
+    }
   }
+
   function gauge(key, at, value) {
     send("metrics", key, {
       name: "relay." + key,
@@ -179,16 +178,24 @@ function project(events, origin) {
       start: span.startedAt - origin,
       end: span.endedAt - origin,
     })
-    if (key !== "queue") gauge(key, end, value)
+    if (key !== "queue") {
+      gauge(key, end, value)
+    }
   }
-  for (const at of [...new Set(messages.flatMap((e) => [e.start, e.end]))].sort((a, b) => a - b))
+
+  for (const at of [...new Set(messages.flatMap((e) => [e.start, e.end]))].sort((a, b) => a - b)) {
     gauge("queue", at, depth(at))
+  }
+
   records.sort((a, b) => a.start - b.start || a.order - b.order)
   return { samples: samples.sort((a, b) => a.at - b.at), records }
 }
 
 export function simulate(scenario) {
-  if (!scenarios.includes(scenario)) throw new RangeError("Unknown scenario")
+  if (!scenarios.includes(scenario)) {
+    throw new RangeError("Unknown scenario")
+  }
+
   // Finish all synthetic exports in the past. Playback uses offsets from the first frame.
   const { samples, records } = project(schedule(scenario), Date.now() - 10_000)
   const steps = [...new Set(records.flatMap((s) => [s.start, s.end]))].sort((a, b) => a - b)
@@ -216,39 +223,53 @@ export function simulate(scenario) {
         },
       )
     }
+
     if (scenario === "burst") {
       cues.push(
         { label: "Burst", at: span(3, "queue").start, target: "queue" },
         { label: "Backlog", at: incident, target: "queue" },
       )
     }
+
     if (scenario === "slow") {
       cues.push(
         { label: "Tile A ready", at: span(2, "west").end, target: "processor" },
         { label: "Tile B late", at: incident, target: "processor" },
       )
     }
+
     if (scenario === "cascade") {
       cues.push({ label: "Tile B late", at: span(4, "east").start + 201, target: "processor" })
     }
+
     const drain = records.find((s) => s.key === "processor" && s.end > cues.at(-1).at)
     cues.push({ label: "Drain", at: drain.end, target: "queue" })
   }
+
   cues.push({ label: "Complete", at: finish, target: "catalog" })
+
   function stateAt(time) {
-    if (!Number.isFinite(time) || time < baseline || time > finish)
+    if (!Number.isFinite(time) || time < baseline || time > finish) {
       throw new RangeError("Time outside the replay")
+    }
+
     const visible = records.filter((s) => s.start <= time)
     const issues = visible.filter((s) => spanSeverity(s, time) !== "INFO")
     const complete = visible.filter((s) => s.end <= time)
     const latest = new Map()
-    for (const sample of samples) if (sample.at <= time) latest.set(sample.key, sample)
+    for (const sample of samples) {
+      if (sample.at <= time) {
+        latest.set(sample.key, sample)
+      }
+    }
+
     // Display elapsed time while an operation runs. The previous frame can be healthy.
     for (const span of visible) {
       if (span.end > time && !external.has(span.key) && span.key !== "queue") {
         latest.set(span.key, { key: span.key, unit: "ms", value: time - span.start, at: time })
       }
     }
+
     const active = visible.findLast((s) => s.key === "processor")
     const intake = visible.findLast((s) => s.key === "rx")
     // Follow a new arrival immediately when the processor is idle.
@@ -265,6 +286,7 @@ export function simulate(scenario) {
       waiting: latest.get("queue")?.value ?? 0,
     }
   }
+
   return {
     records,
     cues,
@@ -277,4 +299,30 @@ export function simulate(scenario) {
     cycleDuration: finish - baseline + (span(2, "rx").start - baseline),
     stateAt,
   }
+}
+
+function resolveOrbit(operation, scenario, processing) {
+  const { start, frame } = processing
+  const load = operation("fetch", start, 0, processing, "Orbit solution loaded")
+  const resolve = operation("resolver", start + 2, 0, load, "Orbit solution received")
+  let at = resolve.start
+  const failures = (scenario === "outage" || scenario === "cascade") && frame === 2 ? 2 : 0
+  for (let i = 0; i < failures; i++) {
+    const delay = 220 * 2 ** i
+    const failed = operation(
+      "orbit",
+      at,
+      45,
+      resolve,
+      `GET /orbit returned 503. Retry in ${delay} ms.`,
+      503,
+    )
+    at = failed.end + delay
+  }
+
+  const ok = operation("orbit", at, 15, resolve, "GET /orbit returned 200", 200)
+  resolve.end = ok.end + 1
+  load.end = resolve.end + 2
+
+  return load
 }

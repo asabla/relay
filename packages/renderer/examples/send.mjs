@@ -65,13 +65,17 @@ function instrument(resource, endpoint) {
 // Simulate work only. The SDK measures the operations and exports all three signals.
 export async function sendRequest(endpoint, slow = false) {
   const services = new Map()
+
   function run(key, context, work) {
     const { operation, resource } = routes.find((r) => r.key === key)
     const name = resource["service.name"]
-    if (!services.has(name))
+    if (!services.has(name)) {
       services.set(name, instrument(resourceFromAttributes(resource), endpoint))
+    }
+
     return services.get(name).run(operation, context, work)
   }
+
   try {
     return await run("GW-01", ROOT_CONTEXT, async (gateway) => {
       await run("EXT-01", gateway, async () => {
@@ -102,7 +106,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const endpoint = "http://127.0.0.1:8080"
   const id = await sendRequest(endpoint, process.argv.includes("--slow"))
   const { spans } = await (await fetch(endpoint + "/snapshot")).json()
-  if (!spans.some((span) => span.traceId === id))
+  if (!spans.some((span) => span.traceId === id)) {
     throw new Error("Trace did not reach the local receiver")
+  }
+
   console.log("Trace", id, endpoint + "/otel")
 }

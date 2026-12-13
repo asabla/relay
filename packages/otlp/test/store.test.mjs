@@ -34,17 +34,24 @@ const metric = (...dataPoints) => ({ name: "duration", unit: "ms", gauge: { data
 function setup(t, routes = [route]) {
   t.mock.timers.enable({ apis: ["Date"], now })
   const store = createOtlpStore(routes, 1000)
+
   function send(signal, records, overrides = {}) {
     const resource = { attributes: attributes({ ...route.resource, ...overrides }) }
-    if (signal === "metrics")
+    if (signal === "metrics") {
       store.ingest(signal, {
         resourceMetrics: [{ resource, scopeMetrics: [{ metrics: records }] }],
       })
-    if (signal === "logs")
+    }
+
+    if (signal === "logs") {
       store.ingest(signal, { resourceLogs: [{ resource, scopeLogs: [{ logRecords: records }] }] })
-    if (signal === "traces")
+    }
+
+    if (signal === "traces") {
       store.ingest(signal, { resourceSpans: [{ resource, scopeSpans: [{ spans: records }] }] })
+    }
   }
+
   return { ...store, send }
 }
 
@@ -164,8 +171,10 @@ test("invalid configuration and malformed envelopes fail early", () => {
   )
   const store = createOtlpStore([route])
   assert.throws(() => store.ingest("events", {}), /Unknown OTLP signal/)
-  for (const payload of [null, 1, [], { resourceMetrics: {} }])
+  for (const payload of [null, 1, [], { resourceMetrics: {} }]) {
     assert.throws(() => store.ingest("metrics", payload), /Invalid/)
+  }
+
   store.ingest("traces", { extra: "unknown" })
   assert.deepEqual(store.snapshot(), { samples: [], spans: [] })
 })
@@ -197,6 +206,7 @@ test("trace inspection filters IDs, sorts by start and returns detached evidence
 
 test("monotonic rates respect delta intervals, replica identity and resets", (t) => {
   const { send, snapshot, clear } = setup(t, [{ ...route, statistic: "rate" }])
+
   function counter(ms, n, replica = "a", aggregationTemporality = 2) {
     send(
       "metrics",
@@ -216,6 +226,7 @@ test("monotonic rates respect delta intervals, replica identity and resets", (t)
       { "service.instance.id": replica },
     )
   }
+
   counter(-950, 4)
   counter(-900, 12, "b")
   assert.equal(snapshot().samples.length, 0)
@@ -223,15 +234,23 @@ test("monotonic rates respect delta intervals, replica identity and resets", (t)
   assert.equal(snapshot().samples[0].value, 10)
   counter(-400, 2)
   assert.equal(snapshot().samples[0].observedAt, now - 450)
+
+  // A late sample must not replace the first reading after the reset.
+  counter(-440, 21)
+  counter(-200, 5)
+  assert.equal(snapshot().samples[0].value, 15)
+
   clear()
   counter(-500, 2, "a", 1)
   assert.deepEqual(snapshot().samples, [
     { key: route.key, observedAt: now - 500, value: 4, unit: "ms/s" },
   ])
 })
+
 test("histogram quantiles reject malformed buckets and unknown upper bounds", (t) => {
-  const { send, snapshot } = setup(t, [{ ...route, statistic: "p95" }])
-  function buckets(counts) {
+  const { send, snapshot, clear } = setup(t, [{ ...route, statistic: "p95" }])
+
+  function buckets(counts, max) {
     send("metrics", [
       {
         name: "duration",
@@ -243,6 +262,7 @@ test("histogram quantiles reject malformed buckets and unknown upper bounds", (t
               timeUnixNano: ns(),
               explicitBounds: [10, 20],
               bucketCounts: counts,
+              max,
               count: "100",
             },
           ],
@@ -250,12 +270,20 @@ test("histogram quantiles reject malformed buckets and unknown upper bounds", (t
       },
     ])
   }
+
   buckets([1, 2, 3])
   buckets([10, 80, 10])
   assert.deepEqual(snapshot().samples, [])
   buckets(["90", "5", "5"])
   assert.equal(snapshot().samples[0].value, 20)
+
+  clear()
+  buckets([10, 80, 10], 18)
+  assert.deepEqual(snapshot().samples, [])
+  buckets([10, 80, 10], 43)
+  assert.equal(snapshot().samples[0].value, 43)
 })
+
 test("the archive persists a late log, filters and rewinds", async (t) => {
   const { openHistory } = await import("@relay/otlp/sqlite")
   const { replay, waterfall } = await import("@relay/otlp")
@@ -285,8 +313,10 @@ test("the archive persists a late log, filters and rewinds", async (t) => {
     other.close()
   }
 })
+
 test("discover calls across trace exports without crossing environments", async () => {
   const { discoverServices } = await import("@relay/otlp")
+
   function trace(service, record, env = "prod") {
     return {
       resourceSpans: [
@@ -299,6 +329,7 @@ test("discover calls across trace exports without crossing environments", async 
       ],
     }
   }
+
   const child = trace("worker", span)
   const parent = { ...span, spanId: span.parentSpanId }
   assert.equal(discoverServices(child, trace("gateway", parent, "test")).edges.length, 0)

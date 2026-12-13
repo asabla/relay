@@ -20,6 +20,7 @@ function run(args, input = fixture, status = 0, cwd = undefined, cli = entry) {
   assert.equal(status === 0 ? result.stderr : result.stdout, "")
   return status === 0 ? result.stdout : result.stderr
 }
+
 function temp(t) {
   const dir = mkdtempSync(join(tmpdir(), "relay-"))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
@@ -58,6 +59,7 @@ test("errors identify nested fields and suggest usable symbols", () => {
     assert.equal(issue.path, path)
     return issue
   }
+
   fail((p) => (p.version = "2.0"), "version", "VERSION")
   fail((p) => (p.nodes[1].typo = "x"), "nodes[1].typo", "SCHEMA")
   fail((p) => (p.layout = { mode: "manual" }), "nodes[0].at", "POSITION")
@@ -196,6 +198,7 @@ test("initialization protects edited files and never prompts in automation", (t)
     const issue = JSON.parse(run(["init", ...args, "--json"], "", 1, dir)).errors[0]
     assert.ok(["USAGE", "SCHEMA"].includes(issue.code))
   }
+
   assert.equal(readFileSync(source, "utf8"), "user edits")
 })
 
@@ -213,6 +216,7 @@ test("the output suffix selects the format, including mixed case, and conflicts 
       format === "html" ? /^<!doctype html>/ : /^<svg/,
     )
   }
+
   const args = ["render", "-", "-o", "diagram.Svg", "--format", "html", "--force"]
   assert.match(run(args, fixture, 1, dir), /conflicts/)
   assert.match(readFileSync(join(dir, "diagram.Svg"), "utf8"), /^<svg/)
@@ -241,6 +245,7 @@ test("each command explains its options, gives an example and rejects unrelated 
     assert.ok(usage.includes(commands[name].example))
     assert.match(usage, /Example/)
   }
+
   assert.match(run(["validate", "-", "--template", "simple"], fixture, 1), /validate --help/)
   assert.match(run(["help", "missing"], fixture, 1), /Unknown command/)
 })
@@ -264,6 +269,7 @@ test("the README walkthrough renders the edited project in both formats", (t) =>
     const args = step.match(/"[^"]*"|[^\s"]+/g).map((word) => word.replace(/^"|"$/g, ""))
     run(args, "", 0, dir)
   }
+
   for (const ext of ["svg", "html"]) {
     assert.match(readFileSync(join(dir, "architecture." + ext), "utf8"), /Orders DB/)
   }
@@ -301,12 +307,15 @@ test("the TypeScript quickstart writes an SVG with both components", (t) => {
   assert.match(svg, /data-node="app"/)
   assert.match(svg, /data-node="collector"/)
 })
+
 test("the CLI guide builds a project one change at a time", (t) => {
   const dir = temp(t)
   const guide = readFileSync(new URL("../README.md", import.meta.url), "utf8")
   const section = guide.split("## Edit a diagram")[1].split("\n## ")[0]
-  for (const [, args] of section.matchAll(/^node relay\.mjs (.+)$/gm))
+  for (const [, args] of section.matchAll(/^node relay\.mjs (.+)$/gm)) {
     run(args.split(" "), "", 0, dir)
+  }
+
   const read = (name) => readFileSync(join(dir, name), "utf8")
   const project = JSON.parse(read("orders.relay.json"))
   assert.equal(project.nodes.length, 2)
@@ -384,6 +393,7 @@ test("detail exports contain only reachable views and diagnostics", () => {
   assert.match(run(["describe", "-", "--view", "absent"], fixture, 1), /order-internals/)
   assert.match(run(["describe", "-"], " ", 1), /empty/)
 })
+
 test("target scope is local and only explicit pins appear in the inventory", () => {
   const pinned = run(["edit", "-", "update", "--id", "DB", "--at", "3,2"])
   const db = JSON.parse(run(["describe", "-", "--target", "DB", "--json"], pinned))
@@ -428,6 +438,7 @@ test("renaming and redirecting links preserves IDs and detail references", () =>
   for (const command of ["rename --id edge-1 --name EXT", "remove --id edge-1"]) {
     assert.equal(JSON.parse(change(command, JSON.stringify(extra))).edges[0].id, "edge-2")
   }
+
   assert.equal(
     JSON.parse(change("add --id NEW --label Source --symbol api --to GW --via HTTP")).edges.at(-1)
       .from,

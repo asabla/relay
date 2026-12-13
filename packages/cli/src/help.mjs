@@ -161,7 +161,10 @@ export const commands = {
 
 export function help(command, json) {
   if (command === undefined) {
-    if (json) return JSON.stringify({ commands })
+    if (json) {
+      return JSON.stringify({ commands })
+    }
+
     const list = Object.entries(commands).map(
       ([name, item]) => "  " + name.padEnd(11) + item.description,
     )
@@ -178,10 +181,16 @@ export function help(command, json) {
       "Use --json for automation. Errors go to stderr.",
     ].join("\n")
   }
-  if (!Object.hasOwn(commands, command))
+
+  if (!Object.hasOwn(commands, command)) {
     throw new Problem("USAGE", `Unknown command ${JSON.stringify(command)}. Run relay --help.`)
+  }
+
   const item = commands[command]
-  if (json) return JSON.stringify(item)
+  if (json) {
+    return JSON.stringify(item)
+  }
+
   return [
     item.description,
     "",

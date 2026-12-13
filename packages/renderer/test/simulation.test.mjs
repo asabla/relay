@@ -17,17 +17,24 @@ test("all scenarios produce complete, correlated traces", () => {
       for (const span of spans) {
         assert.equal(span.log.observedAt, span.endedAt)
         assert.equal(span.durationMs, span.end - span.start)
-        if (!span.parentSpanId) continue
+        if (!span.parentSpanId) {
+          continue
+        }
+
         const parent = spans.find((p) => p.spanId === span.parentSpanId)
         assert.ok(parent && parent.start <= span.start)
-        if (external.has(span.key)) assert.match(span.log.message, /returned \d{3}/)
+        if (external.has(span.key)) {
+          assert.match(span.log.message, /returned \d{3}/)
+        }
       }
     }
+
     const end = run.stateAt(run.finish)
     assert.equal(end.waiting, 0)
     assert.equal(end.delivered, batchCount)
     assert.equal(end.latest.size, nodes.length)
   }
+
   assert.throws(() => simulate("other"), /Unknown scenario/)
 })
 
@@ -57,6 +64,7 @@ test("outage retries, HTTP readings and queue depth follow event time", () => {
     assert.equal(state.waiting, waiting.length)
     assert.ok([...state.latest.values()].every((s) => s.at <= time))
   }
+
   const receipt = run.records.find((s) => s.key === "sms" && s.frame === 3)
   assert.ok(receipt.end < jobs[2].end)
   assert.deepEqual(run.stateAt(run.incident), incident)
@@ -87,10 +95,15 @@ test("every scenario has ordered shortcuts and complete traces for 18 frames", (
     assert.equal(run.cues.at(-1).at, run.finish)
     assert.ok(run.cues.some((cue) => cue.at === run.incident))
     for (const [i, cue] of run.cues.entries()) {
-      if (i) assert.ok(run.cues[i - 1].at < cue.at)
+      if (i) {
+        assert.ok(run.cues[i - 1].at < cue.at)
+      }
+
       const state = run.stateAt(cue.at)
       assert.ok(state.visible.some((s) => s.frame === state.frame && s.key === cue.target))
-      if (cue.label === "Drain") assert.ok(state.waiting > 0)
+      if (cue.label === "Drain") {
+        assert.ok(state.waiting > 0)
+      }
     }
   }
 })

@@ -726,7 +726,10 @@ export function drawSymbol(name: string, color: Palette): string {
 }
 
 function artwork(name: string, color: Palette): string {
-  if (Object.hasOwn(drawings, name)) return drawings[name as keyof typeof drawings](pen(color))
+  if (Object.hasOwn(drawings, name)) {
+    return drawings[name as keyof typeof drawings](pen(color))
+  }
+
   const plate = (
     y: number,
     h: number,
@@ -737,6 +740,7 @@ function artwork(name: string, color: Palette): string {
  <path fill="${color.board}" d="M0 17v${h}l${w} -17V0Z"/>
  <path fill="${f}" d="M-${w} 0 0 -17 ${w} 0 0 17Z"/>
  </g>`
+
   function server() {
     return (
       repeat(3, (k) => {
@@ -754,6 +758,7 @@ function artwork(name: string, color: Palette): string {
   <path d="M48 20l13 6 12 -5" stroke="${color.trace}"/>`
     )
   }
+
   function antenna() {
     return `
  <path d="M22 84H96m-66 4h52" stroke="${color.shade}"/>
@@ -771,6 +776,7 @@ function artwork(name: string, color: Palette): string {
  <circle cx="60" cy="61" r="6" fill="${color.top}"/><circle cx="60" cy="61" r="2" fill="${color.trace}" stroke="none"/>
  <path d="M78 52v13l-9 5" stroke="${color.shade}"/>`
   }
+
   function processor() {
     return (
       plate(60, 7, 43) +
@@ -787,6 +793,7 @@ function artwork(name: string, color: Palette): string {
  ${repeat(6, (j) => `<path d="M${33 + j * 4} ${34 + j * 2.1}v4M${87 - j * 4} ${34 + j * 2.1}v4" stroke="${color.trace}" stroke-width="1.6"/>`)}`
     )
   }
+
   function queue() {
     return (
       plate(63, 5, 43) +
@@ -799,6 +806,7 @@ function artwork(name: string, color: Palette): string {
       )
     )
   }
+
   function monitor() {
     return `<path d="M40 81l25 -11 20 9 -25 11Z" fill="${color.side}"/>
   <path d="M53 59v18l10 4 4 -2V65Z" fill="${color.top}"/>

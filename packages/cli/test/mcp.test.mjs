@@ -16,6 +16,7 @@ const init = rpc("initialize", 0, {
 })
 const ready = rpc("notifications/initialized")
 const list = rpc("tools/list", 1)
+
 function exchange(flags, requests) {
   const input =
     requests.map((r) => (typeof r === "string" ? r : JSON.stringify(r))).join("\n") + "\n"
@@ -143,6 +144,7 @@ test("exports stay in the selected directory and preserve editable source", (t) 
   )
   assert.equal(JSON.parse(readFileSync(example, "utf8")).details.length, 1)
 })
+
 test("a connected addition is one revision and one undo, even after an invalid edit", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "relay-linked-"))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
@@ -251,7 +253,10 @@ test("relay_export uses the dependency query direction for annotated drawings", 
   )
   assert.equal(updated.error, undefined)
   assert.equal(saved.error, undefined)
-  for (const result of invalid) assert.ok(result.error)
+  for (const result of invalid) {
+    assert.ok(result.error)
+  }
+
   const svg = readFileSync(join(dir, "storage.svg"), "utf8")
   assert.match(svg, /data-note="DB"[^]*>Order records</)
   assert.match(svg, /data-edge="edge-1" fill="#ff7942"/)
