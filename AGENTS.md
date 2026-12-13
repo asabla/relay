@@ -1,5 +1,19 @@
 # Working on Relay
 
+## Code readability
+
+Follow [Code with intent](https://code-intent-evidence.emilsoderling.chatgpt.site/) when you change TypeScript or JavaScript.
+
+- Group the statements for one operation or decision. Keep input checks and error handling with the operation. Use one blank line between groups.
+- Use braces for control flow. Put each statement on its own line.
+- Give each function one purpose. Extract a helper when its name explains a step, such as `validateSpans`. Keep the order of effects, asynchronous work and cleanup clear.
+- Use names that describe the data or action. Explain a constraint in a comment when the code cannot show why it matters.
+- When you refactor, preserve public types, error behavior, input checks, keyboard access and output. Test the behavior at the public interface.
+
+Run `npm run check` before you open a pull request. CI runs the same command. Use `npm run lint -- --fix` for automatic lint fixes and `npm run format` for formatting. Review the diff after each command. Edit the source of generated files.
+
+Prettier checks formatting. ESLint checks braces, statement spacing and function size. Relay sets a limit of 40 statements per function and a modified cyclomatic complexity of 15. A switch counts as one decision. Browser tests allow 60 statements so each user action can stay with its assertions. These limits are project choices. Review the names and boundaries of each operation even when the checks pass.
+
 ## Documentation and examples
 
 Keep the first diagram in the README runnable from a clean checkout. Document each public command with a working example and command-specific help. When changing a workflow, update the corresponding guide and exercise the documented steps in a test. Keep planned features separate from available commands.

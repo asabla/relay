@@ -20,10 +20,18 @@
     "build:skill": "npm run build && node packages/cli/pack.mjs",
     "relay": "node packages/cli/dist/relay.mjs",
     "pack:release": "npm run build:skill && node scripts/release.mjs",
-    "record:otel": "npm run build && node scripts/record.mjs"
+    "record:otel": "npm run build && node scripts/record.mjs",
+    "lint": "eslint . --max-warnings 0",
+    "format:check": "prettier --check \"**/*.{mjs,ts}\"",
+    "format": "prettier --write \"**/*.{mjs,ts}\"",
+    "check": "npm run format:check && npm run lint"
   },
   "devDependencies": {
-    "typescript": "5.9.3",
-    "esbuild": "0.28.2"
+    "@stylistic/eslint-plugin": "6.1.0",
+    "@typescript-eslint/parser": "8.75.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.17.0",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3"
   }
 }
