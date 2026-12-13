@@ -31,17 +31,7 @@ export function exampleServer({ otel = false } = {}) {
       return receive(request, response)
     }
 
-    let file
-    if (path === "/" || (receive && path === "/otel")) {
-      file = "interactive.html"
-    } else if (path === "/simulation") {
-      file = "simulation.html"
-    } else if (assets.has(path)) {
-      file = path.slice(1)
-    } else if (/^\/(core|renderer|otlp)\/[a-z]+\.js$/.test(path)) {
-      const [, pkg, name] = path.split("/")
-      file = `../../${pkg}/dist/${name}`
-    }
+    const file = assetFile(path, receive)
 
     const body = file && (await readFile(new URL(file, import.meta.url)).catch(() => undefined))
     if (!body) {
@@ -63,4 +53,20 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.log("Run npm run send:otel in a second terminal to send a request.")
     }
   })
+}
+
+function assetFile(path, receive) {
+  let file
+  if (path === "/" || (receive && path === "/otel")) {
+    file = "interactive.html"
+  } else if (path === "/simulation") {
+    file = "simulation.html"
+  } else if (assets.has(path)) {
+    file = path.slice(1)
+  } else if (/^\/(core|renderer|otlp)\/[a-z]+\.js$/.test(path)) {
+    const [, pkg, name] = path.split("/")
+    file = `../../${pkg}/dist/${name}`
+  }
+
+  return file
 }

@@ -152,6 +152,10 @@ function inspect(id) {
     return
   }
 
+  showSpan(i)
+}
+
+function showSpan(i) {
   const [node, operation, duration, message, delay, warning] = spans[i]
   const warn = slow && delay !== undefined
   const spanId = (i + 1).toString(16).padStart(16, "0")

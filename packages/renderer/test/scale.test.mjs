@@ -88,6 +88,7 @@ test("instruments and drawings are portable and reject active content", async ()
   assert.match(svg, /data-note="N0"[\s\S]*&lt;hello&gt;/)
   assert.throws(() => renderSvg(diagram, { glyphs: { server: { outline: '" onload="alert(1)' } } }))
 })
+
 test("intersecting column bends use separate vertical lanes", () => {
   const diagram = arrangeDiagram({
     id: "branches",

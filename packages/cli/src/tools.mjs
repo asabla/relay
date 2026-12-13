@@ -25,6 +25,7 @@ export function session(source, outputDir, workspace) {
     maximum: Number.MAX_SAFE_INTEGER,
     description: "Apply only if this is the current revision.",
   }
+
   function check(expected) {
     if (expected !== undefined && expected !== revision) {
       throw new Problem("CONFLICT", "Project changed. Read relay_describe and retry.", "revision")
@@ -40,6 +41,7 @@ export function session(source, outputDir, workspace) {
 
   const handlers = new Map()
   const list = []
+
   function tool(name, description, required, properties, handler) {
     const full = "relay_" + name
     const inputSchema = { type: "object", properties, required, additionalProperties: false }
@@ -125,6 +127,7 @@ export function session(source, outputDir, workspace) {
       return dependencies(diagram, target, direction)
     },
   )
+
   function opened() {
     if (!current) {
       throw new Problem("NO_PROJECT", "Use relay_start first.")
@@ -323,39 +326,44 @@ export function session(source, outputDir, workspace) {
           throw new Problem("ARGUMENT", "Unknown argument " + key + ".", key)
         }
 
-        const field = properties[key]
-        if (field.type === "boolean" && typeof value !== "boolean") {
-          throw new Problem("ARGUMENT", "Supply true or false.", key)
-        }
-
-        if (field.enum && !field.enum.includes(value)) {
-          throw new Problem("ARGUMENT", "Choose an allowed value.", key, field.enum)
-        }
-
-        if (
-          field.type === "integer" &&
-          (!Number.isSafeInteger(value) || value < field.minimum || value > field.maximum)
-        ) {
-          throw new Problem("ARGUMENT", "Integer out of range.", key)
-        }
-
-        if (
-          field.type === "array" &&
-          key === "at" &&
-          (!Array.isArray(value) ||
-            value.length !== 2 ||
-            value.some((n) => !Number.isSafeInteger(n) || n < 0))
-        ) {
-          throw new Problem("ARGUMENT", "Use [column,row] with nonnegative integers.", key)
-        }
-
-        if (field.type === "string" && (typeof value !== "string" || !value.trim())) {
-          throw new Problem("ARGUMENT", "Supply nonblank text.", key)
-        }
+        validateField(key, value, properties[key])
       }
 
       const result = handler(args)
       return { revision, ...result }
     },
   }
+}
+
+function validateField(key, value, field) {
+  if (field.type === "boolean" && typeof value !== "boolean") {
+    throw new Problem("ARGUMENT", "Supply true or false.", key)
+  }
+
+  if (field.enum && !field.enum.includes(value)) {
+    throw new Problem("ARGUMENT", "Choose an allowed value.", key, field.enum)
+  }
+
+  if (
+    field.type === "integer" &&
+    (!Number.isSafeInteger(value) || value < field.minimum || value > field.maximum)
+  ) {
+    throw new Problem("ARGUMENT", "Integer out of range.", key)
+  }
+
+  if (field.type === "array" && key === "at" && !isGridPosition(value)) {
+    throw new Problem("ARGUMENT", "Use [column,row] with nonnegative integers.", key)
+  }
+
+  if (field.type === "string" && (typeof value !== "string" || !value.trim())) {
+    throw new Problem("ARGUMENT", "Supply nonblank text.", key)
+  }
+}
+
+function isGridPosition(value) {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    !value.some((coordinate) => !Number.isSafeInteger(coordinate) || coordinate < 0)
+  )
 }

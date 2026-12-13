@@ -740,6 +740,7 @@ function artwork(name: string, color: Palette): string {
  <path fill="${color.board}" d="M0 17v${h}l${w} -17V0Z"/>
  <path fill="${f}" d="M-${w} 0 0 -17 ${w} 0 0 17Z"/>
  </g>`
+
   function server() {
     return (
       repeat(3, (k) => {

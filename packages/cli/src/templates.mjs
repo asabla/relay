@@ -37,21 +37,7 @@ function getTemplate(name) {
 export async function starter(options) {
   let { template = "simple", theme, title, output = "architecture.relay.json" } = options
   if (["id", "node", "symbol", "label"].some((key) => options[key] !== undefined)) {
-    if (options.template || options.interactive) {
-      throw new Problem("USAGE", "Use a template, interactive setup or a single component.")
-    }
-
-    for (const key of ["id", "title", "node", "symbol", "label"]) {
-      if (options[key] === undefined) {
-        throw new Problem("USAGE", "Supply --" + key + " to create a single component.", key)
-      }
-    }
-
-    return {
-      source: { ...single(options), ...(theme ? { theme } : {}) },
-      output,
-      template: "single",
-    }
+    return singleComponent(options, theme, output)
   }
 
   if (options.interactive) {
@@ -60,6 +46,7 @@ export async function starter(options) {
     }
 
     const terminal = createInterface({ input: process.stdin, output: process.stderr })
+
     async function ask(label, initial) {
       return (await terminal.question(`${label} [${initial}] `)).trim() || initial
     }
@@ -95,4 +82,22 @@ export async function starter(options) {
   }
 
   return { source, output, template }
+}
+
+function singleComponent(options, theme, output) {
+  if (options.template || options.interactive) {
+    throw new Problem("USAGE", "Use a template, interactive setup or a single component.")
+  }
+
+  for (const key of ["id", "title", "node", "symbol", "label"]) {
+    if (options[key] === undefined) {
+      throw new Problem("USAGE", "Supply --" + key + " to create a single component.", key)
+    }
+  }
+
+  return {
+    source: { ...single(options), ...(theme ? { theme } : {}) },
+    output,
+    template: "single",
+  }
 }

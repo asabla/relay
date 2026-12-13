@@ -79,31 +79,174 @@ function argumentsForCommand() {
     fail("--force requires --output.")
   }
 
-  if (command === "mcp") {
-    if (input === "" || input === "-" || terms.length) {
-      fail("Supply one local project file or omit the path.")
-    }
-  } else if (command === "symbols") {
-    if (input !== undefined && (input !== "search" || !terms.join(" ").trim())) {
-      fail("Expected symbols search <terms>.")
-    }
-  } else if (command === "edit") {
-    if (!input || terms.length !== 1) {
-      fail("Supply a project and one action.")
-    }
-  } else if (command === "init" || command === "schema") {
-    if (input !== undefined) {
-      fail("Use -o to specify the output file.")
-    }
-  } else if (!input || terms.length) {
-    fail("Supply one project file or - for stdin.")
-  }
+  validateInput(command, input, terms, fail)
 
   if (values.theme !== undefined && !schema.properties.theme.enum.includes(values.theme)) {
     fail("Choose --theme manual or --theme mission-control.")
   }
 
   return { command, input, terms, values }
+}
+
+function isSearch(input, terms) {
+  return input === "search" && Boolean(terms.join(" ").trim())
+}
+
+function validateInput(command, input, terms, fail) {
+  if (command === "mcp") {
+    if (input === "" || input === "-" || terms.length) {
+      fail("Supply one local project file or omit the path.")
+    }
+  } else if (command === "symbols") {
+    if (input !== undefined && !isSearch(input, terms)) {
+      fail("Expected symbols search <terms>.")
+    }
+  } else if (command === "edit") {
+    if (!input || terms.length !== 1) {
+      fail("Supply a project and one action.")
+    }
+  } else if (["init", "schema"].includes(command)) {
+    if (input !== undefined) {
+      fail("Use -o to specify the output file.")
+    }
+  } else if (!input || terms.length) {
+    fail("Supply one project file or - for stdin.")
+  }
+}
+
+function discoverProject(input, values) {
+  const source = discover(input, values.external)
+  const { issues } = readProject(source)
+  if (values.output === undefined) {
+    return json(source)
+  }
+
+  save(values.output, json(source))
+  return values.json ? json({ output: values.output, issues }) : values.output
+}
+
+function listSymbols(terms, values) {
+  if (values.limit !== undefined && !/^[1-9]\d*$/.test(values.limit)) {
+    throw new Problem("USAGE", "Use a positive integer.", "--limit")
+  }
+
+  const results = search(terms.join(" ")).slice(
+    0,
+    values.limit === undefined ? undefined : Number(values.limit),
+  )
+  if (values.json) {
+    return json({ results })
+  }
+
+  if (!results.length) {
+    return "No matching symbols. Try a role such as broker or run relay symbols."
+  }
+
+  return results.map((r) => [r.id, r.name, r.category, r.meaning].join("\t")).join("\n")
+}
+
+async function createProject(values) {
+  const { source, output, template } = await starter(values)
+  readProject(source)
+  save(output, json(source), { init: true })
+  if (values.json) {
+    return json({ output, template, format: "json" })
+  }
+
+  const next =
+    /^[a-zA-Z0-9_./ -]+$/.test(output) && !output.startsWith("-")
+      ? `\n  ${invocation} render "${output}" -o preview.html`
+      : ""
+  return `Created ${output}. Edit the title or node labels, then render the project.${next}`
+}
+
+function exportSchema(values) {
+  if (values.output === undefined) {
+    return json(schema)
+  }
+
+  save(values.output, json(schema), values)
+  return values.json ? json({ format: "json", output: values.output }) : values.output
+}
+
+function editProject(source, project, action, values) {
+  const { json: machine, output, force, ...fields } = values
+  if (fields.at !== undefined) {
+    if (!/^\d+,\d+$/.test(fields.at)) {
+      throw new Problem("USAGE", "Use --at column,row.", "at")
+    }
+
+    fields.at = fields.at.split(",").map(Number)
+  }
+
+  const result = edit(source, action, fields, project)
+  if (output === undefined) {
+    return json(result.source)
+  }
+
+  save(output, json(result.source), { force })
+  return machine ? json({ output, issues: result.issues, connection: result.connection }) : output
+}
+
+function describeProject(project, source, values) {
+  const info = describe({ project, source }, values.view, values.target)
+  if (values.json) {
+    return json(info)
+  }
+
+  return [
+    [info.id, info.layout.mode, info.layout.direction].join(" · "),
+    ...(info.target ? ["Selected " + info.target] : []),
+    ...info.views.map((v) =>
+      [v.id === info.id ? "*" : " ", v.id, v.title, v.nodes + " nodes", v.edges + " links"].join(
+        "  ",
+      ),
+    ),
+    ...info.nodes.map((n) =>
+      [n.id, n.label, n.symbol, n.at && "at " + n.at.join(","), n.detail && "opens " + n.detail]
+        .filter(Boolean)
+        .join("\t"),
+    ),
+    ...info.edges.map((e) => [e.id, e.from + " → " + e.to, e.label].filter(Boolean).join("\t")),
+  ].join("\n")
+}
+
+function reportIssues(project, issues, command, values) {
+  if (values.strict && issues.length) {
+    throw new Problem(
+      "LAYOUT",
+      issues.length +
+        " layout warning" +
+        (issues.length === 1 ? "" : "s") +
+        ". Run relay inspect for details.",
+    )
+  }
+
+  const report = { valid: true, ...inspect({ project, issues }, values.view, values.target) }
+  if (values.json || (command === "inspect" && !process.stdout.isTTY)) {
+    return json(report)
+  }
+
+  const warnings = report.issues
+  const summary = `Valid project. ${report.diagrams} diagram${report.diagrams === 1 ? "" : "s"}, ${warnings.length} warning${warnings.length === 1 ? "" : "s"}.`
+  if (!warnings.length) {
+    return summary
+  }
+
+  if (command === "validate") {
+    return summary + " Use relay inspect for details."
+  }
+
+  return [
+    summary,
+    ...warnings.map(({ diagram, edges, code }) => {
+      const hint =
+        code === "LABEL_COLLISION"
+          ? "Shorten the label or move a node."
+          : "Reorder siblings or pin a node to another cell."
+      return `${diagram} / ${edges.join(", ")}  ${code}  ${hint}`
+    }),
+  ].join("\n")
 }
 
 async function execute() {
@@ -117,58 +260,19 @@ async function execute() {
   }
 
   if (command === "discover") {
-    const source = discover(input, values.external)
-    const { issues } = readProject(source)
-    if (values.output === undefined) {
-      return json(source)
-    }
-
-    save(values.output, json(source))
-    return values.json ? json({ output: values.output, issues }) : values.output
+    return discoverProject(input, values)
   }
 
   if (command === "symbols") {
-    if (values.limit !== undefined && !/^[1-9]\d*$/.test(values.limit)) {
-      throw new Problem("USAGE", "Use a positive integer.", "--limit")
-    }
-
-    const results = search(terms.join(" ")).slice(
-      0,
-      values.limit === undefined ? undefined : Number(values.limit),
-    )
-    if (values.json) {
-      return json({ results })
-    }
-
-    if (!results.length) {
-      return "No matching symbols. Try a role such as broker or run relay symbols."
-    }
-
-    return results.map((r) => [r.id, r.name, r.category, r.meaning].join("\t")).join("\n")
+    return listSymbols(terms, values)
   }
 
   if (command === "init") {
-    const { source, output, template } = await starter(values)
-    readProject(source)
-    save(output, json(source), { init: true })
-    if (values.json) {
-      return json({ output, template, format: "json" })
-    }
-
-    const next =
-      /^[a-zA-Z0-9_./ -]+$/.test(output) && !output.startsWith("-")
-        ? `\n  ${invocation} render "${output}" -o preview.html`
-        : ""
-    return `Created ${output}. Edit the title or node labels, then render the project.${next}`
+    return createProject(values)
   }
 
   if (command === "schema") {
-    if (values.output === undefined) {
-      return json(schema)
-    }
-
-    save(values.output, json(schema), values)
-    return values.json ? json({ format: "json", output: values.output }) : values.output
+    return exportSchema(values)
   }
 
   const source = readSource(input)
@@ -176,85 +280,21 @@ async function execute() {
   const format = command === "render" ? outputFormat(values) : "json"
   const { project, issues } = readProject(source)
   if (command === "edit") {
-    const { json: machine, output, force, ...fields } = values
-    if (fields.at !== undefined) {
-      if (!/^\d+,\d+$/.test(fields.at)) {
-        throw new Problem("USAGE", "Use --at column,row.", "at")
-      }
-
-      fields.at = fields.at.split(",").map(Number)
-    }
-
-    const result = edit(source, terms[0], fields, project)
-    if (output === undefined) {
-      return json(result.source)
-    }
-
-    save(output, json(result.source), { force })
-    return machine ? json({ output, issues: result.issues, connection: result.connection }) : output
+    return editProject(source, project, terms[0], values)
   }
 
   if (command === "describe") {
-    const info = describe({ project, source }, values.view, values.target)
-    if (values.json) {
-      return json(info)
-    }
-
-    return [
-      [info.id, info.layout.mode, info.layout.direction].join(" · "),
-      ...(info.target ? ["Selected " + info.target] : []),
-      ...info.views.map((v) =>
-        [v.id === info.id ? "*" : " ", v.id, v.title, v.nodes + " nodes", v.edges + " links"].join(
-          "  ",
-        ),
-      ),
-      ...info.nodes.map((n) =>
-        [n.id, n.label, n.symbol, n.at && "at " + n.at.join(","), n.detail && "opens " + n.detail]
-          .filter(Boolean)
-          .join("\t"),
-      ),
-      ...info.edges.map((e) => [e.id, e.from + " → " + e.to, e.label].filter(Boolean).join("\t")),
-    ].join("\n")
+    return describeProject(project, source, values)
   }
 
   if (command === "validate" || command === "inspect") {
-    if (values.strict && issues.length) {
-      throw new Problem(
-        "LAYOUT",
-        issues.length +
-          " layout warning" +
-          (issues.length === 1 ? "" : "s") +
-          ". Run relay inspect for details.",
-      )
-    }
-
-    const report = { valid: true, ...inspect({ project, issues }, values.view, values.target) }
-    if (values.json || (command === "inspect" && !process.stdout.isTTY)) {
-      return json(report)
-    }
-
-    const warnings = report.issues
-    const summary = `Valid project. ${report.diagrams} diagram${report.diagrams === 1 ? "" : "s"}, ${warnings.length} warning${warnings.length === 1 ? "" : "s"}.`
-    if (!warnings.length) {
-      return summary
-    }
-
-    if (command === "validate") {
-      return summary + " Use relay inspect for details."
-    }
-
-    return [
-      summary,
-      ...warnings.map(({ diagram, edges, code }) => {
-        const hint =
-          code === "LABEL_COLLISION"
-            ? "Shorten the label or move a node."
-            : "Reorder siblings or pin a node to another cell."
-        return `${diagram} / ${edges.join(", ")}  ${code}  ${hint}`
-      }),
-    ].join("\n")
+    return reportIssues(project, issues, command, values)
   }
 
+  return exportProject(project, issues, command, format, values)
+}
+
+function exportProject(project, issues, command, format, values) {
   const { content, issues: relevant } =
     format === "json"
       ? { content: json(project), issues }

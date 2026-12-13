@@ -66,6 +66,7 @@ const editor = el("editor"),
   seek = el("seek"),
   request = el("request")
 const message = (msg) => (el("problem").textContent = msg)
+
 function run(action) {
   try {
     message("")
@@ -85,6 +86,7 @@ function save(filename, text, type) {
 
 // Keep the workspace visible while a project or edit panel is open.
 const panels = document.querySelectorAll(".lab .heading button[aria-controls]")
+
 function showPanel(active) {
   for (const button of panels) {
     button.setAttribute("aria-expanded", String(active === button))
@@ -211,20 +213,16 @@ function stop() {
   el("playback").removeAttribute("data-running")
 }
 
-function load(dataSet, demo = false) {
-  if (!Array.isArray(dataSet?.samples) || !Array.isArray(dataSet.spans)) {
-    throw Error("Use a Relay history file with samples and spans.")
-  }
+const hasText = (v) => typeof v === "string" && v.trim()
+const isTimestamp = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 8640000000000000
 
-  const { samples, spans } = dataSet
-  const text = (v) => typeof v === "string" && v.trim()
-  const time = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 8640000000000000
+function sampleUnits(samples) {
   const units = new Map()
   for (const s of samples) {
     if (
-      !text(s.key) ||
-      !time(s.observedAt) ||
-      !text(s.unit) ||
+      !hasText(s.key) ||
+      !isTimestamp(s.observedAt) ||
+      !hasText(s.unit) ||
       !Number.isFinite(s.value) ||
       (units.has(s.key) && units.get(s.key) !== s.unit)
     ) {
@@ -234,20 +232,36 @@ function load(dataSet, demo = false) {
     units.set(s.key, s.unit)
   }
 
+  return units
+}
+
+function validateSpans(spans) {
   for (const s of spans) {
     if (
-      ![s.key, s.traceId, s.spanId, s.name].every(text) ||
-      !time(s.startedAt) ||
-      !time(s.endedAt) ||
+      ![s.key, s.traceId, s.spanId, s.name].every(hasText) ||
+      !isTimestamp(s.startedAt) ||
+      !isTimestamp(s.endedAt) ||
       s.endedAt < s.startedAt ||
       !Number.isFinite(s.durationMs) ||
       s.durationMs < 0 ||
       (s.log &&
-        (!time(s.log.observedAt) || !text(s.log.message) || typeof s.log.severity !== "string"))
+        (!isTimestamp(s.log.observedAt) ||
+          !hasText(s.log.message) ||
+          typeof s.log.severity !== "string"))
     ) {
       throw Error("Invalid recorded span or log.")
     }
   }
+}
+
+function load(dataSet, demo = false) {
+  if (!Array.isArray(dataSet?.samples) || !Array.isArray(dataSet.spans)) {
+    throw Error("Use a Relay history file with samples and spans.")
+  }
+
+  const { samples, spans } = dataSet
+  const units = sampleUnits(samples)
+  validateSpans(spans)
 
   const times = [
     ...samples.map((s) => s.observedAt),
@@ -383,6 +397,10 @@ function paint() {
     (request.value ? "Request #" + request.selectedIndex : "Latest request") +
     (filter ? " · Filtered" : "")
   summary.title = id ?? ""
+  renderWaterfall(spans, filter)
+}
+
+function renderWaterfall(spans, filter) {
   const area = el("waterfall")
   area.replaceChildren()
   el("evidence-log").textContent = ""

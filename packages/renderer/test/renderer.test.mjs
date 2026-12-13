@@ -254,6 +254,7 @@ test("the span label clears the vertical branches of the collector", () => {
     assert.ok(Math.abs(turn[0] - span.x) > 22)
   }
 })
+
 test("SVG highlights exactly the selected neighbors in both themes", () => {
   const d = diagram(
     [

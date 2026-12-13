@@ -65,6 +65,7 @@ function instrument(resource, endpoint) {
 // Simulate work only. The SDK measures the operations and exports all three signals.
 export async function sendRequest(endpoint, slow = false) {
   const services = new Map()
+
   function run(key, context, work) {
     const { operation, resource } = routes.find((r) => r.key === key)
     const name = resource["service.name"]

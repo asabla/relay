@@ -16,6 +16,7 @@ const init = rpc("initialize", 0, {
 })
 const ready = rpc("notifications/initialized")
 const list = rpc("tools/list", 1)
+
 function exchange(flags, requests) {
   const input =
     requests.map((r) => (typeof r === "string" ? r : JSON.stringify(r))).join("\n") + "\n"
@@ -143,6 +144,7 @@ test("exports stay in the selected directory and preserve editable source", (t) 
   )
   assert.equal(JSON.parse(readFileSync(example, "utf8")).details.length, 1)
 })
+
 test("a connected addition is one revision and one undo, even after an invalid edit", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "relay-linked-"))
   t.after(() => rmSync(dir, { recursive: true, force: true }))

@@ -61,29 +61,8 @@ export function renderInstrument({
     throw new RangeError("Unknown Relay theme")
   }
 
-  if (
-    !Array.isArray(values) ||
-    !values.length ||
-    !Number.isFinite(min) ||
-    !Number.isFinite(max) ||
-    !Number.isFinite(max - min) ||
-    max <= min ||
-    !values.every(Number.isFinite) ||
-    (warningAbove !== undefined && !Number.isFinite(warningAbove))
-  ) {
-    throw new RangeError("Supply finite readings and an increasing scale")
-  }
-
-  if (
-    times &&
-    (!Array.isArray(times) ||
-      times.length !== values.length ||
-      !Number.isFinite(times.at(-1)! - times[0]!) ||
-      times.some((v, i) => !Number.isFinite(v) || (i > 0 && v < times[i - 1]!)))
-  ) {
-    throw new RangeError("Supply one timestamp per sample in chronological order")
-  }
-
+  validateScale(values, min, max, warningAbove)
+  validateTimes(values, times)
   const c = themes[theme],
     value = values.at(-1)!
   const warn = warningAbove !== undefined && value > warningAbove
@@ -92,6 +71,53 @@ export function renderInstrument({
   const level = ratio(value)
   const reading = xml(Number(value.toPrecision(5)) + " " + unit)
   const title = xml(label) + " · " + (warn ? "Warning · " : "") + reading
+
+  function scopeCaption() {
+    let caption = ""
+    const limit = warningAbove === undefined ? "" : "Limit " + warningAbove + " " + unit
+    const short = reading.length <= 9
+    caption += `<text x="14" y="32" font-weight="bold" font-size="${short ? 22 : 14}" ${reading.length > 23 ? 'textLength="214" lengthAdjust="spacingAndGlyphs"' : ""}>${reading}</text>`
+    if (short && limit && limit.length <= 14) {
+      caption += `<text x="230" y="30" text-anchor="end" font-size="10" fill="${warn ? ink : c.muted}">${xml(limit)}</text>`
+    }
+
+    return caption
+  }
+
+  function trendPlot() {
+    let face = ""
+    const elapsed = times ? times.at(-1)! - times[0]! : 0
+    const xs = (i: number) =>
+      14 +
+      216 *
+        (times && elapsed ? (times[i]! - times[0]!) / elapsed : i / Math.max(1, values.length - 1))
+    const scope = kind === "scope"
+    const ys = (v: number) => 92 - (scope ? 48 : 41) * ratio(v)
+    if (kind !== "sparkline") {
+      face =
+        ticks(11, (i) => `<path d="M${14 + 21.6 * i} ${scope ? 44 : 50}V92" stroke="${c.grid}"/>`) +
+        ticks(5, (i) => `<path d="M14 ${ys(min + (max - min) * (i / 4))}h216" stroke="${c.grid}"/>`)
+    }
+
+    if (warningAbove !== undefined && warningAbove >= min && warningAbove <= max) {
+      face += `<path d="M14 ${ys(warningAbove)}h216" stroke="${c.warning}" stroke-dasharray="4 4"/>`
+    }
+
+    const points = values.map((v, i) => [xs(i), ys(v)].join(",")).join(" ")
+    if (kind === "strip" || scope) {
+      face += `<polygon points="14,92 ${points} ${xs(values.length - 1)},92" fill="${ink}" opacity=".12"/>`
+    }
+
+    face += `<polyline points="${points}" fill="none" stroke="${ink}" stroke-width="2"/><circle cx="${xs(values.length - 1)}" cy="${ys(value)}" r="3" fill="${ink}"/>`
+    if (scope) {
+      face += scopeCaption()
+    } else {
+      face += `<text x="14" y="41">${reading}</text>`
+    }
+
+    return face
+  }
+
   let face = ""
   switch (kind) {
     case "dial": {
@@ -132,48 +158,7 @@ export function renderInstrument({
     case "scope":
     case "strip":
     case "sparkline": {
-      const elapsed = times ? times.at(-1)! - times[0]! : 0
-      const xs = (i: number) =>
-        14 +
-        216 *
-          (times && elapsed
-            ? (times[i]! - times[0]!) / elapsed
-            : i / Math.max(1, values.length - 1))
-      const scope = kind === "scope"
-      const ys = (v: number) => 92 - (scope ? 48 : 41) * ratio(v)
-      if (kind !== "sparkline") {
-        face =
-          ticks(
-            11,
-            (i) => `<path d="M${14 + 21.6 * i} ${scope ? 44 : 50}V92" stroke="${c.grid}"/>`,
-          ) +
-          ticks(
-            5,
-            (i) => `<path d="M14 ${ys(min + (max - min) * (i / 4))}h216" stroke="${c.grid}"/>`,
-          )
-      }
-
-      if (warningAbove !== undefined && warningAbove >= min && warningAbove <= max) {
-        face += `<path d="M14 ${ys(warningAbove)}h216" stroke="${c.warning}" stroke-dasharray="4 4"/>`
-      }
-
-      const points = values.map((v, i) => [xs(i), ys(v)].join(",")).join(" ")
-      if (kind === "strip" || scope) {
-        face += `<polygon points="14,92 ${points} ${xs(values.length - 1)},92" fill="${ink}" opacity=".12"/>`
-      }
-
-      face += `<polyline points="${points}" fill="none" stroke="${ink}" stroke-width="2"/><circle cx="${xs(values.length - 1)}" cy="${ys(value)}" r="3" fill="${ink}"/>`
-      if (scope) {
-        const limit = warningAbove === undefined ? "" : "Limit " + warningAbove + " " + unit
-        const short = reading.length <= 9
-        face += `<text x="14" y="32" font-weight="bold" font-size="${short ? 22 : 14}" ${reading.length > 23 ? 'textLength="214" lengthAdjust="spacingAndGlyphs"' : ""}>${reading}</text>`
-        if (short && limit && limit.length <= 14) {
-          face += `<text x="230" y="30" text-anchor="end" font-size="10" fill="${warn ? ink : c.muted}">${xml(limit)}</text>`
-        }
-      } else {
-        face += `<text x="14" y="41">${reading}</text>`
-      }
-
+      face = trendPlot()
       break
     }
 
@@ -187,4 +172,31 @@ export function renderInstrument({
  <path d="M0 0h244v27H0Z" fill="${c.header}"/><text x="13" y="18" font-weight="bold" fill="${c.text}">${xml(label)}</text>
  ${warn ? `<path d="M216 18l4-9m4 9 4-9m4 9 4-9" stroke="${ink}" stroke-width="3"/>` : ""}
  <g transform="translate(0 ${kind === "scope" ? 23 : 0})">${face}</g></svg>`
+}
+
+function validateScale(values: readonly number[], min: number, max: number, warningAbove?: number) {
+  if (
+    !Array.isArray(values) ||
+    !values.length ||
+    !Number.isFinite(min) ||
+    !Number.isFinite(max) ||
+    !Number.isFinite(max - min) ||
+    max <= min ||
+    !values.every(Number.isFinite) ||
+    (warningAbove !== undefined && !Number.isFinite(warningAbove))
+  ) {
+    throw new RangeError("Supply finite readings and an increasing scale")
+  }
+}
+
+function validateTimes(values: readonly number[], times?: readonly number[]) {
+  if (
+    times &&
+    (!Array.isArray(times) ||
+      times.length !== values.length ||
+      !Number.isFinite(times.at(-1)! - times[0]!) ||
+      times.some((v, i) => !Number.isFinite(v) || (i > 0 && v < times[i - 1]!)))
+  ) {
+    throw new RangeError("Supply one timestamp per sample in chronological order")
+  }
 }

@@ -34,13 +34,7 @@ export function dependencies(diagram: Diagram, target: string, direction: Depend
     throw new RangeError("Unknown target " + target)
   }
 
-  const byNode = new Map<string, Diagram["edges"][number][]>()
-  for (const e of diagram.edges) {
-    const key = upstream ? e.to : e.from
-    const list = byNode.get(key) ?? []
-    list.push(e)
-    byNode.set(key, list)
-  }
+  const byNode = indexConnections(diagram, upstream)
 
   const links = new Set(edge ? [edge] : [])
   for (const id of queue) {
@@ -56,4 +50,16 @@ export function dependencies(diagram: Diagram, target: string, direction: Depend
   }
 
   return { nodes: diagram.nodes.filter((n) => queue.has(n.id)), edges: [...links] }
+}
+
+function indexConnections(diagram: Diagram, upstream: boolean) {
+  const byNode = new Map<string, Diagram["edges"][number][]>()
+  for (const e of diagram.edges) {
+    const key = upstream ? e.to : e.from
+    const list = byNode.get(key) ?? []
+    list.push(e)
+    byNode.set(key, list)
+  }
+
+  return byNode
 }

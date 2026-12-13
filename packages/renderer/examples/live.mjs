@@ -58,6 +58,7 @@ export function liveFeed(mode) {
     const controller = new AbortController()
     let timer
     mode.textContent = "OTLP · Connecting"
+
     async function poll() {
       try {
         const response = await fetch("/snapshot", {

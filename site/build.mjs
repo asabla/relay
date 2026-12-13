@@ -178,6 +178,7 @@ const gallery = [
   ["intake", diagrams[1]],
   ["processor", diagrams[2]],
 ]
+
 function escape(value) {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;")
 }

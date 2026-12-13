@@ -8,20 +8,12 @@ export function discoverServices(...exports: unknown[]) {
   const links: { to: string; parent: string }[] = []
   for (const data of exports) {
     for (const { resource, records } of groups("traces", data)) {
-      const name = resource.get("service.name")
-      if (!name?.trim()) {
+      const service = serviceIdentity(resource)
+      if (!service) {
         continue
       }
 
-      const env = resource.get("deployment.environment.name") || ""
-      const namespace = resource.get("service.namespace") || ""
-      const id = [
-        env && encodeURIComponent(env),
-        namespace && "ns:" + encodeURIComponent(namespace),
-        encodeURIComponent(name),
-      ]
-        .filter(Boolean)
-        .join("/")
+      const { id, name, env, namespace } = service
       for (const record of records) {
         const ids = context(record),
           span = readSpan(record)
@@ -59,4 +51,23 @@ export function discoverServices(...exports: unknown[]) {
     nodes: [...nodes.values()],
     edges: [...calls.values()],
   }
+}
+
+function serviceIdentity(resource: Map<string, string>) {
+  const name = resource.get("service.name")
+  if (!name?.trim()) {
+    return
+  }
+
+  const env = resource.get("deployment.environment.name") || ""
+  const namespace = resource.get("service.namespace") || ""
+  const id = [
+    env && encodeURIComponent(env),
+    namespace && "ns:" + encodeURIComponent(namespace),
+    encodeURIComponent(name),
+  ]
+    .filter(Boolean)
+    .join("/")
+
+  return { id, name, env, namespace }
 }

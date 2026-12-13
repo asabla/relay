@@ -550,6 +550,7 @@ test("arrows move focus without selecting and modified activation inspects in pl
   await page.keyboard.press("Escape")
   assert.equal(await current(), "DC-01")
 })
+
 test("inspect the latest observation and follow a connection by keyboard", async (t) => {
   const page = await open(t)
   await page.evaluate(async () => {
@@ -602,6 +603,7 @@ test("inspect the latest observation and follow a connection by keyboard", async
   assert.equal(await focus(), "DC-A")
   assert.equal(await host.locator("[data-node][aria-pressed=true]").count(), 0)
 })
+
 test("parallel protocols, loops and selection cleanup remain unambiguous", async (t) => {
   const page = await open(t)
   await page.evaluate(async () => {

@@ -163,6 +163,143 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): Ot
     }
   }
 
+  type Channel = (typeof channels)[number]
+  type Recent = (timestamp: number) => boolean
+  interface CounterPoint {
+    start: bigint | undefined
+    end: bigint
+    series: string
+    temporality: unknown
+    value: number
+  }
+
+  function counterRate(channel: Channel, identity: string, point: CounterPoint) {
+    if (point.temporality === 1 && point.start && point.start < point.end) {
+      return (point.value * 1e9) / Number(point.end - point.start)
+    }
+
+    if (point.temporality !== 2 || point.series.length > 4096) {
+      return
+    }
+
+    // Only compare cumulative counters from the same series and start time.
+    const series = identity + point.series
+    const last = channel.counters.get(series)
+    if (last && point.end <= last.end) {
+      return
+    }
+
+    remember(
+      channel.counters,
+      series,
+      { end: point.end, start: point.start, value: point.value },
+      (s) => Number(s.end / 1000000n),
+    )
+    if (last && point.start === last.start && point.value >= last.value) {
+      return ((point.value - last.value) * 1e9) / Number(point.end - last.end)
+    }
+  }
+
+  function ingestMetric(
+    channel: Channel,
+    record: Record<string, unknown>,
+    identity: string,
+    recent: Recent,
+  ) {
+    const { key, unit, metric, attributes, statistic = "gauge" } = channel.route
+    if (record.name !== metric || record.unit !== unit) {
+      return
+    }
+
+    const accept = (value: number, observedAt: number) => {
+      if (!Number.isFinite(value)) {
+        return
+      }
+
+      const sample = {
+        key,
+        unit: statistic === "rate" ? unit + "/s" : unit,
+        value,
+        observedAt,
+      }
+      remember(channel.samples, String(observedAt), sample, (s) => s.observedAt)
+      if (!channel.sample || observedAt > channel.sample.observedAt) {
+        channel.sample = sample
+      }
+    }
+
+    if (statistic === "gauge") {
+      for (const p of points(record)) {
+        if (recent(p.observedAt) && matches(p.labels, attributes)) {
+          accept(p.value, p.observedAt)
+        }
+      }
+
+      return
+    }
+
+    for (const p of [...aggregates(record, statistic)].sort(
+      (a, b) => a.observedAt - b.observedAt,
+    )) {
+      if (!recent(p.observedAt) || !matches(p.labels, attributes)) {
+        continue
+      }
+
+      if (statistic !== "rate") {
+        accept(p.value, p.observedAt)
+        continue
+      }
+
+      const rate = counterRate(channel, identity, p)
+      if (rate !== undefined) {
+        accept(rate, p.observedAt)
+      }
+    }
+  }
+
+  function ingestEvidence(
+    signal: "traces" | "logs",
+    targets: Channel[],
+    record: Record<string, unknown>,
+    identity: string,
+    recent: Recent,
+  ) {
+    const ids = context(record)
+    if (!ids) {
+      return
+    }
+
+    const correlation = identity + ids.traceId + ids.spanId
+    if (signal === "logs") {
+      const log = readLog(record)
+      if (!log || !recent(log.observedAt)) {
+        return
+      }
+
+      for (const channel of targets) {
+        remember(channel.logs, correlation, log, (item) => item.observedAt)
+      }
+    } else {
+      const span = readSpan(record)
+      if (!span || !recent(span.endedAt)) {
+        return
+      }
+
+      for (const { spans, route } of targets) {
+        if (record.name !== route.operation) {
+          continue
+        }
+
+        remember(
+          spans,
+          correlation,
+          { ...ids, ...span, key: route.key, name: route.operation },
+          (item) => item.endedAt,
+        )
+      }
+    }
+  }
+
   function ingest(signal: Signal, input: unknown) {
     const now = Date.now()
     const recent = (ms: number) => ms >= now - windowMs && ms <= now
@@ -176,109 +313,13 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): Ot
       for (const record of records) {
         if (signal === "metrics") {
           for (const channel of targets) {
-            const { key, unit, metric, attributes, statistic = "gauge" } = channel.route
-            if (record.name !== metric || record.unit !== unit) {
-              continue
-            }
-
-            const accept = (value: number, observedAt: number) => {
-              if (!Number.isFinite(value)) {
-                return
-              }
-
-              const sample = {
-                key,
-                unit: statistic === "rate" ? unit + "/s" : unit,
-                value,
-                observedAt,
-              }
-              remember(channel.samples, String(observedAt), sample, (s) => s.observedAt)
-              if (!channel.sample || observedAt > channel.sample.observedAt) {
-                channel.sample = sample
-              }
-            }
-
-            if (statistic === "gauge") {
-              for (const p of points(record)) {
-                if (recent(p.observedAt) && matches(p.labels, attributes)) {
-                  accept(p.value, p.observedAt)
-                }
-              }
-
-              continue
-            }
-
-            for (const p of [...aggregates(record, statistic)].sort(
-              (a, b) => a.observedAt - b.observedAt,
-            )) {
-              if (!recent(p.observedAt) || !matches(p.labels, attributes)) {
-                continue
-              }
-
-              if (statistic !== "rate") {
-                accept(p.value, p.observedAt)
-                continue
-              }
-
-              if (p.temporality === 1 && p.start && p.start < p.end) {
-                accept((p.value * 1e9) / Number(p.end - p.start), p.observedAt)
-              } else if (p.temporality === 2 && p.series.length <= 4096) {
-                const series = identity + p.series
-                const last = channel.counters.get(series)
-                if (last && p.end <= last.end) {
-                  continue
-                }
-
-                remember(
-                  channel.counters,
-                  series,
-                  { end: p.end, start: p.start, value: p.value },
-                  (s) => Number(s.end / 1000000n),
-                )
-                if (last && p.start === last.start && p.value >= last.value) {
-                  accept(((p.value - last.value) * 1e9) / Number(p.end - last.end), p.observedAt)
-                }
-              }
-            }
+            ingestMetric(channel, record, identity, recent)
           }
 
           continue
         }
 
-        const ids = context(record)
-        if (!ids) {
-          continue
-        }
-
-        const correlation = identity + ids.traceId + ids.spanId
-        if (signal === "logs") {
-          const log = readLog(record)
-          if (!log || !recent(log.observedAt)) {
-            continue
-          }
-
-          for (const channel of targets) {
-            remember(channel.logs, correlation, log, (item) => item.observedAt)
-          }
-        } else {
-          const span = readSpan(record)
-          if (!span || !recent(span.endedAt)) {
-            continue
-          }
-
-          for (const { spans, route } of targets) {
-            if (record.name !== route.operation) {
-              continue
-            }
-
-            remember(
-              spans,
-              correlation,
-              { ...ids, ...span, key: route.key, name: route.operation },
-              (item) => item.endedAt,
-            )
-          }
-        }
+        ingestEvidence(signal, targets, record, identity, recent)
       }
     }
   }

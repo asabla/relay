@@ -66,26 +66,8 @@ function schedule(scenario) {
     const start = Math.max(available, intake.end)
     const queued = operation("queue", intake.end, start - intake.end, intake, "Frame dispatched")
     const processing = operation("processor", start, 0, queued, "Tiles merged")
-    const load = operation("fetch", start, 0, processing, "Orbit solution loaded")
-    const resolve = operation("resolver", start + 2, 0, load, "Orbit solution received")
-    let at = resolve.start
-    const failures = (scenario === "outage" || scenario === "cascade") && frame === 2 ? 2 : 0
-    for (let i = 0; i < failures; i++) {
-      const delay = 220 * 2 ** i
-      const failed = operation(
-        "orbit",
-        at,
-        45,
-        resolve,
-        `GET /orbit returned 503. Retry in ${delay} ms.`,
-        503,
-      )
-      at = failed.end + delay
-    }
+    const load = resolveOrbit(operation, scenario, processing)
 
-    const ok = operation("orbit", at, 15, resolve, "GET /orbit returned 200", 200)
-    resolve.end = ok.end + 1
-    load.end = resolve.end + 2
     const slow = (scenario === "slow" && frame === 2) || (scenario === "cascade" && frame === 4)
     const west = operation("west", load.end, 32, processing, "Western tile complete")
     const east = operation(
@@ -138,6 +120,7 @@ function project(events, origin) {
   const depth = (at) => messages.filter((e) => e.start <= at && at < e.end).length
   const samples = []
   const records = []
+
   function send(signal, key, record) {
     const resource = {
       attributes: [{ key: "service.name", value: { stringValue: owner[key] ?? key } }],
@@ -264,6 +247,7 @@ export function simulate(scenario) {
   }
 
   cues.push({ label: "Complete", at: finish, target: "catalog" })
+
   function stateAt(time) {
     if (!Number.isFinite(time) || time < baseline || time > finish) {
       throw new RangeError("Time outside the replay")
@@ -315,4 +299,30 @@ export function simulate(scenario) {
     cycleDuration: finish - baseline + (span(2, "rx").start - baseline),
     stateAt,
   }
+}
+
+function resolveOrbit(operation, scenario, processing) {
+  const { start, frame } = processing
+  const load = operation("fetch", start, 0, processing, "Orbit solution loaded")
+  const resolve = operation("resolver", start + 2, 0, load, "Orbit solution received")
+  let at = resolve.start
+  const failures = (scenario === "outage" || scenario === "cascade") && frame === 2 ? 2 : 0
+  for (let i = 0; i < failures; i++) {
+    const delay = 220 * 2 ** i
+    const failed = operation(
+      "orbit",
+      at,
+      45,
+      resolve,
+      `GET /orbit returned 503. Retry in ${delay} ms.`,
+      503,
+    )
+    at = failed.end + delay
+  }
+
+  const ok = operation("orbit", at, 15, resolve, "GET /orbit returned 200", 200)
+  resolve.end = ok.end + 1
+  load.end = resolve.end + 2
+
+  return load
 }

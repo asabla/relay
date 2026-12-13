@@ -10,15 +10,9 @@ const record = (value) => value !== null && typeof value === "object" && !Array.
 export async function serve(source, outputDir, workspace) {
   const tools = session(source, outputDir, workspace)
   let phase = "initial"
+
   function respond(request) {
-    if (
-      !record(request) ||
-      request.jsonrpc !== "2.0" ||
-      typeof request.method !== "string" ||
-      (request.id !== undefined &&
-        typeof request.id !== "string" &&
-        !Number.isSafeInteger(request.id))
-    ) {
+    if (!isRequest(request)) {
       return failure(null, -32600, "Invalid request")
     }
 
@@ -60,25 +54,7 @@ export async function serve(source, outputDir, workspace) {
     }
 
     if (method === "tools/call") {
-      if (
-        !record(params) ||
-        !tools.has(params.name) ||
-        (params.arguments !== undefined && !record(params.arguments))
-      ) {
-        return failure(id, -32602, "Expected a listed tool and its arguments")
-      }
-
-      const result = (data, isError = false) =>
-        ok({
-          content: [{ type: "text", text: JSON.stringify(data) }],
-          structuredContent: data,
-          isError,
-        })
-      try {
-        return result(tools.call(params.name, params.arguments ?? {}))
-      } catch (error) {
-        return result({ error: error.issue ?? { code: "ERROR", message: error.message } }, true)
-      }
+      return callTool(tools, id, params, ok)
     }
 
     return failure(id, -32601, "Unknown method")
@@ -98,5 +74,36 @@ export async function serve(source, outputDir, workspace) {
     if (response && !process.stdout.write(JSON.stringify(response) + "\n")) {
       await once(process.stdout, "drain")
     }
+  }
+}
+
+function isRequest(request) {
+  return (
+    record(request) &&
+    request.jsonrpc === "2.0" &&
+    typeof request.method === "string" &&
+    (request.id === undefined || typeof request.id === "string" || Number.isSafeInteger(request.id))
+  )
+}
+
+function callTool(tools, id, params, ok) {
+  if (
+    !record(params) ||
+    !tools.has(params.name) ||
+    (params.arguments !== undefined && !record(params.arguments))
+  ) {
+    return failure(id, -32602, "Expected a listed tool and its arguments")
+  }
+
+  const result = (data, isError = false) =>
+    ok({
+      content: [{ type: "text", text: JSON.stringify(data) }],
+      structuredContent: data,
+      isError,
+    })
+  try {
+    return result(tools.call(params.name, params.arguments ?? {}))
+  } catch (error) {
+    return result({ error: error.issue ?? { code: "ERROR", message: error.message } }, true)
   }
 }

@@ -7,6 +7,7 @@ const dist = new URL("../../dist/", src)
 const skill = new URL("skill/relay/", dist)
 await rm(skill, { recursive: true, force: true })
 const files = {}
+
 async function add(name, content) {
   const file = new URL(name, skill)
   await mkdir(new URL("./", file), { recursive: true })

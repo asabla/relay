@@ -22,29 +22,7 @@ export function placeLabels(
   onCollision?: (id: string) => void,
   bands: readonly { zone: string; x: number; y: number }[] = [],
 ) {
-  const obstacles: Box[] = bands.map(({ zone, x, y }) => ({
-    left: x + 24,
-    right: x + 36 + textWidth(zone, 12),
-    top: y - 110,
-    bottom: y - 88,
-  }))
-  for (const [x, y] of centers.values()) {
-    obstacles.push({ left: x - 54, right: x + 54, top: y - 54, bottom: y + 48 })
-    obstacles.push({ left: x - halfWidth, right: x + halfWidth, top: y + 48, bottom: y + 96 })
-  }
-
-  for (const { points } of routes) {
-    for (let i = 1; i < points.length; i++) {
-      const [x, y] = points[i - 1]!
-      const [u, v] = points[i]!
-      obstacles.push({
-        left: Math.min(x, u) - 2,
-        right: Math.max(x, u) + 2,
-        top: Math.min(y, v) - 2,
-        bottom: Math.max(y, v) + 2,
-      })
-    }
-  }
+  const obstacles = labelObstacles(routes, centers, halfWidth, bands)
 
   const labels = []
   for (const { edge, points } of routes) {
@@ -89,27 +67,29 @@ export function placeLabels(
       fewest = count
     }
 
-    // Prefer the receiving end so labels on a branching path stay separated.
-    for (let i = points.length - 1; i > 0; i--) {
-      const [x, y] = points[i - 1]!
-      const [u, v] = points[i]!
-      if (y === v && Math.abs(x - u) >= radius * 2) {
-        // A branch can turn at the midpoint. Try each clear half before
-        // accepting a collision with the vertical segment of another route.
-        for (const fraction of [0.5, 0.75, 0.25]) {
-          const offset = (u - x) * fraction
-          if (Math.min(Math.abs(offset), Math.abs(u - x - offset)) < radius) {
-            continue
-          }
+    function tryHorizontalSegments() {
+      // Prefer the receiving end so labels on a branching path stay separated.
+      for (let i = points.length - 1; i > 0 && fewest > 0; i--) {
+        const [x, y] = points[i - 1]!
+        const [u, v] = points[i]!
+        if (y === v && Math.abs(x - u) >= radius * 2) {
+          // A branch can turn at the midpoint. Try each clear half before
+          // accepting a collision with the vertical segment of another route.
+          for (const fraction of [0.5, 0.75, 0.25]) {
+            const offset = (u - x) * fraction
+            if (Math.min(Math.abs(offset), Math.abs(u - x - offset)) < radius) {
+              continue
+            }
 
-          consider(x + offset, y - 15 - extra)
-          consider(x + offset, y + 15 + extra)
+            consider(x + offset, y - 15 - extra)
+            consider(x + offset, y + 15 + extra)
+          }
         }
       }
     }
 
-    if (fewest > 0) {
-      for (let i = 1; i < points.length; i++) {
+    function tryVerticalSegments() {
+      for (let i = 1; i < points.length && fewest > 0; i++) {
         const [x, y] = points[i - 1]!
         const [u, v] = points[i]!
         if (x === u) {
@@ -119,14 +99,14 @@ export function placeLabels(
       }
     }
 
-    // A long orthogonal segment may still have a clear interval off centre.
-    if (fewest > 0) {
-      for (let i = 1; i < points.length && fewest; i++) {
-        const [x, y] = points[i - 1]!,
-          [u, v] = points[i]!
+    function tryRemainingIntervals() {
+      // A long orthogonal segment may still have a clear interval off centre.
+      for (let i = 1; i < points.length && fewest > 0; i++) {
+        const [x, y] = points[i - 1]!
+        const [u, v] = points[i]!
         const length = Math.abs(x - u) + Math.abs(y - v)
         const margin = x === u ? halfHeight + extra : radius
-        for (let d = margin; d <= length - margin && fewest; d += Math.max(8, length / 48)) {
+        for (let d = margin; d <= length - margin && fewest > 0; d += Math.max(8, length / 48)) {
           for (const sign of [-1, 1]) {
             if (x === u) {
               consider(x + sign * (radius + 7), y + Math.sign(v - y) * d)
@@ -137,6 +117,10 @@ export function placeLabels(
         }
       }
     }
+
+    tryHorizontalSegments()
+    tryVerticalSegments()
+    tryRemainingIntervals()
 
     if (fewest > 0) {
       onCollision?.(edge.id)
@@ -155,4 +139,37 @@ export function placeLabels(
   }
 
   return labels
+}
+
+function labelObstacles(
+  routes: Route[],
+  centers: Map<string, Point>,
+  halfWidth: number,
+  bands: readonly { zone: string; x: number; y: number }[],
+) {
+  const obstacles: Box[] = bands.map(({ zone, x, y }) => ({
+    left: x + 24,
+    right: x + 36 + textWidth(zone, 12),
+    top: y - 110,
+    bottom: y - 88,
+  }))
+  for (const [x, y] of centers.values()) {
+    obstacles.push({ left: x - 54, right: x + 54, top: y - 54, bottom: y + 48 })
+    obstacles.push({ left: x - halfWidth, right: x + halfWidth, top: y + 48, bottom: y + 96 })
+  }
+
+  for (const { points } of routes) {
+    for (let i = 1; i < points.length; i++) {
+      const [x, y] = points[i - 1]!
+      const [u, v] = points[i]!
+      obstacles.push({
+        left: Math.min(x, u) - 2,
+        right: Math.max(x, u) + 2,
+        top: Math.min(y, v) - 2,
+        bottom: Math.max(y, v) + 2,
+      })
+    }
+  }
+
+  return obstacles
 }

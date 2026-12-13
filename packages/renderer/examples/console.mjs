@@ -140,33 +140,21 @@ function showSampleTime() {
   stamp.textContent = label
 }
 
-function showEvidence() {
-  showSampleTime()
-  for (const row of rows.children) {
-    const selected = row.dataset.id === inspected?.spanId
-    if (row.getAttribute("aria-pressed") === String(selected)) {
-      continue
-    }
-
-    row.setAttribute("aria-pressed", selected)
-    // Keep the selected operation in the waterfall without scrolling the page.
-    if (selected && rows.scrollHeight > rows.clientHeight) {
-      const top = row.offsetTop
-      if (top < rows.scrollTop) {
-        rows.scrollTop = top
-      } else if (top + row.offsetHeight > rows.scrollTop + rows.clientHeight) {
-        rows.scrollTop = top + row.offsetHeight - rows.clientHeight
-      }
-    }
-  }
-
-  const record = inspected
+function clearStaleReplay(record) {
   if (copied && (copied.record !== record || copied.time !== time)) {
     copied = undefined
     copyStatus.textContent = ""
     replayUrl.hidden = true
     replayUrl.value = ""
   }
+}
+
+function showEvidence() {
+  showSampleTime()
+  syncSelectedRow()
+
+  const record = inspected
+  clearStaleReplay(record)
 
   const ended = record && record.end <= time
   const log = ended ? record.log : undefined
@@ -180,16 +168,8 @@ function showEvidence() {
   }
 
   copyReplay.hidden = !record
-  const parent = focus.find((s) => s.spanId === record?.parentSpanId)
-  element("parent-id").textContent = parent ? "Parent " + parent.spanId : ""
-  element("parent").textContent = parent ? "Parent · " + labels.get(parent.key) : ""
-  element("parent").hidden = !parent
-  element("parent").onclick = parent
-    ? () => {
-        inspectSpan(parent)
-        rows.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true })
-      }
-    : null
+  showParent(record)
+
   element("log").textContent = log
     ? log.severity + " · " + log.message
     : record
@@ -419,19 +399,8 @@ function draw(next, animate = false) {
   time = next
   state = run.stateAt(time)
   seek.value = time
-  const frame = Number(selector.value) || state.frame
-  focus = state.visible.filter((s) => s.frame === frame)
-  const lastFrame = Math.max(...state.visible.map((s) => s.frame))
-  for (const option of selector.options) {
-    option.disabled = Number(option.value) > lastFrame
-  }
+  selectFrame()
 
-  if (!focus.length) {
-    selector.value = ""
-    focus = state.visible.filter((s) => s.frame === state.frame)
-  }
-
-  selector.options[0].textContent = "Follow · " + pad(state.frame)
   // Replaying older offsets delivers a new snapshot to the live renderer.
   paintMeasurements()
   if (animate) {
@@ -584,6 +553,7 @@ function start() {
   play.disabled = true
   let last = performance.now()
   let offset = time - run.baseline
+
   function tick(now) {
     offset += Math.max(0, now - last) * Number(speed.value)
     last = now
@@ -722,3 +692,52 @@ function openReplay() {
 
 window.addEventListener("hashchange", openReplay)
 openReplay()
+
+function syncSelectedRow() {
+  for (const row of rows.children) {
+    const selected = row.dataset.id === inspected?.spanId
+    if (row.getAttribute("aria-pressed") === String(selected)) {
+      continue
+    }
+
+    row.setAttribute("aria-pressed", selected)
+    // Keep the selected operation in the waterfall without scrolling the page.
+    if (selected && rows.scrollHeight > rows.clientHeight) {
+      const top = row.offsetTop
+      if (top < rows.scrollTop) {
+        rows.scrollTop = top
+      } else if (top + row.offsetHeight > rows.scrollTop + rows.clientHeight) {
+        rows.scrollTop = top + row.offsetHeight - rows.clientHeight
+      }
+    }
+  }
+}
+
+function showParent(record) {
+  const parent = focus.find((s) => s.spanId === record?.parentSpanId)
+  element("parent-id").textContent = parent ? "Parent " + parent.spanId : ""
+  element("parent").textContent = parent ? "Parent · " + labels.get(parent.key) : ""
+  element("parent").hidden = !parent
+  element("parent").onclick = parent
+    ? () => {
+        inspectSpan(parent)
+        rows.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true })
+      }
+    : null
+}
+
+function selectFrame() {
+  const frame = Number(selector.value) || state.frame
+  focus = state.visible.filter((s) => s.frame === frame)
+  const lastFrame = Math.max(...state.visible.map((s) => s.frame))
+  for (const option of selector.options) {
+    option.disabled = Number(option.value) > lastFrame
+  }
+
+  if (!focus.length) {
+    selector.value = ""
+    focus = state.visible.filter((s) => s.frame === state.frame)
+  }
+
+  selector.options[0].textContent = "Follow · " + pad(state.frame)
+}

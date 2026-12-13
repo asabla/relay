@@ -1,4 +1,4 @@
-import type { Snapshot, Measurement, TraceSpan } from "./index.js"
+import type { Snapshot, Measurement, TraceSpan, Log } from "./index.js"
 export interface TimeRange {
   from: number
   to: number
@@ -30,11 +30,7 @@ export function filterHistory(data: Snapshot, range: TimeRange): Snapshot {
     }
 
     const visible = log && inside(log.observedAt) ? log : undefined
-    if (severity && visible?.severity !== severity) {
-      continue
-    }
-
-    if (text && !visible?.message.toLowerCase().includes(text.toLowerCase())) {
+    if (!matchesLog(visible, severity, text)) {
       continue
     }
 
@@ -76,4 +72,12 @@ export function waterfall(spans: readonly TraceSpan[]) {
       left: (span.startedAt - start) / duration,
       width: span.durationMs / duration,
     }))
+}
+
+function matchesLog(log: Log | undefined, severity?: string, text?: string) {
+  if (severity && log?.severity !== severity) {
+    return false
+  }
+
+  return !text || Boolean(log?.message.toLowerCase().includes(text.toLowerCase()))
 }

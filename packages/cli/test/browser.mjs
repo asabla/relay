@@ -181,6 +181,7 @@ test("offline map tools frame, share and export the complete dependency path", a
   const notes = page.getByLabel("Include notes")
   assert.ok((await notes.locator("..").boundingBox()).height <= 40)
   await notes.check()
+
   async function save(name) {
     const pending = page.waitForEvent("download")
     await click(name)

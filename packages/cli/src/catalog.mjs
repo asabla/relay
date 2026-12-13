@@ -47,6 +47,7 @@ export function suggest(query) {
 export function search(query) {
   const term = normalize(query)
   const words = term.split(/\s+/)
+
   function rank({ id, name, keywords }) {
     if (normalize(id) === term) {
       return 4

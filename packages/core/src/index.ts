@@ -71,6 +71,7 @@ export function parseDiagram(input: unknown): Diagram {
   }
 
   const ids = new Set<string>()
+
   function uniqueId(value: unknown, path: string): string {
     const key = text(value, path)
     if (ids.has(key)) {
@@ -122,6 +123,7 @@ export function parseDiagram(input: unknown): Diagram {
   })
 
   const nodeIds = new Set(nodes.map((node) => node.id))
+
   function endpoint(value: unknown, path: string): string {
     const key = text(value, path)
     if (!nodeIds.has(key)) {

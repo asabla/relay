@@ -481,6 +481,7 @@ test("the guided route loops across both services and keeps keyboard control", a
   const step = page.locator("#step")
   const pause = page.locator("#pause")
   const segments = page.locator("#legs i")
+
   async function checkPosition(position) {
     const states = await segments.evaluateAll((items) => items.map((i) => i.dataset.position))
     assert.equal(states.filter((s) => s === "current").length, 1)

@@ -307,6 +307,7 @@ test("the TypeScript quickstart writes an SVG with both components", (t) => {
   assert.match(svg, /data-node="app"/)
   assert.match(svg, /data-node="collector"/)
 })
+
 test("the CLI guide builds a project one change at a time", (t) => {
   const dir = temp(t)
   const guide = readFileSync(new URL("../README.md", import.meta.url), "utf8")
@@ -392,6 +393,7 @@ test("detail exports contain only reachable views and diagnostics", () => {
   assert.match(run(["describe", "-", "--view", "absent"], fixture, 1), /order-internals/)
   assert.match(run(["describe", "-"], " ", 1), /empty/)
 })
+
 test("target scope is local and only explicit pins appear in the inventory", () => {
   const pinned = run(["edit", "-", "update", "--id", "DB", "--at", "3,2"])
   const db = JSON.parse(run(["describe", "-", "--target", "DB", "--json"], pinned))

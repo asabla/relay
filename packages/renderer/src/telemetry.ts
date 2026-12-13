@@ -59,7 +59,7 @@ export function createTelemetry(
       throw new DiagramError(diagram.id, `bindings[${i}].${field}`, reason)
     }
 
-    const { target, key, unit, warningBelow, warningAbove, staleAfterMs } = binding
+    const { target, key, unit } = binding
     if (!targets.has(target)) {
       fail("target", "expected a node or edge ID")
     }
@@ -70,28 +70,7 @@ export function createTelemetry(
       }
     }
 
-    if (warningBelow !== undefined && !Number.isFinite(warningBelow)) {
-      fail("warningBelow", "expected a finite number")
-    }
-
-    if (warningAbove !== undefined && !Number.isFinite(warningAbove)) {
-      fail("warningAbove", "expected a finite number")
-    }
-
-    if (warningBelow !== undefined && warningAbove !== undefined && warningBelow > warningAbove) {
-      fail("warningBelow", "must not exceed warningAbove")
-    }
-
-    if (
-      binding.scaleMax !== undefined &&
-      (!Number.isFinite(binding.scaleMax) || binding.scaleMax <= 0)
-    ) {
-      fail("scaleMax", "expected a positive finite number")
-    }
-
-    if (!Number.isSafeInteger(staleAfterMs) || staleAfterMs <= 0) {
-      fail("staleAfterMs", "expected a positive integer in milliseconds")
-    }
+    validateLimits(binding, fail)
 
     const channel: Channel = channels.get(key) ?? { unit, readings: [] }
     if (channel.unit !== unit) {
@@ -177,4 +156,30 @@ export function createTelemetry(
   }
 
   return { byTarget, update, stop }
+}
+
+function validateLimits(binding: Binding, fail: (field: keyof Binding, reason: string) => void) {
+  const { warningAbove, warningBelow, staleAfterMs } = binding
+  if (warningBelow !== undefined && !Number.isFinite(warningBelow)) {
+    fail("warningBelow", "expected a finite number")
+  }
+
+  if (warningAbove !== undefined && !Number.isFinite(warningAbove)) {
+    fail("warningAbove", "expected a finite number")
+  }
+
+  if (warningBelow !== undefined && warningAbove !== undefined && warningBelow > warningAbove) {
+    fail("warningBelow", "must not exceed warningAbove")
+  }
+
+  if (
+    binding.scaleMax !== undefined &&
+    (!Number.isFinite(binding.scaleMax) || binding.scaleMax <= 0)
+  ) {
+    fail("scaleMax", "expected a positive finite number")
+  }
+
+  if (!Number.isSafeInteger(staleAfterMs) || staleAfterMs <= 0) {
+    fail("staleAfterMs", "expected a positive integer in milliseconds")
+  }
 }

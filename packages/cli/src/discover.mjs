@@ -9,6 +9,7 @@ function packages(root) {
   const found = []
   const skip = new Set(["node_modules", "dist", "build", "vendor", "coverage", "target"])
   let entries = 0
+
   function walk(dir) {
     for (const item of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
       a.name.localeCompare(b.name),

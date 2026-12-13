@@ -125,25 +125,7 @@ export function layout(diagram: Diagram) {
     const offset = offsets.get(edge.id)!
     return { edge, points: route(a, b, halfStep, centers, offset, horizontal, vertical) }
   })
-  // Merge contiguous cells only. A hand-placed third party must stay outside the boundary.
-  const bands: { zone: string; x: number; y: number; width: number }[] = []
-  if (zoned) {
-    for (const { id, zone } of [...diagram.nodes].sort(
-      (a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0],
-    )) {
-      if (!zone) {
-        continue
-      }
-
-      const [x, y] = centers.get(id)!
-      const last = bands.at(-1)
-      if (last && last.zone === zone && last.y === y && last.x + last.width === x - halfStep) {
-        last.width += 2 * halfStep
-      } else {
-        bands.push({ zone, x: x - halfStep, y, width: 2 * halfStep })
-      }
-    }
-  }
+  const bands = zoneBands(diagram, centers, halfStep, zoned)
 
   return { width, height, centers, routes, halfWidth, bands }
 }
@@ -194,17 +176,8 @@ function route(
 
   const start: Point = [x + dx * side, y + dy * 12 + offset]
   const end: Point = [toX - dx * side, toY - dy * 12 + offset]
-  if (!dy) {
-    let blocked = false
-    for (const [cx, cy] of centers.values()) {
-      if (cy === y && (cx - x) * (cx - toX) < 0) {
-        blocked = true
-      }
-    }
-
-    if (!blocked) {
-      return [start, end]
-    }
+  if (!dy && !rowBlocked(centers, x, toX, y)) {
+    return [start, end]
   }
 
   const exit = x + dx * halfStep,
@@ -218,4 +191,43 @@ function route(
   const first = vertical(exit, start[1], track, offset)
   const last = vertical(entry, track, end[1], offset)
   return [start, [first, start[1]], [first, track], [last, track], [last, end[1]], end]
+}
+
+function zoneBands(
+  diagram: Diagram,
+  centers: Map<string, Point>,
+  halfStep: number,
+  zoned: boolean,
+) {
+  // Merge contiguous cells only. A hand-placed third party must stay outside the boundary.
+  const bands: { zone: string; x: number; y: number; width: number }[] = []
+  if (zoned) {
+    for (const { id, zone } of [...diagram.nodes].sort(
+      (a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0],
+    )) {
+      if (!zone) {
+        continue
+      }
+
+      const [x, y] = centers.get(id)!
+      const last = bands.at(-1)
+      if (last && last.zone === zone && last.y === y && last.x + last.width === x - halfStep) {
+        last.width += 2 * halfStep
+      } else {
+        bands.push({ zone, x: x - halfStep, y, width: 2 * halfStep })
+      }
+    }
+  }
+
+  return bands
+}
+
+function rowBlocked(centers: Map<string, Point>, x: number, toX: number, y: number) {
+  for (const [cx, cy] of centers.values()) {
+    if (cy === y && (cx - x) * (cx - toX) < 0) {
+      return true
+    }
+  }
+
+  return false
 }

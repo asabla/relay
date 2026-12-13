@@ -1,6 +1,7 @@
 import type { Signal } from "./index.js"
 type Attributes = Readonly<Record<string, string>>
 type Fields = Record<string, unknown>
+
 function object(value: unknown): Fields {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Fields)
@@ -166,7 +167,6 @@ export function readSpan(record: Fields) {
   }
 }
 
-// Quantiles are upper bucket bounds. Never invent a value for an unbounded tail.
 export function* aggregates(metric: Fields, mode: "counter" | "rate" | "p50" | "p95" | "p99") {
   const histogram = mode.startsWith("p")
   const stream = object(histogram ? metric.histogram : metric.sum)
@@ -185,35 +185,7 @@ export function* aggregates(metric: Fields, mode: "counter" | "rate" | "p50" | "
 
     let value: number | undefined
     if (histogram) {
-      const bounds = point.explicitBounds,
-        counts = point.bucketCounts
-      if (
-        !Array.isArray(bounds) ||
-        !Array.isArray(counts) ||
-        counts.length !== bounds.length + 1 ||
-        bounds.some((v, i) => !Number.isFinite(v) || (i > 0 && v <= bounds[i - 1])) ||
-        counts.some(
-          (n) =>
-            !(typeof n === "number" || (typeof n === "string" && /^\d+$/.test(n))) ||
-            !Number.isSafeInteger(+n) ||
-            +n < 0,
-        )
-      ) {
-        continue
-      }
-
-      const total = counts.reduce((sum, n) => sum + Number(n), 0)
-      if (!Number.isSafeInteger(total) || !total || Number(point.count) !== total) {
-        continue
-      }
-
-      let rank = Math.ceil((total * Number(mode.slice(1))) / 100)
-      const bin = counts.findIndex((n) => (rank -= Number(n)) <= 0)
-      value =
-        bounds[bin] ??
-        (typeof point.max === "number" && point.max >= (bounds.at(-1) ?? -Infinity)
-          ? point.max
-          : undefined)
+      value = histogramQuantile(point, mode)
     } else {
       value = gauge(point)
       if (value === undefined || value < 0) {
@@ -239,5 +211,42 @@ export function* aggregates(metric: Fields, mode: "counter" | "rate" | "p50" | "
       end,
       temporality: stream.aggregationTemporality,
     }
+  }
+}
+
+// Quantiles are upper bucket bounds. Never invent a value for an unbounded tail.
+function histogramQuantile(point: Fields, mode: string): number | undefined {
+  const { explicitBounds: bounds, bucketCounts: counts } = point
+  if (
+    !Array.isArray(bounds) ||
+    !Array.isArray(counts) ||
+    counts.length !== bounds.length + 1 ||
+    bounds.some((v, i) => !Number.isFinite(v) || (i > 0 && v <= bounds[i - 1])) ||
+    counts.some(
+      (n) =>
+        !(typeof n === "number" || (typeof n === "string" && /^\d+$/.test(n))) ||
+        !Number.isSafeInteger(+n) ||
+        +n < 0,
+    )
+  ) {
+    return
+  }
+
+  const total = counts.reduce((sum, n) => sum + Number(n), 0)
+  if (!Number.isSafeInteger(total) || !total || Number(point.count) !== total) {
+    return
+  }
+
+  const rank = Math.ceil((total * Number(mode.slice(1))) / 100)
+  let cumulative = 0
+  for (const [index, bound] of bounds.entries()) {
+    cumulative += Number(counts[index])
+    if (cumulative >= rank) {
+      return bound
+    }
+  }
+
+  if (typeof point.max === "number" && point.max >= (bounds.at(-1) ?? -Infinity)) {
+    return point.max
   }
 }
