@@ -24,8 +24,10 @@ export interface Glyph {
 }
 
 function path(d: string, ink: string, width = 2) {
-  if (typeof d !== "string" || !d.trim() || /[^0-9eE., +\-MmZzLlHhVvCcSsQqTtAa]/.test(d))
+  if (typeof d !== "string" || !d.trim() || /[^0-9eE., +\-MmZzLlHhVvCcSsQqTtAa]/.test(d)) {
     throw new TypeError("Expected SVG path coordinates")
+  }
+
   return `<path d="${d}" fill="none" stroke="${ink}" stroke-width="${width}" stroke-linejoin="round" stroke-linecap="round"/>`
 }
 
@@ -55,7 +57,10 @@ export function renderInstrument({
   theme = "mission-control",
   plot,
 }: Instrument) {
-  if (!Object.hasOwn(themes, theme)) throw new RangeError("Unknown Relay theme")
+  if (!Object.hasOwn(themes, theme)) {
+    throw new RangeError("Unknown Relay theme")
+  }
+
   if (
     !Array.isArray(values) ||
     !values.length ||
@@ -65,16 +70,20 @@ export function renderInstrument({
     max <= min ||
     !values.every(Number.isFinite) ||
     (warningAbove !== undefined && !Number.isFinite(warningAbove))
-  )
+  ) {
     throw new RangeError("Supply finite readings and an increasing scale")
+  }
+
   if (
     times &&
     (!Array.isArray(times) ||
       times.length !== values.length ||
       !Number.isFinite(times.at(-1)! - times[0]!) ||
       times.some((v, i) => !Number.isFinite(v) || (i > 0 && v < times[i - 1]!)))
-  )
+  ) {
     throw new RangeError("Supply one timestamp per sample in chronological order")
+  }
+
   const c = themes[theme],
     value = values.at(-1)!
   const warn = warningAbove !== undefined && value > warningAbove
@@ -96,6 +105,7 @@ export function renderInstrument({
         `<path d="M55 73V39" transform="rotate(${angle(level)} 55 73)" stroke="${ink}" stroke-width="3"/><circle cx="55" cy="73" r="5" fill="${ink}"/><text x="116" y="58" font-size="18">${reading}</text><text x="116" y="80" fill="${c.muted}">${min} – ${max}</text>`
       break
     }
+
     case "digital":
       face = `<text x="15" y="79" font-weight="bold" font-size="34">${reading}</text>`
       break
@@ -113,7 +123,10 @@ export function renderInstrument({
         `<text x="13" y="89">${reading}</text><text x="230" y="89" text-anchor="end" fill="${c.muted}">${min} – ${max}</text>`
       break
     case "custom":
-      if (!plot) throw new TypeError("Supply a plot callback")
+      if (!plot) {
+        throw new TypeError("Supply a plot callback")
+      }
+
       face = `<g transform="translate(22 37)">${path(plot(values.map(ratio)), ink)}</g>`
       break
     case "scope":
@@ -128,7 +141,7 @@ export function renderInstrument({
             : i / Math.max(1, values.length - 1))
       const scope = kind === "scope"
       const ys = (v: number) => 92 - (scope ? 48 : 41) * ratio(v)
-      if (kind !== "sparkline")
+      if (kind !== "sparkline") {
         face =
           ticks(
             11,
@@ -138,24 +151,36 @@ export function renderInstrument({
             5,
             (i) => `<path d="M14 ${ys(min + (max - min) * (i / 4))}h216" stroke="${c.grid}"/>`,
           )
-      if (warningAbove !== undefined && warningAbove >= min && warningAbove <= max)
+      }
+
+      if (warningAbove !== undefined && warningAbove >= min && warningAbove <= max) {
         face += `<path d="M14 ${ys(warningAbove)}h216" stroke="${c.warning}" stroke-dasharray="4 4"/>`
+      }
+
       const points = values.map((v, i) => [xs(i), ys(v)].join(",")).join(" ")
-      if (kind === "strip" || scope)
+      if (kind === "strip" || scope) {
         face += `<polygon points="14,92 ${points} ${xs(values.length - 1)},92" fill="${ink}" opacity=".12"/>`
+      }
+
       face += `<polyline points="${points}" fill="none" stroke="${ink}" stroke-width="2"/><circle cx="${xs(values.length - 1)}" cy="${ys(value)}" r="3" fill="${ink}"/>`
       if (scope) {
         const limit = warningAbove === undefined ? "" : "Limit " + warningAbove + " " + unit
         const short = reading.length <= 9
         face += `<text x="14" y="32" font-weight="bold" font-size="${short ? 22 : 14}" ${reading.length > 23 ? 'textLength="214" lengthAdjust="spacingAndGlyphs"' : ""}>${reading}</text>`
-        if (short && limit && limit.length <= 14)
+        if (short && limit && limit.length <= 14) {
           face += `<text x="230" y="30" text-anchor="end" font-size="10" fill="${warn ? ink : c.muted}">${xml(limit)}</text>`
-      } else face += `<text x="14" y="41">${reading}</text>`
+        }
+      } else {
+        face += `<text x="14" y="41">${reading}</text>`
+      }
+
       break
     }
+
     default:
       throw new RangeError("Unknown instrument")
   }
+
   const height = kind === "scope" ? 126 : 104
   return `<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${title}" viewBox="0 0 244 ${height}" width="244" height="${height}" fill="${ink}" font-family="monospace" font-size="12">
  <title>${title}</title><rect width="244" height="100%" rx="3" fill="${c.background}"/>

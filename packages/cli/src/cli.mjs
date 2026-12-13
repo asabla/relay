@@ -52,78 +52,125 @@ function argumentsForCommand() {
   } catch (error) {
     throw new Problem("USAGE", error.message + " Run relay --help.")
   }
+
   const {
     values,
     positionals: [command, input, ...terms],
   } = args
-  if (command === "help" || values.help || !command)
+  if (command === "help" || values.help || !command) {
     return { usage: help(command === "help" ? input : command, values.json) }
-  if (!Object.hasOwn(commands, command))
+  }
+
+  if (!Object.hasOwn(commands, command)) {
     throw new Problem("USAGE", `Unknown command ${JSON.stringify(command)}. Run relay --help.`)
+  }
+
   const fail = (message) => {
     throw new Problem("USAGE", message + ` Run ${invocation} ${command} --help.`)
   }
+
   for (const key of Object.keys(values)) {
-    if (key !== "json" && !commands[command].options.includes(key))
+    if (key !== "json" && !commands[command].options.includes(key)) {
       fail(`Unexpected option --${key}.`)
+    }
   }
-  if (values.force && !values.output) fail("--force requires --output.")
+
+  if (values.force && !values.output) {
+    fail("--force requires --output.")
+  }
+
   if (command === "mcp") {
-    if (input === "" || input === "-" || terms.length)
+    if (input === "" || input === "-" || terms.length) {
       fail("Supply one local project file or omit the path.")
+    }
   } else if (command === "symbols") {
-    if (input !== undefined && (input !== "search" || !terms.join(" ").trim()))
+    if (input !== undefined && (input !== "search" || !terms.join(" ").trim())) {
       fail("Expected symbols search <terms>.")
+    }
   } else if (command === "edit") {
-    if (!input || terms.length !== 1) fail("Supply a project and one action.")
+    if (!input || terms.length !== 1) {
+      fail("Supply a project and one action.")
+    }
   } else if (command === "init" || command === "schema") {
-    if (input !== undefined) fail("Use -o to specify the output file.")
-  } else if (!input || terms.length) fail("Supply one project file or - for stdin.")
-  if (values.theme !== undefined && !schema.properties.theme.enum.includes(values.theme))
+    if (input !== undefined) {
+      fail("Use -o to specify the output file.")
+    }
+  } else if (!input || terms.length) {
+    fail("Supply one project file or - for stdin.")
+  }
+
+  if (values.theme !== undefined && !schema.properties.theme.enum.includes(values.theme)) {
     fail("Choose --theme manual or --theme mission-control.")
+  }
+
   return { command, input, terms, values }
 }
 
 async function execute() {
   const { usage, command, input, terms, values } = argumentsForCommand()
-  if (usage) return usage
-  if (command === "mcp")
+  if (usage) {
+    return usage
+  }
+
+  if (command === "mcp") {
     return serve(input ? readSource(input) : undefined, values["output-dir"], values.workspace)
+  }
+
   if (command === "discover") {
     const source = discover(input, values.external)
     const { issues } = readProject(source)
-    if (values.output === undefined) return json(source)
+    if (values.output === undefined) {
+      return json(source)
+    }
+
     save(values.output, json(source))
     return values.json ? json({ output: values.output, issues }) : values.output
   }
+
   if (command === "symbols") {
-    if (values.limit !== undefined && !/^[1-9]\d*$/.test(values.limit))
+    if (values.limit !== undefined && !/^[1-9]\d*$/.test(values.limit)) {
       throw new Problem("USAGE", "Use a positive integer.", "--limit")
+    }
+
     const results = search(terms.join(" ")).slice(
       0,
       values.limit === undefined ? undefined : Number(values.limit),
     )
-    if (values.json) return json({ results })
-    if (!results.length)
+    if (values.json) {
+      return json({ results })
+    }
+
+    if (!results.length) {
       return "No matching symbols. Try a role such as broker or run relay symbols."
+    }
+
     return results.map((r) => [r.id, r.name, r.category, r.meaning].join("\t")).join("\n")
   }
+
   if (command === "init") {
     const { source, output, template } = await starter(values)
     readProject(source)
     save(output, json(source), { init: true })
-    if (values.json) return json({ output, template, format: "json" })
+    if (values.json) {
+      return json({ output, template, format: "json" })
+    }
+
     const next =
       /^[a-zA-Z0-9_./ -]+$/.test(output) && !output.startsWith("-")
         ? `\n  ${invocation} render "${output}" -o preview.html`
         : ""
     return `Created ${output}. Edit the title or node labels, then render the project.${next}`
   }
+
   if (command === "schema") {
-    if (values.output === undefined) return json(schema)
+    if (values.output === undefined) {
+      return json(schema)
+    }
+
     save(values.output, json(schema), values)
     return values.json ? json({ format: "json", output: values.output }) : values.output
   }
+
   const source = readSource(input)
   protectSource(input, values)
   const format = command === "render" ? outputFormat(values) : "json"
@@ -131,17 +178,28 @@ async function execute() {
   if (command === "edit") {
     const { json: machine, output, force, ...fields } = values
     if (fields.at !== undefined) {
-      if (!/^\d+,\d+$/.test(fields.at)) throw new Problem("USAGE", "Use --at column,row.", "at")
+      if (!/^\d+,\d+$/.test(fields.at)) {
+        throw new Problem("USAGE", "Use --at column,row.", "at")
+      }
+
       fields.at = fields.at.split(",").map(Number)
     }
+
     const result = edit(source, terms[0], fields, project)
-    if (output === undefined) return json(result.source)
+    if (output === undefined) {
+      return json(result.source)
+    }
+
     save(output, json(result.source), { force })
     return machine ? json({ output, issues: result.issues, connection: result.connection }) : output
   }
+
   if (command === "describe") {
     const info = describe({ project, source }, values.view, values.target)
-    if (values.json) return json(info)
+    if (values.json) {
+      return json(info)
+    }
+
     return [
       [info.id, info.layout.mode, info.layout.direction].join(" · "),
       ...(info.target ? ["Selected " + info.target] : []),
@@ -158,8 +216,9 @@ async function execute() {
       ...info.edges.map((e) => [e.id, e.from + " → " + e.to, e.label].filter(Boolean).join("\t")),
     ].join("\n")
   }
+
   if (command === "validate" || command === "inspect") {
-    if (values.strict && issues.length)
+    if (values.strict && issues.length) {
       throw new Problem(
         "LAYOUT",
         issues.length +
@@ -167,12 +226,23 @@ async function execute() {
           (issues.length === 1 ? "" : "s") +
           ". Run relay inspect for details.",
       )
+    }
+
     const report = { valid: true, ...inspect({ project, issues }, values.view, values.target) }
-    if (values.json || (command === "inspect" && !process.stdout.isTTY)) return json(report)
+    if (values.json || (command === "inspect" && !process.stdout.isTTY)) {
+      return json(report)
+    }
+
     const warnings = report.issues
     const summary = `Valid project. ${report.diagrams} diagram${report.diagrams === 1 ? "" : "s"}, ${warnings.length} warning${warnings.length === 1 ? "" : "s"}.`
-    if (!warnings.length) return summary
-    if (command === "validate") return summary + " Use relay inspect for details."
+    if (!warnings.length) {
+      return summary
+    }
+
+    if (command === "validate") {
+      return summary + " Use relay inspect for details."
+    }
+
     return [
       summary,
       ...warnings.map(({ diagram, edges, code }) => {
@@ -184,21 +254,28 @@ async function execute() {
       }),
     ].join("\n")
   }
+
   const { content, issues: relevant } =
     format === "json"
       ? { content: json(project), issues }
       : render({ project, issues }, format, values)
   if (values.output === undefined) {
-    if (command === "render" && values.json) return json({ format, content, issues: relevant })
+    if (command === "render" && values.json) {
+      return json({ format, content, issues: relevant })
+    }
+
     return content
   }
+
   save(values.output, content, values)
   return values.json ? json({ format, output: values.output, issues: relevant }) : values.output
 }
 
 try {
   const result = await execute()
-  if (result !== undefined) console.log(result)
+  if (result !== undefined) {
+    console.log(result)
+  }
 } catch (error) {
   const issue =
     error instanceof Problem

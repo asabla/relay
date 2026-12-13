@@ -129,6 +129,7 @@ test("a silent source expires without moving the diagram or losing selection", a
     assert.equal(await scale.isVisible(), false)
     assert.ok((await panel.innerText()).includes(value + " ms"))
   }
+
   await page.clock.runFor(1)
   await page.evaluate(() => window.emit(0))
   assert.equal(await state(), "nominal")
@@ -196,6 +197,7 @@ test("keyboard drill-down, playback and logs follow the selected request", async
     await page.locator("#next").click()
     assert.match(await span.textContent(), operation)
   }
+
   await page.locator('[data-node="GW-01"]').press("Enter")
   await page.locator('[data-node="EXT-01"]').waitFor()
   assert.equal(await page.locator("#trace").textContent(), trace)

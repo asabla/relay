@@ -35,6 +35,7 @@ test("no sample, zero, threshold, warning, silence and recovery", (t) => {
     assert.equal(reading.state, state)
     assert.equal(reading.value, value)
   }
+
   t.mock.timers.tick(29_999)
   assert.equal(reading.state, "warning")
   t.mock.timers.tick(1)
@@ -65,6 +66,7 @@ test("rejected samples cannot replace or refresh the last value", (t) => {
   ]) {
     assert.equal(update({ ...sample, value: 500, observedAt: Date.now(), ...invalid }), false)
   }
+
   assert.equal(changes.length, 1)
   t.mock.timers.tick(1000)
   assert.equal(reading.state, "stale")
@@ -135,6 +137,7 @@ test("invalid binding definitions identify the offending field", () => {
       path: "bindings[0]." + field,
     })
   }
+
   assert.throws(() => createTelemetry(station, [binding, binding], () => {}), /duplicate key/)
   assert.throws(
     () =>
@@ -155,6 +158,7 @@ test("lower limits and inclusive ranges recover at the boundary", (t) => {
     update({ ...sample, value, observedAt: Date.now() })
     assert.equal(reading.state, state)
   }
+
   for (const warningBelow of [NaN, Infinity, 201]) {
     assert.throws(() => createTelemetry(station, [{ ...binding, warningBelow }], () => {}), {
       path: "bindings[0].warningBelow",

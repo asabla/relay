@@ -81,7 +81,10 @@ function prepareFlow() {
   flow = []
   legs?.replaceChildren()
   for (const [diagram, label, edges] of stages) {
-    if (current !== station && diagram !== current) continue
+    if (current !== station && diagram !== current) {
+      continue
+    }
+
     const first = flow.length
     const button = document.createElement("button")
     button.textContent = label
@@ -90,6 +93,7 @@ function prepareFlow() {
       index = first
       advance()
     }
+
     const track = document.createElement("span")
     track.setAttribute("aria-hidden", "true")
     button.append(track)
@@ -100,13 +104,20 @@ function prepareFlow() {
       flow.push({ diagram, edge: diagram.edges.find((edge) => edge.id === id), button, segment })
     }
   }
-  if (legs) legs.hidden = current !== station
+
+  if (legs) {
+    legs.hidden = current !== station
+  }
+
   step.textContent = `0/${flow.length} · Ready`
 }
 
 function showConnections(id) {
   const list = document.querySelector("#connections")
-  if (!list) return
+  if (!list) {
+    return
+  }
+
   const connections = current.edges.filter(
     (edge) => !id || [edge.id, edge.from, edge.to].includes(id),
   )
@@ -124,20 +135,33 @@ function showConnections(id) {
 function inspect(id) {
   const target = current.edges.find((edge) => edge.id === id)?.to ?? id
   if (live) {
-    if (location.hash !== "#manual") live.inspect(target)
+    if (location.hash !== "#manual") {
+      live.inspect(target)
+    }
+
     return
   }
-  if (location.hash === "#manual") showConnections(id)
+
+  if (location.hash === "#manual") {
+    showConnections(id)
+  }
+
   const i = spans.findIndex(([node]) => node === target)
   evidence.hidden = i < 0 || location.hash === "#manual"
-  if (evidence.hidden) return
+  if (evidence.hidden) {
+    return
+  }
+
   const [node, operation, duration, message, delay, warning] = spans[i]
   const warn = slow && delay !== undefined
   const spanId = (i + 1).toString(16).padStart(16, "0")
   document.querySelector("#trace").textContent = slow
     ? "7f82ad15c506ae91817560c21fe3db13"
     : "9ba3fc19cab0421288152157a412e590"
-  if (spanLabel) spanLabel.textContent = "Span " + spanId
+  if (spanLabel) {
+    spanLabel.textContent = "Span " + spanId
+  }
+
   const prefix = spanLabel ? "" : `${spanId} · ${node} · `
   document.querySelector("#span").textContent =
     `${prefix}${operation} · ${warn ? delay : duration} ms`
@@ -151,12 +175,18 @@ function pause() {
   clearInterval(timer)
   timer = undefined
   play.disabled = false
-  if (document.activeElement === pauseButton) play.focus({ preventScroll: true })
+  if (document.activeElement === pauseButton) {
+    play.focus({ preventScroll: true })
+  }
+
   pauseButton.disabled = true
 }
 
 function advance() {
-  if (index === flow.length) index = 0
+  if (index === flow.length) {
+    index = 0
+  }
+
   const { diagram, edge, button } = flow[index++]
   advancing = true
   if (current !== diagram) {
@@ -165,25 +195,35 @@ function advance() {
       display.select(priorSelection)
       display.back()
     }
+
     if (diagram !== station) {
       display.open(station.nodes.find((n) => n.detail === diagram.id).id)
       priorSelection = display.selected
     }
+
     // Programmatic navigation must leave the playback controls accessible.
-    if (focused?.isConnected) focused.focus({ preventScroll: true })
+    if (focused?.isConnected) {
+      focused.focus({ preventScroll: true })
+    }
   }
+
   // Show the destination metrics unless the connection has its own queue gauge.
   display.select(edge.id === "frames" ? edge.id : edge.to)
   advancing = false
   display.center(edge.to)
   display.pulse(edge.id)
-  for (const stage of legs?.children ?? []) stage.setAttribute("aria-pressed", stage === button)
+  for (const stage of legs?.children ?? []) {
+    stage.setAttribute("aria-pressed", stage === button)
+  }
+
   // Position in the route, including jumps and the start of the next cycle.
   flow.forEach(({ segment }, i) => {
     segment.dataset.position = i === index - 1 ? "current" : i < index ? "past" : "ahead"
   })
   step.textContent = `${index}/${flow.length} · ${edge.from} → ${edge.to}`
-  if (hint) hint.textContent = edge.label + " · " + diagram.title
+  if (hint) {
+    hint.textContent = edge.label + " · " + diagram.title
+  }
 }
 
 function updateControls() {
@@ -191,6 +231,7 @@ function updateControls() {
     button.setAttribute("aria-pressed", button.dataset.scenario === (slow ? "slow" : "nominal"))
     button.disabled = paused
   }
+
   feed.textContent = paused ? "Resume feed" : "Pause feed"
   feed.dataset.paused = String(paused)
   mode.textContent = paused ? "Feed paused · stale after 5 s" : "Simulated · updated every second"
@@ -199,7 +240,10 @@ function updateControls() {
 }
 
 function bindings(diagram) {
-  if (live) return live.bindings(diagram)
+  if (live) {
+    return live.bindings(diagram)
+  }
+
   const targets = new Set([...diagram.nodes, ...diagram.edges].map((item) => item.id))
   return readings
     .filter(([target]) => targets.has(target))
@@ -219,13 +263,19 @@ const source = {
   subscribe(emit) {
     refresh = () => {
       // Remounting a paused view must preserve the original sample age.
-      if (!paused) lastSampleAt = Date.now()
+      if (!paused) {
+        lastSampleAt = Date.now()
+      }
+
       for (const [, key, , unit, normal, delayed] of readings) {
         emit({ key, unit, value: slow ? delayed : normal, observedAt: lastSampleAt })
       }
     }
+
     const timer = setInterval(() => {
-      if (!paused) refresh()
+      if (!paused) {
+        refresh()
+      }
     }, 1000)
     return () => clearInterval(timer)
   },
@@ -233,20 +283,31 @@ const source = {
 
 function navigate(diagramId) {
   current = [station, decoder, gateway].find((d) => d.id === diagramId)
-  if (advancing) return
+  if (advancing) {
+    return
+  }
+
   pause()
-  if (!live && location.hash !== "#manual") prepareFlow()
-  if (hint)
+  if (!live && location.hash !== "#manual") {
+    prepareFlow()
+  }
+
+  if (hint) {
     hint.textContent =
       location.hash === "#manual"
         ? "Select a component to see its connections"
         : current === station
           ? "Play loops through all stages"
           : "Play loops through this service"
+  }
+
   if (!display.selected) {
     display.select(current === decoder ? "DC-B" : current === gateway ? "EXT-01" : "DC-01")
-    if (location.hash !== "#manual") display.center()
+    if (location.hash !== "#manual") {
+      display.center()
+    }
   }
+
   inspect(display.selected)
 }
 
@@ -255,11 +316,15 @@ function show() {
   const diagram = views[view]
   current = diagram
   const manual = view === "manual"
-  if (route) route.hidden = manual || !!live
+  if (route) {
+    route.hidden = manual || !!live
+  }
+
   scenarios.style.display = transport.style.display = manual || live ? "none" : "flex"
   for (const button of document.querySelectorAll("[data-view]")) {
     button.setAttribute("aria-pressed", button.dataset.view === view)
   }
+
   live?.controls(manual)
   display = mount(host, diagram, {
     theme: manual ? "manual" : "mission-control",
@@ -271,51 +336,73 @@ function show() {
     source: live ?? source,
     showNavigator: true,
     onSelect(id) {
-      if (!advancing) pause()
+      if (!advancing) {
+        pause()
+      }
+
       inspect(id)
     },
     onNavigate: navigate,
   })
   navigate(diagram.id)
-  if (manual) mode.textContent = "Manual · no telemetry"
-  else if (!live) updateControls()
+  if (manual) {
+    mode.textContent = "Manual · no telemetry"
+  } else if (!live) {
+    updateControls()
+  }
 }
 
 export function startStation(createFeed) {
   live = createFeed?.(mode)
   for (const button of document.querySelectorAll("[data-view]")) {
     button.onclick = () => {
-      if (location.hash === "#" + button.dataset.view) display.back()
-      else location.hash = button.dataset.view
+      if (location.hash === "#" + button.dataset.view) {
+        display.back()
+      } else {
+        location.hash = button.dataset.view
+      }
     }
   }
+
   for (const button of scenarios.querySelectorAll("[data-scenario]")) {
     button.onclick = () => {
       slow = button.dataset.scenario === "slow"
       updateControls()
     }
   }
+
   feed.onclick = () => {
     paused = !paused
     updateControls()
   }
+
   play.onclick = () => {
-    if (timer !== undefined) return
+    if (timer !== undefined) {
+      return
+    }
+
     pauseButton.disabled = false
-    if (document.activeElement === play) pauseButton.focus({ preventScroll: true })
+    if (document.activeElement === play) {
+      pauseButton.focus({ preventScroll: true })
+    }
+
     play.disabled = true
     timer = setInterval(advance, 1400)
     advance()
   }
+
   host.addEventListener("change", pause)
   host.addEventListener("keydown", (event) => {
-    if (event.key.startsWith("Arrow")) pause()
+    if (event.key.startsWith("Arrow")) {
+      pause()
+    }
   })
   pauseButton.onclick = pause
   document.querySelector("#next").onclick = () => {
     pause()
     advance()
   }
+
   window.addEventListener("hashchange", show)
   show()
 }

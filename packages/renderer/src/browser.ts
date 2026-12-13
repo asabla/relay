@@ -61,7 +61,10 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     ...(options.details ?? []),
   ]) {
     const validated = defineDiagram(diagram)
-    if (definitions.has(validated.id)) throw new RangeError(`Duplicate diagram ID: ${validated.id}`)
+    if (definitions.has(validated.id)) {
+      throw new RangeError(`Duplicate diagram ID: ${validated.id}`)
+    }
+
     definitions.set(validated.id, { diagram: validated, bindings })
   }
 
@@ -93,15 +96,20 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       },
     })
     views.set(diagram.id, view)
-    if (theme === "manual") continue
+    if (theme === "manual") {
+      continue
+    }
+
     bindings.forEach(({ key, unit }, i) => {
       const channel = subscribers.get(key) ?? { unit, targets: new Set<View>() }
-      if (channel.unit !== unit)
+      if (channel.unit !== unit) {
         throw new DiagramError(
           diagram.id,
           `bindings[${i}].unit`,
           "inconsistent units for the same key",
         )
+      }
+
       channel.targets.add(view)
       subscribers.set(key, channel)
     })
@@ -144,11 +152,13 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
+
   function updateFit() {
     fit.hidden =
       !active.root.hasAttribute("data-fit") &&
       active.viewport.scrollWidth <= active.viewport.clientWidth
   }
+
   if (options.showNavigator) {
     if (!options.explorer) {
       // Ignore height changes and initial layout so Back preserves the saved pan.
@@ -169,6 +179,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
         }
       })
     }
+
     picker.setAttribute("aria-label", "Find component or link")
     fit.type = "button"
     fit.textContent = "Fit"
@@ -186,10 +197,14 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     picker.onchange = () => {
       const id = picker.value
       picker.selectedIndex = 0
-      if (!id) return
+      if (!id) {
+        return
+      }
+
       active.select(id)
       active.center(id)
     }
+
     fit.onclick = () => {
       const enabled = fit.getAttribute("aria-pressed") !== "true"
       fit.setAttribute("aria-pressed", String(enabled))
@@ -197,7 +212,9 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       fit.style.color = enabled ? palette.background : palette.text
       active.fitWidth(enabled)
       updateFit()
-      if (!enabled) active.center()
+      if (!enabled) {
+        active.center()
+      }
     }
   }
 
@@ -205,7 +222,10 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     active?.clearPulses()
     active = view
     nav.replaceChildren()
-    if (!stack.length) nav.append(mark)
+    if (!stack.length) {
+      nav.append(mark)
+    }
+
     stack.forEach(({ view: parent }, i) => {
       const button = doc.createElement("button")
       button.type = "button"
@@ -231,6 +251,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
         option.textContent = node.label + " · " + node.id
         components.append(option)
       }
+
       if (view.diagram.edges.length) {
         const connections = doc.createElement("optgroup")
         connections.label = "Connections"
@@ -242,21 +263,40 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
             .join(" · ")
           connections.append(option)
         }
+
         picker.append(connections)
       }
-      if (!options.explorer) active.fitWidth(fit.getAttribute("aria-pressed") === "true")
+
+      if (!options.explorer) {
+        active.fitWidth(fit.getAttribute("aria-pressed") === "true")
+      }
+
       observer?.disconnect()
       observer?.observe(active.viewport)
-      if (!options.explorer) nav.append(picker, fit, save)
-    } else if (!options.explorer) nav.append(counts)
-    if (!options.explorer) nav.append(identifier)
-    if (explorer) nav.append(explorer.bar)
+      if (!options.explorer) {
+        nav.append(picker, fit, save)
+      }
+    } else if (!options.explorer) {
+      nav.append(counts)
+    }
+
+    if (!options.explorer) {
+      nav.append(identifier)
+    }
+
+    if (explorer) {
+      nav.append(explorer.bar)
+    }
+
     wrapper.replaceChildren(nav, active.root)
     explorer?.changed()
   }
 
   function zoom(x: number, y: number, scale: number) {
-    if (doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    if (doc.defaultView?.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return
+    }
+
     const box = active.viewport.getBoundingClientRect()
     const origin = `${x - box.left}px ${y - box.top}px`
     active.viewport.animate(
@@ -269,10 +309,16 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   }
 
   function open(id: string) {
-    if (disposed) return false
+    if (disposed) {
+      return false
+    }
+
     const detail = active.diagram.nodes.find((n) => n.id === id)?.detail
     const next = detail && views.get(detail)
-    if (!next || next === active || stack.some((item) => item.view === next)) return false
+    if (!next || next === active || stack.some((item) => item.view === next)) {
+      return false
+    }
+
     const box = active.controls.get(id)!.getBoundingClientRect()
     stack.push({
       view: active,
@@ -288,12 +334,19 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   }
 
   function returnTo(index: number) {
-    if (disposed || index < 0 || index >= stack.length) return false
+    if (disposed || index < 0 || index >= stack.length) {
+      return false
+    }
+
     const { view, node, left, top } = stack[index]!
     stack.length = index
     show(view)
-    if (view.root.hasAttribute("data-fit")) view.viewport.scrollLeft = 0
-    else view.viewport.scrollLeft = left
+    if (view.root.hasAttribute("data-fit")) {
+      view.viewport.scrollLeft = 0
+    } else {
+      view.viewport.scrollLeft = left
+    }
+
     view.viewport.scrollTop = top
     const control = view.controls.get(node)!
     control.focus({ preventScroll: true })
@@ -304,11 +357,17 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   }
 
   function update(sample: Sample) {
-    if (disposed || !sample) return false
+    if (disposed || !sample) {
+      return false
+    }
+
     let accepted = false
     for (const view of subscribers.get(sample.key)?.targets ?? []) {
-      if (view.update(sample)) accepted = true
+      if (view.update(sample)) {
+        accepted = true
+      }
     }
+
     return accepted
   }
 
@@ -348,31 +407,54 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     },
     update,
     updateMany(samples) {
-      if (disposed) return 0
+      if (disposed) {
+        return 0
+      }
+
       let accepted = 0
-      for (const sample of samples) if (update(sample)) accepted++
+      for (const sample of samples) {
+        if (update(sample)) {
+          accepted++
+        }
+      }
+
       return accepted
     },
     destroy() {
-      if (disposed) return
+      if (disposed) {
+        return
+      }
+
       disposed = true
-      for (const view of views.values()) view.destroy()
+      for (const view of views.values()) {
+        view.destroy()
+      }
+
       nav.replaceChildren()
       observer?.disconnect()
       picker.onchange = fit.onclick = save.onclick = null
       wrapper.onkeydown = null
       explorer?.destroy()
       wrapper.remove()
-      if (mounts.get(host) === display) mounts.delete(host)
+      if (mounts.get(host) === display) {
+        mounts.delete(host)
+      }
+
       unsubscribe?.()
     },
   }
   wrapper.onkeydown = (event) => {
-    if (event.key === "Escape") display.back()
+    if (event.key === "Escape") {
+      display.back()
+    }
   }
+
   show(views.get(input.id)!)
   try {
-    if (subscribers.size) unsubscribe = options.source?.subscribe(update)
+    if (subscribers.size) {
+      unsubscribe = options.source?.subscribe(update)
+    }
+
     mounts.get(host)?.destroy()
     host.replaceChildren(wrapper)
     if (options.explorer) {
@@ -384,10 +466,14 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
         options.explorer === "links",
         options.showNavigator ? download : undefined,
       )
-      if (options.showNavigator) explorer.navigation.prepend(picker)
+      if (options.showNavigator) {
+        explorer.navigation.prepend(picker)
+      }
+
       nav.append(explorer.bar)
       explorer.restore?.()
     }
+
     mounts.set(host, display)
     return display
   } catch (error) {
@@ -402,7 +488,10 @@ export interface RelayMap extends HTMLElement {
   readonly display: Display | undefined
 }
 export function registerRelayMap(name = "relay-map") {
-  if (customElements.get(name)) return
+  if (customElements.get(name)) {
+    return
+  }
+
   customElements.define(
     name,
     class extends HTMLElement implements RelayMap {
@@ -419,12 +508,17 @@ export function registerRelayMap(name = "relay-map") {
           if (!next) {
             this.active?.destroy()
             this.active = undefined
-          } else this.active = mount(this, next.diagram, next.options)
+          } else {
+            this.active = mount(this, next.diagram, next.options)
+          }
         }
+
         this.value = next
       }
       connectedCallback() {
-        if (this.value) this.model = this.value
+        if (this.value) {
+          this.model = this.value
+        }
       }
       disconnectedCallback() {
         this.active?.destroy()

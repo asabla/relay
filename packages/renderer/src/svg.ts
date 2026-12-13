@@ -27,7 +27,10 @@ export interface SvgOptions extends RenderOptions {
 
 /** Render a single built-in symbol on a transparent background. */
 export function renderSymbol(name: SymbolName, { theme = "mission-control" }: RenderOptions = {}) {
-  if (!isSymbolName(name)) throw new RangeError("Unknown Relay symbol")
+  if (!isSymbolName(name)) {
+    throw new RangeError("Unknown Relay symbol")
+  }
+
   const color = palette(theme)
   const title = xml(symbols[name])
   return `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="96" viewBox="-60 -48 120 96" role="img" aria-label="${title}">
@@ -37,8 +40,10 @@ export function renderSymbol(name: SymbolName, { theme = "mission-control" }: Re
 }
 
 function palette(theme: Theme) {
-  if (typeof theme !== "string" || !Object.hasOwn(themes, theme))
+  if (typeof theme !== "string" || !Object.hasOwn(themes, theme)) {
     throw new TypeError("Expected a manual or mission-control theme")
+  }
+
   return themes[theme]
 }
 
@@ -92,18 +97,26 @@ function grid(width: number, height: number, color: Palette) {
   for (let i = -Math.floor(cx / step); i <= cx / step; i++) {
     const x = cx + i * step
     lines.push(`M${x} 56V${height}`)
-    if (x < 32 || x > width - 32) continue
+    if (x < 32 || x > width - 32) {
+      continue
+    }
+
     const length = i % 5 === 0 ? 9 : 4
     ticks.push(`M${x} 56v${length}M${x} ${height}v-${length}`)
   }
+
   const rows = Math.floor((cy - 56) / step)
   for (let i = -rows; i <= rows; i++) {
     const y = cy + i * step
     lines.push(`M0 ${y}H${width}`)
-    if (y < 88 || y > height - 32) continue
+    if (y < 88 || y > height - 32) {
+      continue
+    }
+
     const length = i % 5 === 0 ? 9 : 4
     ticks.push(`M0 ${y}h${length}M${width} ${y}h-${length}`)
   }
+
   return `<g aria-hidden="true" fill="none">
     <path d="${lines.join("")}" stroke="${color.grid}" stroke-opacity=".27"/>
     <path d="${ticks.join("")}" stroke="${color.muted}" stroke-opacity=".6"/>
@@ -147,8 +160,10 @@ export function draw(
   { theme = "mission-control", target, glyphs, notes = false, direction }: SvgOptions,
   live?: ReadonlySet<string>,
 ): string {
-  if (direction !== undefined && target === undefined)
+  if (direction !== undefined && target === undefined) {
     throw new RangeError("A dependency direction requires a target")
+  }
+
   const focused =
     target === undefined
       ? undefined
@@ -160,7 +175,10 @@ export function draw(
   const { width, height, centers, routes, halfWidth, bands } = layout(diagram)
   const labels = placeLabels(routes, centers, halfWidth, width, height, live, undefined, bands)
   // Paint emphasized connections last so that they stay visible at crossings.
-  if (focused) routes.sort((a, b) => Number(marked.has(a.edge.id)) - Number(marked.has(b.edge.id)))
+  if (focused) {
+    routes.sort((a, b) => Number(marked.has(a.edge.id)) - Number(marked.has(b.edge.id)))
+  }
+
   // Mounted views put the title in the fixed path bar, outside the scrolling SVG.
   const offset = live ? 56 : 0
   const { height: sheetHeight, markup } = sheetIndex(

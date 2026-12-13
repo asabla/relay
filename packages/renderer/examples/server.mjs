@@ -27,21 +27,28 @@ export function exampleServer({ otel = false } = {}) {
         response.writeHead(403).end()
         return
       }
+
       return receive(request, response)
     }
+
     let file
-    if (path === "/" || (receive && path === "/otel")) file = "interactive.html"
-    else if (path === "/simulation") file = "simulation.html"
-    else if (assets.has(path)) file = path.slice(1)
-    else if (/^\/(core|renderer|otlp)\/[a-z]+\.js$/.test(path)) {
+    if (path === "/" || (receive && path === "/otel")) {
+      file = "interactive.html"
+    } else if (path === "/simulation") {
+      file = "simulation.html"
+    } else if (assets.has(path)) {
+      file = path.slice(1)
+    } else if (/^\/(core|renderer|otlp)\/[a-z]+\.js$/.test(path)) {
       const [, pkg, name] = path.split("/")
       file = `../../${pkg}/dist/${name}`
     }
+
     const body = file && (await readFile(new URL(file, import.meta.url)).catch(() => undefined))
     if (!body) {
       response.writeHead(404).end("Not found")
       return
     }
+
     const type = file.endsWith(".html") ? "html" : file.endsWith(".css") ? "css" : "javascript"
     response.setHeader("Content-Type", "text/" + type + "; charset=utf-8")
     response.end(body)
@@ -52,6 +59,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const otel = process.argv.includes("--otel")
   exampleServer({ otel }).listen(8080, "127.0.0.1", () => {
     console.log("http://127.0.0.1:8080" + (otel ? "/otel" : ""))
-    if (otel) console.log("Run npm run send:otel in a second terminal to send a request.")
+    if (otel) {
+      console.log("Run npm run send:otel in a second terminal to send a request.")
+    }
   })
 }

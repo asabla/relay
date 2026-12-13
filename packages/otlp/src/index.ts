@@ -62,24 +62,37 @@ export interface Snapshot {
 // Bound memory even when the source has high cardinality or sends records out of order.
 function remember<T>(entries: Map<string, T>, key: string, value: T, time: (item: T) => number) {
   const previous = entries.get(key)
-  if (previous && time(previous) >= time(value)) return
+  if (previous && time(previous) >= time(value)) {
+    return
+  }
+
   entries.set(key, value)
   if (entries.size > 32) {
     let oldest = key
-    for (const [k, item] of entries) if (time(item) < time(entries.get(oldest)!)) oldest = k
+    for (const [k, item] of entries) {
+      if (time(item) < time(entries.get(oldest)!)) {
+        oldest = k
+      }
+    }
+
     entries.delete(oldest)
   }
 }
 
 /** Project OTLP/HTTP JSON exports into a bounded, application-owned view. */
 export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): OtlpStore {
-  if (!Number.isSafeInteger(windowMs) || windowMs <= 0)
+  if (!Number.isSafeInteger(windowMs) || windowMs <= 0) {
     throw new RangeError("Expected a positive window in milliseconds")
+  }
+
   const keys = new Set<string>()
   const channels = routes.map((route, index) => {
     for (const field of ["resource", "attributes"] as const) {
       const values = route[field]
-      if (field === "attributes" && values === undefined) continue
+      if (field === "attributes" && values === undefined) {
+        continue
+      }
+
       if (
         !values ||
         typeof values !== "object" ||
@@ -89,15 +102,23 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): Ot
         throw new TypeError(`routes[${index}].${field} must contain string attributes`)
       }
     }
+
     if (
       ![route.key, route.metric, route.unit, route.operation, route.resource["service.name"]].every(
         (s) => typeof s === "string" && s.trim(),
       )
-    )
+    ) {
       throw new TypeError("Expected a key, metric, unit, operation and service name")
-    if (keys.has(route.key)) throw new RangeError("Duplicate route key: " + route.key)
-    if (!["gauge", "counter", "rate", "p50", "p95", "p99"].includes(route.statistic ?? "gauge"))
+    }
+
+    if (keys.has(route.key)) {
+      throw new RangeError("Duplicate route key: " + route.key)
+    }
+
+    if (!["gauge", "counter", "rate", "p50", "p95", "p99"].includes(route.statistic ?? "gauge")) {
       throw new TypeError("Unknown metric statistic")
+    }
+
     keys.add(route.key)
     return {
       route: { ...route, resource: { ...route.resource }, attributes: { ...route.attributes } },
@@ -112,13 +133,33 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): Ot
   function prune(now: number) {
     const from = now - windowMs
     for (const channel of channels) {
-      for (const [key, item] of channel.samples)
-        if (item.observedAt < from) channel.samples.delete(key)
-      for (const [key, item] of channel.counters)
-        if (Number(item.end / 1000000n) < from) channel.counters.delete(key)
-      if (channel.sample && channel.sample.observedAt < from) channel.sample = undefined
-      for (const [key, item] of channel.spans) if (item.endedAt < from) channel.spans.delete(key)
-      for (const [key, item] of channel.logs) if (item.observedAt < from) channel.logs.delete(key)
+      for (const [key, item] of channel.samples) {
+        if (item.observedAt < from) {
+          channel.samples.delete(key)
+        }
+      }
+
+      for (const [key, item] of channel.counters) {
+        if (Number(item.end / 1000000n) < from) {
+          channel.counters.delete(key)
+        }
+      }
+
+      if (channel.sample && channel.sample.observedAt < from) {
+        channel.sample = undefined
+      }
+
+      for (const [key, item] of channel.spans) {
+        if (item.endedAt < from) {
+          channel.spans.delete(key)
+        }
+      }
+
+      for (const [key, item] of channel.logs) {
+        if (item.observedAt < from) {
+          channel.logs.delete(key)
+        }
+      }
     }
   }
 
@@ -128,14 +169,23 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): Ot
     prune(now)
     for (const { resource, identity, records } of groups(signal, input)) {
       const targets = channels.filter((c) => matches(resource, c.route.resource))
-      if (!targets.length) continue
+      if (!targets.length) {
+        continue
+      }
+
       for (const record of records) {
         if (signal === "metrics") {
           for (const channel of targets) {
             const { key, unit, metric, attributes, statistic = "gauge" } = channel.route
-            if (record.name !== metric || record.unit !== unit) continue
+            if (record.name !== metric || record.unit !== unit) {
+              continue
+            }
+
             const accept = (value: number, observedAt: number) => {
-              if (!Number.isFinite(value)) return
+              if (!Number.isFinite(value)) {
+                return
+              }
+
               const sample = {
                 key,
                 unit: statistic === "rate" ? unit + "/s" : unit,
@@ -143,54 +193,84 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): Ot
                 observedAt,
               }
               remember(channel.samples, String(observedAt), sample, (s) => s.observedAt)
-              if (!channel.sample || observedAt > channel.sample.observedAt) channel.sample = sample
+              if (!channel.sample || observedAt > channel.sample.observedAt) {
+                channel.sample = sample
+              }
             }
+
             if (statistic === "gauge") {
-              for (const p of points(record))
-                if (recent(p.observedAt) && matches(p.labels, attributes))
+              for (const p of points(record)) {
+                if (recent(p.observedAt) && matches(p.labels, attributes)) {
                   accept(p.value, p.observedAt)
+                }
+              }
+
               continue
             }
+
             for (const p of [...aggregates(record, statistic)].sort(
               (a, b) => a.observedAt - b.observedAt,
             )) {
-              if (!recent(p.observedAt) || !matches(p.labels, attributes)) continue
+              if (!recent(p.observedAt) || !matches(p.labels, attributes)) {
+                continue
+              }
+
               if (statistic !== "rate") {
                 accept(p.value, p.observedAt)
                 continue
               }
+
               if (p.temporality === 1 && p.start && p.start < p.end) {
                 accept((p.value * 1e9) / Number(p.end - p.start), p.observedAt)
               } else if (p.temporality === 2 && p.series.length <= 4096) {
                 const series = identity + p.series
                 const last = channel.counters.get(series)
-                if (last && p.end <= last.end) continue
+                if (last && p.end <= last.end) {
+                  continue
+                }
+
                 remember(
                   channel.counters,
                   series,
                   { end: p.end, start: p.start, value: p.value },
                   (s) => Number(s.end / 1000000n),
                 )
-                if (last && p.start === last.start && p.value >= last.value)
+                if (last && p.start === last.start && p.value >= last.value) {
                   accept(((p.value - last.value) * 1e9) / Number(p.end - last.end), p.observedAt)
+                }
               }
             }
           }
+
           continue
         }
+
         const ids = context(record)
-        if (!ids) continue
+        if (!ids) {
+          continue
+        }
+
         const correlation = identity + ids.traceId + ids.spanId
         if (signal === "logs") {
           const log = readLog(record)
-          if (!log || !recent(log.observedAt)) continue
-          for (const channel of targets)
+          if (!log || !recent(log.observedAt)) {
+            continue
+          }
+
+          for (const channel of targets) {
             remember(channel.logs, correlation, log, (item) => item.observedAt)
+          }
         } else {
           const span = readSpan(record)
-          if (!span || !recent(span.endedAt)) continue
+          if (!span || !recent(span.endedAt)) {
+            continue
+          }
+
           for (const { spans, route } of targets) {
-            if (record.name !== route.operation) continue
+            if (record.name !== route.operation) {
+              continue
+            }
+
             remember(
               spans,
               correlation,
@@ -207,11 +287,15 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): Ot
     const spans: TraceSpan[] = []
     for (const channel of channels) {
       for (const [key, span] of channel.spans) {
-        if (traceId !== undefined && span.traceId !== traceId) continue
+        if (traceId !== undefined && span.traceId !== traceId) {
+          continue
+        }
+
         const log = channel.logs.get(key)
         spans.push(log ? { ...span, log: { ...log } } : { ...span })
       }
     }
+
     return spans
   }
 
@@ -244,5 +328,6 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): Ot
       range,
     )
   }
+
   return { ingest, snapshot, trace, clear, history }
 }

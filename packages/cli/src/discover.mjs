@@ -13,16 +13,26 @@ function packages(root) {
     for (const item of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
       a.name.localeCompare(b.name),
     )) {
-      if (++entries > 50000) throw new Problem("LIMIT", "Choose a smaller workspace.")
-      if (item.name.startsWith(".") || skip.has(item.name)) continue
+      if (++entries > 50000) {
+        throw new Problem("LIMIT", "Choose a smaller workspace.")
+      }
+
+      if (item.name.startsWith(".") || skip.has(item.name)) {
+        continue
+      }
+
       const file = join(dir, item.name)
-      if (item.isDirectory()) walk(file)
-      else if (item.isFile() && item.name === "package.json") {
+      if (item.isDirectory()) {
+        walk(file)
+      } else if (item.isFile() && item.name === "package.json") {
         const manifest = readSource(file)
-        if (typeof manifest?.name === "string" && manifest.name.trim()) found.push(manifest)
+        if (typeof manifest?.name === "string" && manifest.name.trim()) {
+          found.push(manifest)
+        }
       }
     }
   }
+
   walk(root)
   return found
 }
@@ -31,7 +41,10 @@ function declared(items, compose, includeExternal) {
   const nodes = new Map(),
     edges = []
   for (const [name] of items) {
-    if (nodes.has(name)) throw new Problem("AMBIGUOUS", "Duplicate package " + name)
+    if (nodes.has(name)) {
+      throw new Problem("AMBIGUOUS", "Duplicate package " + name)
+    }
+
     nodes.set(name, {
       id: name,
       label: name,
@@ -39,15 +52,21 @@ function declared(items, compose, includeExternal) {
       zone: compose ? "Services" : "Packages",
     })
   }
+
   for (const [from, dependencies] of items) {
     for (const to of new Set(dependencies)) {
       if (!nodes.has(to)) {
-        if (!includeExternal) continue
+        if (!includeExternal) {
+          continue
+        }
+
         nodes.set(to, { id: to, label: to, symbol: "external", zone: "External" })
       }
+
       edges.push({ from, to, label: compose ? "depends_on" : "npm" })
     }
   }
+
   return {
     id: "dependencies",
     title: compose ? "Compose services" : "Package dependencies",
@@ -75,12 +94,17 @@ export function discover(input, external = false) {
         return [id, Array.isArray(deps) ? deps : Object.keys(deps ?? {})]
       })
       diagram = declared(items, true, true)
-    } else diagram = discoverServices(...(Array.isArray(data) ? data : [data]))
+    } else {
+      diagram = discoverServices(...(Array.isArray(data) ? data : [data]))
+    }
   }
-  if (!diagram.nodes.length)
+
+  if (!diagram.nodes.length) {
     throw new Problem(
       "EMPTY",
       "Supply a package directory, Compose JSON or OTLP trace export with service names.",
     )
+  }
+
   return { version: "1.0", ...diagram }
 }

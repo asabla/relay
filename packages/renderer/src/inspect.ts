@@ -38,6 +38,7 @@ export function inspectDiagram(input: Diagram): DiagramIssue[] {
       segments.push({ from, to, id: edge.id })
     }
   }
+
   const seen = new Set<string>()
   for (const h of horizontal) {
     for (const v of vertical) {
@@ -45,13 +46,19 @@ export function inspectDiagram(input: Diagram): DiagramIssue[] {
         h.id === v.id ||
         !inside(h.from[1], v.from[1], v.to[1]) ||
         !inside(v.from[0], h.from[0], h.to[0])
-      )
+      ) {
         continue
+      }
+
       const edges = [h.id, v.id].sort()
       const key = JSON.stringify(edges)
-      if (!seen.has(key)) issues.push({ code: "EDGE_CROSSING", edges })
+      if (!seen.has(key)) {
+        issues.push({ code: "EDGE_CROSSING", edges })
+      }
+
       seen.add(key)
     }
   }
+
   return issues
 }

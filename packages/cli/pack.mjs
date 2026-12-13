@@ -24,6 +24,7 @@ for (const name of [
 ]) {
   await add(name, await readFile(new URL("skill/" + name, src)))
 }
+
 await add("assets/relay.schema.json", JSON.stringify(schema, null, 2) + "\n")
 await add("scripts/relay.mjs", await readFile(new URL("dist/relay.mjs", src)))
 await writeFile(new URL("relay-skill.zip", dist), zipSync(files, { mtime: new Date(2000, 0, 1) }))

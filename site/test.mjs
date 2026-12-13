@@ -26,10 +26,14 @@ async function open(t, path = "", options = {}) {
   const problems = []
   page.on("pageerror", (error) => problems.push(error.message))
   page.on("response", (response) => {
-    if (!response.ok()) problems.push(response.url())
+    if (!response.ok()) {
+      problems.push(response.url())
+    }
   })
   page.on("request", (request) => {
-    if (!request.url().startsWith(base) || request.method() !== "GET") problems.push(request.url())
+    if (!request.url().startsWith(base) || request.method() !== "GET") {
+      problems.push(request.url())
+    }
   })
   t.after(async () => {
     await page.close()
@@ -64,6 +68,7 @@ test("the artifact contains browser assets, standalone exports and the skill arc
   ]) {
     assert.equal((await fetch(base + path)).status, 404)
   }
+
   for (const theme of ["manual", "mission-control"]) {
     const response = await fetch(base + "svg/ground-station-" + theme + ".svg")
     assert.equal(await response.text(), renderSvg(station, { theme }))
@@ -78,6 +83,7 @@ test("all five views offer the same downloadable Relay skill", async (t) => {
     assert.equal(await link.getAttribute("href"), "./relay-skill.zip")
     assert.equal(await link.getAttribute("download"), "")
   }
+
   const response = await fetch(base + "relay-skill.zip")
   assert.equal(response.headers.get("content-type"), "application/zip")
   assert.deepEqual(
@@ -136,6 +142,7 @@ test("SVG selection, share links and the download use the same rendered image", 
       assert.ok((await page.locator("#markdown").inputValue()).endsWith("(" + src + ")"))
     }
   }
+
   await page.reload()
   const download = page.waitForEvent("download")
   await page.locator(".download").click()
@@ -454,6 +461,7 @@ test("the selected component and path remain visible on narrow screens", async (
     const box = await target.boundingBox()
     assert.ok(box && box.x >= 0 && box.x + box.width <= 360)
   }
+
   await visible(title)
   await visible(selection)
   const before = await title.boundingBox()
@@ -480,6 +488,7 @@ test("the guided route loops across both services and keeps keyboard control", a
     assert.ok(states.slice(0, position - 1).every((s) => s === "past"))
     assert.ok(states.slice(position).every((s) => s === "ahead"))
   }
+
   assert.equal(await segments.count(), 12)
   await page.locator("#play").click()
   await page.clock.runFor(1500)
@@ -560,6 +569,7 @@ test("the library serves both themes for each symbol with and without scripts", 
       assert.equal(await response.text(), renderSymbol(name, { theme }))
     }
   }
+
   await links.first().click()
   assert.equal(page.url(), base + "symbols/antenna-mission-control.svg")
 })
@@ -693,21 +703,33 @@ test("all symbols have distinct thumbnails and clear the SVG frame in both theme
         let ink = 0
         let clipped = false
         for (let i = 3; i < pixels.length; i += 4) {
-          if (!pixels[i]) continue
+          if (!pixels[i]) {
+            continue
+          }
+
           ink++
           const x = Math.floor(i / 4) % canvas.width
           const y = Math.floor(i / 4 / canvas.width)
-          if (x === 0 || y === 0 || x === canvas.width - 1 || y === canvas.height - 1)
+          if (x === 0 || y === 0 || x === canvas.width - 1 || y === canvas.height - 1) {
             clipped = true
+          }
         }
-        if (!ink || clipped) failures.push(image.src)
+
+        if (!ink || clipped) {
+          failures.push(image.src)
+        }
+
         ctx.clearRect(0, 0, canvas.width, canvas.height)
         ctx.drawImage(image, 0, 0, 50, 40)
         const thumbnail = canvas.toDataURL()
-        if (thumbnails.has(thumbnail)) failures.push([image.src, thumbnails.get(thumbnail)])
+        if (thumbnails.has(thumbnail)) {
+          failures.push([image.src, thumbnails.get(thumbnail)])
+        }
+
         thumbnails.set(thumbnail, image.src)
       }
     }
+
     return failures
   })
   assert.deepEqual(failures, [])
@@ -833,8 +855,10 @@ test("the lab keeps editing, files and map tools out of the default reading view
   })
   const edit = page.getByRole("button", { name: "Edit", exact: true })
   const files = page.getByRole("button", { name: "Project", exact: true })
-  for (const id of ["#edit", "#files", "#source", "#request", "#filter-log", "[data-more]"])
+  for (const id of ["#edit", "#files", "#source", "#request", "#filter-log", "[data-more]"]) {
     assert.ok(await page.locator(id).isHidden())
+  }
+
   assert.ok(await page.getByRole("searchbox", { name: "Search all views" }).isVisible())
   assert.ok(await page.locator("#waterfall button").first().isVisible())
   assert.ok((await page.locator('[aria-label="Map viewport"]').boundingBox()).y < 330)

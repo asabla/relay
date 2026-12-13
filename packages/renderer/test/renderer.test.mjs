@@ -207,6 +207,7 @@ test("the catalog lists each symbol once and keeps its groups immutable", async 
   for (const ids of Object.values(symbolGroups)) {
     assert.ok(Object.isFrozen(ids) && ids.length > 0)
   }
+
   assert.deepEqual(Object.values(symbolGroups).flat().sort(), Object.keys(symbols).sort())
   assert.equal(new Set(Object.values(symbols)).size, Object.keys(symbols).length)
 })
@@ -218,6 +219,7 @@ test("the public symbol catalog and both render paths share the same vector artw
     assert.equal(isSymbolName(invalid), false)
     assert.throws(() => renderSymbol(invalid), RangeError)
   }
+
   assert.throws(() => renderSymbol("server", { theme: "constructor" }), TypeError)
   for (const theme of ["manual", "mission-control"]) {
     const fallback = renderSvg(

@@ -15,32 +15,54 @@ const catalog = Object.entries(symbolGroups).flatMap(([category, ids]) =>
 // Keep corrections conservative. Accept one edit or a swapped pair.
 export function suggest(query) {
   const found = search(query)
-  if (found.length || query.length < 3) return found
+  if (found.length || query.length < 3) {
+    return found
+  }
+
   const term = query.toLowerCase()
   return catalog.filter(({ id }) => {
-    if (Math.abs(id.length - term.length) > 1) return false
+    if (Math.abs(id.length - term.length) > 1) {
+      return false
+    }
+
     let i = 0
-    while (i < id.length && id[i] === term[i]) i++
-    if (id.length !== term.length)
+    while (i < id.length && id[i] === term[i]) {
+      i++
+    }
+
+    if (id.length !== term.length) {
       return (
         id.slice(i + Number(id.length > term.length)) ===
         term.slice(i + Number(id.length < term.length))
       )
+    }
+
     return (
       id.slice(i + 1) === term.slice(i + 1) ||
       (id[i] === term[i + 1] && id[i + 1] === term[i] && id.slice(i + 2) === term.slice(i + 2))
     )
   })
 }
+
 export function search(query) {
   const term = normalize(query)
   const words = term.split(/\s+/)
   function rank({ id, name, keywords }) {
-    if (normalize(id) === term) return 4
-    if (normalize(name) === term) return 3
-    if (normalize(name).startsWith(term)) return 2
+    if (normalize(id) === term) {
+      return 4
+    }
+
+    if (normalize(name) === term) {
+      return 3
+    }
+
+    if (normalize(name).startsWith(term)) {
+      return 2
+    }
+
     return Number(keywords.includes(term))
   }
+
   return catalog
     .filter(({ id, name, category, keywords, meaning }) => {
       const telemetry = ["Observability", "Pipelines", "Measurements", "Diagnostics"].includes(

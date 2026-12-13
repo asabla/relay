@@ -120,10 +120,16 @@ export function createExplorer(
   toggle.onclick = () => {
     more.hidden = !more.hidden
     toggle.setAttribute("aria-expanded", String(!more.hidden))
-    if (!more.hidden) map()
+    if (!more.hidden) {
+      map()
+    }
   }
+
   bar.onkeydown = (event) => {
-    if (event.key !== "Escape") return
+    if (event.key !== "Escape") {
+      return
+    }
+
     if (input.value) {
       input.value = ""
       results.hidden = true
@@ -132,10 +138,14 @@ export function createExplorer(
     } else if (!more.hidden) {
       toggle.click()
       toggle.focus()
-    } else return
+    } else {
+      return
+    }
+
     event.preventDefault()
     event.stopPropagation()
   }
+
   const highlighted = doc.createElement("button")
   const notes = doc.createElement("input")
   const include = doc.createElement("label")
@@ -151,17 +161,23 @@ export function createExplorer(
     save.onclick = () => download(undefined, { notes: notes.checked })
     highlighted.onclick = () => {
       const scope = direction()
-      if (display.selected)
+      if (display.selected) {
         download(display.selected, { notes: notes.checked, ...(scope && { direction: scope }) })
+      }
     }
+
     exports.append(save, highlighted, include)
   }
+
   const paths = new Map<string, string[]>([[root, []]])
   for (const [id, path] of paths) {
-    for (const n of views.get(id)!.diagram.nodes)
-      if (n.detail && views.has(n.detail) && !paths.has(n.detail))
+    for (const n of views.get(id)!.diagram.nodes) {
+      if (n.detail && views.has(n.detail) && !paths.has(n.detail)) {
         paths.set(n.detail, [...path, n.id])
+      }
+    }
   }
+
   const targets = [...paths.keys()].flatMap((view) => {
     const d = views.get(view)!.diagram
     return [...d.nodes, ...d.edges].map((item) => ({
@@ -189,11 +205,14 @@ export function createExplorer(
     const x = canvas.width / box.width,
       y = canvas.height / box.height
     label.value = Math.round((100 * svg().clientWidth) / Math.max(1, v.clientWidth)) + "%"
-    if (more.hidden) return
+    if (more.hidden) {
+      return
+    }
+
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.fillStyle = c.grid
     ctx.fillRect(0, 0, canvas.width, canvas.height)
-    for (const [id, node] of controls)
+    for (const [id, node] of controls) {
       if (node.hasAttribute("data-node")) {
         const m = node.transform.baseVal.getItem(0).matrix
         ctx.fillStyle =
@@ -205,6 +224,8 @@ export function createExplorer(
           Math.max(3, 78 * y),
         )
       }
+    }
+
     ctx.strokeStyle = c.text
     ctx.lineWidth = 3
     const sx = canvas.width / Math.max(1, v.scrollWidth),
@@ -216,6 +237,7 @@ export function createExplorer(
       Math.max(3, v.clientHeight * sy - 2),
     )
   }
+
   function zoom(width: number, ax = 0.5, ay = 0.5) {
     const v = current().viewport,
       image = svg()
@@ -230,9 +252,13 @@ export function createExplorer(
     v.scrollTop = y * image.clientHeight - ay * v.clientHeight
     map()
   }
+
   function fitSelection() {
     const v = current()
-    if (!v.selected) return
+    if (!v.selected) {
+      return
+    }
+
     const image = svg()
     const frame = image.getBoundingClientRect()
     const items = direction()
@@ -252,7 +278,11 @@ export function createExplorer(
       right = Math.max(right, box.right)
       bottom = Math.max(bottom, box.bottom)
     }
-    if (!frame.width || !frame.height || !Number.isFinite(left)) return
+
+    if (!frame.width || !frame.height || !Number.isFinite(left)) {
+      return
+    }
+
     const factor = Math.min(
       Math.max(1, v.viewport.clientWidth - 48) / Math.max(1, right - left),
       Math.max(1, v.viewport.clientHeight - 48) / Math.max(1, bottom - top),
@@ -266,6 +296,7 @@ export function createExplorer(
       (((top + bottom) / 2 - frame.top) / frame.height) * image.clientHeight -
       v.viewport.clientHeight / 2
   }
+
   function update() {
     const { diagram, selected, controls } = current()
     const scope = selected ? direction() : ""
@@ -275,8 +306,11 @@ export function createExplorer(
       el.toggleAttribute("data-faded", !!focus && !ids.has(id))
       el.toggleAttribute("data-dependency", ids.has(id) && selected !== id)
     }
-    for (const el of svg().querySelectorAll<SVGElement>("[data-edge-label]"))
+
+    for (const el of svg().querySelectorAll<SVGElement>("[data-edge-label]")) {
       el.toggleAttribute("data-faded", !!focus && !ids.has(el.dataset.edgeLabel!))
+    }
+
     status.textContent = focus
       ? `${mode.selectedOptions[0]!.text} · ${focus.nodes.length} component${focus.nodes.length === 1 ? "" : "s"} · ${focus.edges.length} connection${focus.edges.length === 1 ? "" : "s"}`
       : ""
@@ -289,40 +323,59 @@ export function createExplorer(
     } else if (!restoring) {
       history.splice(cursor + 1)
       history.push({ view: diagram.id, target: selected, direction: scope })
-      if (history.length > 100) history.shift()
+      if (history.length > 100) {
+        history.shift()
+      }
+
       cursor = history.length - 1
     }
+
     prev.disabled = cursor <= 0
     next.disabled = cursor >= history.length - 1
     map()
   }
+
   function visit({ view, target, direction }: Location) {
     const path = paths.get(view)
-    if (!path || (target !== null && !views.get(view)!.controls.has(target))) return false
+    if (!path || (target !== null && !views.get(view)!.controls.has(target))) {
+      return false
+    }
+
     if (direction !== undefined) {
-      if (direction !== "" && direction !== "upstream" && direction !== "downstream") return false
+      if (direction !== "" && direction !== "upstream" && direction !== "downstream") {
+        return false
+      }
+
       mode.value = direction
     }
+
     restoring = true
     try {
       if (view !== display.diagramId) {
         while (display.back()) {}
-        for (const id of path) display.open(id)
+
+        for (const id of path) {
+          display.open(id)
+        }
       }
+
       display.select(target)
       display.center()
     } finally {
       restoring = false
     }
+
     update()
     return true
   }
+
   function step(delta: number, control: HTMLButtonElement) {
     cursor += delta
     visit(history[cursor]!)
     const active = control.disabled ? (delta < 0 ? next : prev) : control
     active.focus({ preventScroll: true })
   }
+
   prev.onclick = () => step(-1, prev)
   next.onclick = () => step(1, next)
   function search() {
@@ -339,15 +392,22 @@ export function createExplorer(
       option.textContent = match.text
       results.append(option)
     }
+
     results.hidden = !matches.length
-    if (term)
+    if (term) {
       status.textContent =
         matches.length +
         (matches.length === 1 ? " match" : " matches") +
         (matches.length > 80 ? " · First 80 shown" : "")
-    else update()
+    } else {
+      update()
+    }
+
     const choose = () => {
-      if (input.value.trim().toLowerCase() !== term) return
+      if (input.value.trim().toLowerCase() !== term) {
+        return
+      }
+
       const hit = matches[Math.max(0, results.selectedIndex - 1)]
       if (hit) {
         visit(hit)
@@ -356,9 +416,13 @@ export function createExplorer(
         input.focus()
       }
     }
+
     results.onchange = () => {
-      if (results.selectedIndex > 0) choose()
+      if (results.selectedIndex > 0) {
+        choose()
+      }
     }
+
     input.onkeydown = (e) => {
       if ((e.key === "ArrowDown" || e.key === "ArrowUp") && matches.length) {
         e.preventDefault()
@@ -371,6 +435,7 @@ export function createExplorer(
         choose()
       }
     }
+
     results.onkeydown = (e) => {
       if (e.key === "Enter") {
         e.preventDefault()
@@ -378,6 +443,7 @@ export function createExplorer(
       }
     }
   }
+
   input.oninput = search
   mode.onchange = update
   plus.onclick = () => zoom(svg().clientWidth * 1.25)
@@ -391,6 +457,7 @@ export function createExplorer(
     )
     return Math.min(v.clientWidth, (height * box.width) / box.height)
   }
+
   overview.onclick = () => zoom(overviewWidth())
   fit.onclick = fitSelection
   mini.onclick = (e) => {
@@ -401,6 +468,7 @@ export function createExplorer(
     v.scrollTop =
       (e.detail ? (e.clientY - b.top) / b.height : 0.5) * v.scrollHeight - v.clientHeight / 2
   }
+
   let restore: (() => void) | undefined
   if (links) {
     const share = doc.createElement("button")
@@ -418,33 +486,51 @@ export function createExplorer(
       address.hidden = false
       address.select()
     }
+
     address.onblur = () => (address.hidden = true)
     restore = () => {
-      if (!win.location.hash.startsWith("#relay=")) return
+      if (!win.location.hash.startsWith("#relay=")) {
+        return
+      }
+
       try {
         const location = JSON.parse(decodeURIComponent(win.location.hash.slice(7)))
         if (visit({ ...location, direction: location.direction ?? "" })) {
-          if (location.direction) fitSelection()
+          if (location.direction) {
+            fitSelection()
+          }
+
           return
         }
       } catch {}
+
       status.textContent = "This view is unavailable."
     }
+
     win.addEventListener("hashchange", restore, { signal })
   }
+
   // Re-evaluate the automatic fit on resize without undoing a manual zoom or pan.
   const widths = new WeakMap<View, number>()
   function fitViewport() {
     const view = current(),
       width = view.viewport.clientWidth
-    if (!width || widths.get(view) === width) return
+    if (!width || widths.get(view) === width) {
+      return
+    }
+
     const resized = widths.has(view)
     widths.set(view, width)
     const image = svg()
-    if (image.style.width === "100%")
+    if (image.style.width === "100%") {
       view.fitWidth(width >= 520 && image.viewBox.baseVal.width <= width * 1.6)
-    if (resized && view.selected) view.center()
+    }
+
+    if (resized && view.selected) {
+      view.center()
+    }
   }
+
   const observer = new ResizeObserver(() => {
     fitViewport()
     map()
@@ -461,11 +547,20 @@ export function createExplorer(
     v.addEventListener(
       "keydown",
       (e) => {
-        if (e.ctrlKey || e.metaKey || e.altKey) return
-        if (e.key === "+" || e.key === "=") plus.click()
-        else if (e.key === "-") out.click()
-        else if (e.key === "0") overview.click()
-        else return
+        if (e.ctrlKey || e.metaKey || e.altKey) {
+          return
+        }
+
+        if (e.key === "+" || e.key === "=") {
+          plus.click()
+        } else if (e.key === "-") {
+          out.click()
+        } else if (e.key === "0") {
+          overview.click()
+        } else {
+          return
+        }
+
         e.preventDefault()
       },
       { signal },
@@ -473,7 +568,10 @@ export function createExplorer(
     v.addEventListener(
       "wheel",
       (e) => {
-        if (!e.altKey) return
+        if (!e.altKey) {
+          return
+        }
+
         e.preventDefault()
         const b = v.getBoundingClientRect()
         zoom(
@@ -500,7 +598,10 @@ export function createExplorer(
     v.addEventListener(
       "touchmove",
       (e) => {
-        if (!distance || e.touches.length !== 2) return
+        if (!distance || e.touches.length !== 2) {
+          return
+        }
+
         e.preventDefault()
         const next = span(e)
         const b = v.getBoundingClientRect(),
@@ -523,8 +624,10 @@ export function createExplorer(
           e.pointerType !== "mouse" ||
           e.button !== 0 ||
           (e.target as Element).closest("[role=button]")
-        )
+        ) {
           return
+        }
+
         drag = { x: e.clientX, y: e.clientY, left: v.scrollLeft, top: v.scrollTop }
         v.setPointerCapture(e.pointerId)
         e.preventDefault()
@@ -549,6 +652,7 @@ export function createExplorer(
       { signal },
     )
   }
+
   function changed() {
     observer.disconnect()
     fitViewport()
@@ -556,6 +660,7 @@ export function createExplorer(
     observer.observe(svg())
     update()
   }
+
   changed()
   return {
     bar,

@@ -32,6 +32,7 @@ export function placeLabels(
     obstacles.push({ left: x - 54, right: x + 54, top: y - 54, bottom: y + 48 })
     obstacles.push({ left: x - halfWidth, right: x + halfWidth, top: y + 48, bottom: y + 96 })
   }
+
   for (const { points } of routes) {
     for (let i = 1; i < points.length; i++) {
       const [x, y] = points[i - 1]!
@@ -48,7 +49,10 @@ export function placeLabels(
   const labels = []
   for (const { edge, points } of routes) {
     const bound = live?.has(edge.id)
-    if (!edge.label && !bound) continue
+    if (!edge.label && !bound) {
+      continue
+    }
+
     // Keep a second line under the protocol for live values, even before the first sample.
     const extra = bound && edge.label ? 8 : 0
     const halfHeight = live ? 12 : 9
@@ -56,22 +60,35 @@ export function placeLabels(
     let best: Box | undefined
     let fewest = Infinity
     const consider = (x: number, y: number) => {
-      if (fewest === 0) return
+      if (fewest === 0) {
+        return
+      }
+
       const box = {
         left: x - radius,
         right: x + radius,
         top: y - halfHeight - extra,
         bottom: y + halfHeight + extra,
       }
-      if (box.left < 2 || box.right > width - 2 || box.top < 60 || box.bottom > height - 2) return
+      if (box.left < 2 || box.right > width - 2 || box.top < 60 || box.bottom > height - 2) {
+        return
+      }
+
       let count = 0
       for (const other of obstacles) {
-        if (overlaps(box, other)) count++
-        if (count >= fewest) return
+        if (overlaps(box, other)) {
+          count++
+        }
+
+        if (count >= fewest) {
+          return
+        }
       }
+
       best = box
       fewest = count
     }
+
     // Prefer the receiving end so labels on a branching path stay separated.
     for (let i = points.length - 1; i > 0; i--) {
       const [x, y] = points[i - 1]!
@@ -81,12 +98,16 @@ export function placeLabels(
         // accepting a collision with the vertical segment of another route.
         for (const fraction of [0.5, 0.75, 0.25]) {
           const offset = (u - x) * fraction
-          if (Math.min(Math.abs(offset), Math.abs(u - x - offset)) < radius) continue
+          if (Math.min(Math.abs(offset), Math.abs(u - x - offset)) < radius) {
+            continue
+          }
+
           consider(x + offset, y - 15 - extra)
           consider(x + offset, y + 15 + extra)
         }
       }
     }
+
     if (fewest > 0) {
       for (let i = 1; i < points.length; i++) {
         const [x, y] = points[i - 1]!
@@ -97,6 +118,7 @@ export function placeLabels(
         }
       }
     }
+
     // A long orthogonal segment may still have a clear interval off centre.
     if (fewest > 0) {
       for (let i = 1; i < points.length && fewest; i++) {
@@ -106,13 +128,20 @@ export function placeLabels(
         const margin = x === u ? halfHeight + extra : radius
         for (let d = margin; d <= length - margin && fewest; d += Math.max(8, length / 48)) {
           for (const sign of [-1, 1]) {
-            if (x === u) consider(x + sign * (radius + 7), y + Math.sign(v - y) * d)
-            else consider(x + Math.sign(u - x) * d, y + sign * (15 + extra))
+            if (x === u) {
+              consider(x + sign * (radius + 7), y + Math.sign(v - y) * d)
+            } else {
+              consider(x + Math.sign(u - x) * d, y + sign * (15 + extra))
+            }
           }
         }
       }
     }
-    if (fewest > 0) onCollision?.(edge.id)
+
+    if (fewest > 0) {
+      onCollision?.(edge.id)
+    }
+
     if (best) {
       const box: Box = best
       labels.push({
@@ -124,5 +153,6 @@ export function placeLabels(
       obstacles.push(box)
     }
   }
+
   return labels
 }

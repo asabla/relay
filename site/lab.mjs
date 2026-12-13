@@ -24,6 +24,7 @@ for (const [i, n] of sample.nodes.entries()) {
     "Publish the receipt.",
   ][i]
 }
+
 const fixture = { samples: [], spans: [] }
 const times = [
   22, 28, 21, 36, 32, 28, 21, 29, 44, 55, 43, 32, 45, 63, 48, 79, 158, 198, 372, 440, 312, 246, 112,
@@ -58,6 +59,7 @@ for (const [i, ms] of times.entries()) {
     })
   }
 }
+
 let source, previous, display, data, timer, first, last, marks, model
 const editor = el("editor"),
   signal = el("signal"),
@@ -72,6 +74,7 @@ function run(action) {
     message(e.message)
   }
 }
+
 function save(filename, text, type) {
   const a = document.createElement("a")
   a.download = filename
@@ -79,6 +82,7 @@ function save(filename, text, type) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
+
 // Keep the workspace visible while a project or edit panel is open.
 const panels = document.querySelectorAll(".lab .heading button[aria-controls]")
 function showPanel(active) {
@@ -87,12 +91,16 @@ function showPanel(active) {
     el(button.getAttribute("aria-controls")).hidden = active !== button
   }
 }
+
 for (const button of panels) {
   const panel = el(button.getAttribute("aria-controls"))
   button.onclick = () => {
     showPanel(panel.hidden ? button : null)
-    if (!panel.hidden) panel.querySelector("button,select").focus()
+    if (!panel.hidden) {
+      panel.querySelector("button,select").focus()
+    }
   }
+
   panel.onkeydown = (event) => {
     if (event.key === "Escape") {
       showPanel(null)
@@ -104,26 +112,36 @@ for (const button of panels) {
 function fields() {
   const view = findView(source, display.diagramId)
   const item = view.nodes.find((n) => n.id === el("component").value)
-  if (!item) return
+  if (!item) {
+    return
+  }
+
   el("caption").value = item.label
   el("symbol").value = item.symbol
   el("boundary").value = item.zone ?? ""
 }
+
 function clearEvidence() {
   el("evidence-log").replaceChildren()
   el("waterfall").querySelector("[aria-pressed=true]")?.setAttribute("aria-pressed", "false")
 }
+
 function select(id, view) {
   const diagram = findView(source, view)
   el("component").replaceChildren(...diagram.nodes.map((n) => option(n.id, n.id)))
-  if (diagram.nodes.some((n) => n.id === id)) el("component").value = id
+  if (diagram.nodes.some((n) => n.id === id)) {
+    el("component").value = id
+  }
+
   clearEvidence()
   if (id && data?.samples.length) {
     followSignal(id)
     meters()
   }
+
   fields()
 }
+
 function followSignal(id) {
   signal.querySelector("[data-missing]")?.remove()
   signal.value = id
@@ -134,16 +152,22 @@ function followSignal(id) {
     signal.value = ""
   }
 }
+
 function refreshSignals() {
   const labels = new Map()
   for (const view of [model, ...model.details]) {
-    for (const node of view.nodes) labels.set(node.id, labels.has(node.id) ? node.id : node.label)
+    for (const node of view.nodes) {
+      labels.set(node.id, labels.has(node.id) ? node.id : node.label)
+    }
   }
+
   for (const entry of signal.options) {
-    if (entry.value)
+    if (entry.value) {
       entry.textContent = (labels.get(entry.value) ?? entry.value) + " · " + entry.dataset.unit
+    }
   }
 }
+
 function draw(next, remember = true) {
   const { project, issues } = readProject(next)
   const old = source
@@ -159,7 +183,10 @@ function draw(next, remember = true) {
   source = next
   model = project
   refreshSignals()
-  if (remember) previous = old
+  if (remember) {
+    previous = old
+  }
+
   el("undo").disabled = !previous
   const counts = (n, item) => n + " " + item + (n === 1 ? "" : "s")
   el("summary").textContent = [
@@ -176,15 +203,19 @@ function draw(next, remember = true) {
     display.center()
   }
 }
+
 function stop() {
   clearInterval(timer)
   timer = undefined
   el("playback").textContent = "Play"
   el("playback").removeAttribute("data-running")
 }
+
 function load(dataSet, demo = false) {
-  if (!Array.isArray(dataSet?.samples) || !Array.isArray(dataSet.spans))
+  if (!Array.isArray(dataSet?.samples) || !Array.isArray(dataSet.spans)) {
     throw Error("Use a Relay history file with samples and spans.")
+  }
+
   const { samples, spans } = dataSet
   const text = (v) => typeof v === "string" && v.trim()
   const time = (n) => Number.isSafeInteger(n) && n >= 0 && n <= 8640000000000000
@@ -196,10 +227,13 @@ function load(dataSet, demo = false) {
       !text(s.unit) ||
       !Number.isFinite(s.value) ||
       (units.has(s.key) && units.get(s.key) !== s.unit)
-    )
+    ) {
       throw Error("Check the sample key, time, unit and value.")
+    }
+
     units.set(s.key, s.unit)
   }
+
   for (const s of spans) {
     if (
       ![s.key, s.traceId, s.spanId, s.name].every(text) ||
@@ -210,14 +244,19 @@ function load(dataSet, demo = false) {
       s.durationMs < 0 ||
       (s.log &&
         (!time(s.log.observedAt) || !text(s.log.message) || typeof s.log.severity !== "string"))
-    )
+    ) {
       throw Error("Invalid recorded span or log.")
+    }
   }
+
   const times = [
     ...samples.map((s) => s.observedAt),
     ...spans.flatMap((s) => [s.startedAt, s.endedAt, s.log?.observedAt ?? s.endedAt]),
   ]
-  if (!times.length) throw Error("The recording is empty.")
+  if (!times.length) {
+    throw Error("The recording is empty.")
+  }
+
   marks = [...new Set(times)].sort((a, b) => a - b)
   first = demo ? 0 : marks[0]
   last = marks.at(-1)
@@ -236,7 +275,10 @@ function load(dataSet, demo = false) {
   el("record").toggleAttribute("data-traces-only", !samples.length)
   el("record").toggleAttribute("data-metrics-only", !spans.length)
   el("filters").open = false
-  if (samples.length && display.selected) followSignal(display.selected)
+  if (samples.length && display.selected) {
+    followSignal(display.selected)
+  }
+
   request.replaceChildren(
     option("Latest request", ""),
     ...Array.from(new Set(spans.map((s) => s.traceId)), (id, i) =>
@@ -252,6 +294,7 @@ function load(dataSet, demo = false) {
     : samples.length + " samples · " + spans.length + " spans"
   paint()
 }
+
 function meters() {
   const box = el("meters")
   const values = data.samples
@@ -264,6 +307,7 @@ function meters() {
       : "No recorded signal for this selection."
     return
   }
+
   const unit = values.at(-1).unit
   const points = values.map((s) => s.value)
   const min = Math.min(0, ...points),
@@ -283,24 +327,37 @@ function meters() {
     warningAbove: data === fixture ? 200 : undefined,
   })
 }
+
 // Keep a local selection when an ID is reused. Otherwise only follow a unique match.
 function inspectSpan(key) {
   const includes = (d) => [...d.nodes, ...d.edges].some((item) => item.id === key)
   if (!includes(findView(model, display.diagramId))) {
     const paths = new Map([[source.id, []]])
     for (const [id, path] of paths) {
-      for (const node of findView(source, id).nodes)
-        if (node.detail && !paths.has(node.detail)) paths.set(node.detail, [...path, node.id])
+      for (const node of findView(source, id).nodes) {
+        if (node.detail && !paths.has(node.detail)) {
+          paths.set(node.detail, [...path, node.id])
+        }
+      }
     }
+
     const matches = [...paths.keys()].filter((id) => includes(findView(model, id)))
-    if (matches.length !== 1) return false
+    if (matches.length !== 1) {
+      return false
+    }
+
     while (display.back()) {}
-    for (const id of paths.get(matches[0])) display.open(id)
+
+    for (const id of paths.get(matches[0])) {
+      display.open(id)
+    }
   }
+
   display.select(key)
   display.center()
   return true
 }
+
 function paint() {
   const time = first + Number(seek.value)
   el("timestamp").textContent =
@@ -331,7 +388,10 @@ function paint() {
   el("evidence-log").textContent = ""
   for (const { span, left, width } of waterfall(spans)) {
     const log = span.log ? span.log.severity + " · " + span.log.message : ""
-    if (filter && !log.toLowerCase().includes(filter)) continue
+    if (filter && !log.toLowerCase().includes(filter)) {
+      continue
+    }
+
     const button = document.createElement("button")
     const track = document.createElement("span"),
       mark = document.createElement("i")
@@ -351,15 +411,20 @@ function paint() {
       button.dataset.warning = ""
       button.setAttribute("aria-description", span.log.severity)
     }
+
     button.title = span.name + " · " + duration.textContent + (log ? " · " + log : "")
     button.onclick = () => {
       stop()
       clearEvidence()
-      if (!inspectSpan(span.key)) display.select(null)
+      if (!inspectSpan(span.key)) {
+        display.select(null)
+      }
+
       if (data.samples.length) {
         followSignal(span.key)
         meters()
       }
+
       button.setAttribute("aria-pressed", "true")
       const logBox = el("evidence-log")
       logBox.toggleAttribute("data-warning", warning)
@@ -369,17 +434,28 @@ function paint() {
       ref.textContent = "Span " + span.spanId
       logBox.append(title, " ", span.log?.message || "No matching log", " ", ref)
     }
+
     area.append(button)
   }
-  if (!area.children.length) area.textContent = "No matching spans at this time."
+
+  if (!area.children.length) {
+    area.textContent = "No matching spans at this time."
+  }
 }
+
 function file(button, id, apply) {
   el(button).onclick = () => el(id).click()
   el(id).onchange = async () => {
     const file = el(id).files[0]
-    if (!file) return
+    if (!file) {
+      return
+    }
+
     el(id).value = ""
-    if (file.size > 5000000) return message("Choose a JSON file smaller than 5 MB.")
+    if (file.size > 5000000) {
+      return message("Choose a JSON file smaller than 5 MB.")
+    }
+
     try {
       const parsed = JSON.parse(await file.text())
       run(() => apply(parsed))
@@ -388,6 +464,7 @@ function file(button, id, apply) {
     }
   }
 }
+
 function detach() {
   stop()
   data = { samples: [], spans: [] }
@@ -404,6 +481,7 @@ function detach() {
   el("waterfall").replaceChildren()
   el("evidence-log").textContent = ""
 }
+
 file("open-project", "project-file", (p) => {
   draw(p)
   detach()
@@ -415,6 +493,7 @@ el("component").onchange = () => {
   display.center()
   fields()
 }
+
 el("apply").onclick = () =>
   run(() => {
     const view = display.diagramId,
@@ -423,12 +502,18 @@ el("apply").onclick = () =>
     const n = findView(next, view).nodes.find((n) => n.id === id)
     n.label = el("caption").value
     n.symbol = el("symbol").value
-    if (el("boundary").value.trim()) n.zone = el("boundary").value.trim()
-    else delete n.zone
+    if (el("boundary").value.trim()) {
+      n.zone = el("boundary").value.trim()
+    } else {
+      delete n.zone
+    }
+
     const path = display.path
     draw(next)
-    for (const dest of path.slice(1))
+    for (const dest of path.slice(1)) {
       display.open(findView(source, display.diagramId).nodes.find((n) => n.detail === dest).id)
+    }
+
     display.select(id)
     display.center()
   })
@@ -436,14 +521,19 @@ el("compile").onclick = () =>
   run(() => {
     const id = source.id
     draw(JSON.parse(editor.value))
-    if (source.id !== id) detach()
+    if (source.id !== id) {
+      detach()
+    }
   })
 el("reload").onclick = () => (editor.value = JSON.stringify(source, null, 2))
 el("undo").onclick = () =>
   run(() => {
     const id = source.id
     draw(previous, false)
-    if (source.id !== id) detach()
+    if (source.id !== id) {
+      detach()
+    }
+
     previous = undefined
     el("undo").disabled = true
   })
@@ -453,9 +543,16 @@ el("sample").onclick = () => {
   draw(sample)
   load(fixture, true)
 }
+
 el("playback").onclick = () => {
-  if (timer) return stop()
-  if (Number(seek.value) >= last - first) seek.value = 0
+  if (timer) {
+    return stop()
+  }
+
+  if (Number(seek.value) >= last - first) {
+    seek.value = 0
+  }
+
   el("playback").textContent = "Pause"
   el("playback").dataset.running = ""
   paint()
@@ -467,17 +564,28 @@ el("playback").onclick = () => {
         seek.value = 0
         request.value = ""
         paint()
-      } else stop()
+      } else {
+        stop()
+      }
     }
   }, 200)
 }
+
 // End playback before a focused trace row can be replaced by the next frame.
 el("waterfall").onfocusin = stop
 el("waterfall").onpointerdown = stop
 seek.onkeydown = (event) => {
   const keys = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]
-  if (!keys.includes(event.key) || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
+  if (
+    !keys.includes(event.key) ||
+    event.shiftKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey
+  ) {
     return
+  }
+
   event.preventDefault()
   stop()
   const at = first + Number(seek.value)
@@ -490,19 +598,23 @@ seek.onkeydown = (event) => {
     paint()
   }
 }
+
 seek.oninput = () => {
   stop()
   paint()
 }
+
 signal.onchange = () => {
   clearEvidence()
   meters()
 }
+
 el("instrument").onchange = meters
 el("filter-log").oninput = paint
 request.onchange = () => {
   stop()
   paint()
 }
+
 draw(sample)
 load(fixture, true)

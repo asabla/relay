@@ -75,7 +75,14 @@ export const network = diagram(
     ["tiles", "Tile store", "storage", 4, 1, "Write the merged image to object storage."],
     ["catalog", "Catalog", "database", 4, 0, "Index the image for retrieval."],
     ["bus", "Event bus", "bus", 2, 2, "Deliver the receipt independently of image processing."],
-    ["notify", "Notifier", "notification", 3, 2, "Send a receipt when the original frame is stored."],
+    [
+      "notify",
+      "Notifier",
+      "notification",
+      3,
+      2,
+      "Send a receipt when the original frame is stored.",
+    ],
     [
       "sms",
       "SMS EXT",
@@ -137,7 +144,13 @@ export const nodes = diagrams.flatMap((d) => d.nodes)
 export const external = new Set(["auth", "orbit", "sms"])
 
 export function measurement(id) {
-  if (id === "queue") return { label: "Queue depth", unit: "jobs", warningAbove: 1 }
-  if (external.has(id)) return { label: "HTTP response", unit: "HTTP", warningAbove: 399 }
+  if (id === "queue") {
+    return { label: "Queue depth", unit: "jobs", warningAbove: 1 }
+  }
+
+  if (external.has(id)) {
+    return { label: "HTTP response", unit: "HTTP", warningAbove: 399 }
+  }
+
   return { label: "Duration", unit: "ms", warningAbove: 200 }
 }

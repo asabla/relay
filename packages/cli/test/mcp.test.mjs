@@ -251,7 +251,10 @@ test("relay_export uses the dependency query direction for annotated drawings", 
   )
   assert.equal(updated.error, undefined)
   assert.equal(saved.error, undefined)
-  for (const result of invalid) assert.ok(result.error)
+  for (const result of invalid) {
+    assert.ok(result.error)
+  }
+
   const svg = readFileSync(join(dir, "storage.svg"), "utf8")
   assert.match(svg, /data-note="DB"[^]*>Order records</)
   assert.match(svg, /data-edge="edge-1" fill="#ff7942"/)

@@ -32,6 +32,7 @@ export function parseDiagram(input: unknown): Diagram {
   if (!isRecord(input)) {
     throw new DiagramError(undefined, "$", "expected an object")
   }
+
   const id = input.id
   if (!isText(id)) {
     throw new DiagramError(undefined, "id", "expected a non-blank string")
@@ -42,7 +43,10 @@ export function parseDiagram(input: unknown): Diagram {
   }
 
   function text(value: unknown, path: string): string {
-    if (!isText(value)) throw error(path, "expected a non-blank string")
+    if (!isText(value)) {
+      throw error(path, "expected a non-blank string")
+    }
+
     return value
   }
 
@@ -51,10 +55,16 @@ export function parseDiagram(input: unknown): Diagram {
     field: string,
     read: (item: Record<string, unknown>, path: string) => T,
   ): readonly T[] {
-    if (!Array.isArray(value)) throw error(field, "expected an array")
+    if (!Array.isArray(value)) {
+      throw error(field, "expected an array")
+    }
+
     const items = Array.from(value, (item: unknown, index) => {
       const path = `${field}[${index}]`
-      if (!isRecord(item)) throw error(path, "expected an object")
+      if (!isRecord(item)) {
+        throw error(path, "expected an object")
+      }
+
       return read(item, path)
     })
     return Object.freeze(items)
@@ -63,7 +73,10 @@ export function parseDiagram(input: unknown): Diagram {
   const ids = new Set<string>()
   function uniqueId(value: unknown, path: string): string {
     const key = text(value, path)
-    if (ids.has(key)) throw error(path, `duplicate ID ${JSON.stringify(key)}`)
+    if (ids.has(key)) {
+      throw error(path, `duplicate ID ${JSON.stringify(key)}`)
+    }
+
     ids.add(key)
     return key
   }
@@ -72,6 +85,7 @@ export function parseDiagram(input: unknown): Diagram {
     if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) {
       throw error(path, "expected a non-negative safe integer")
     }
+
     return value
   }
 
@@ -79,6 +93,7 @@ export function parseDiagram(input: unknown): Diagram {
     if (!Array.isArray(value) || value.length !== 2) {
       throw error(path, "expected [column, row]")
     }
+
     return Object.freeze([
       coordinate(value[0], `${path}[0]`),
       coordinate(value[1], `${path}[1]`),
@@ -93,19 +108,26 @@ export function parseDiagram(input: unknown): Diagram {
       symbol: text(node.symbol, `${path}.symbol`),
       ...(node.zone === undefined ? {} : { zone: text(node.zone, `${path}.zone`) }),
       at: position(node.at, `${path}.at`),
-      ...(node.description === undefined ? {} : {
-        description: text(node.description, `${path}.description`),
-      }),
-      ...(node.detail === undefined ? {} : {
-        detail: text(node.detail, `${path}.detail`),
-      }),
+      ...(node.description === undefined
+        ? {}
+        : {
+            description: text(node.description, `${path}.description`),
+          }),
+      ...(node.detail === undefined
+        ? {}
+        : {
+            detail: text(node.detail, `${path}.detail`),
+          }),
     })
   })
 
-  const nodeIds = new Set(nodes.map(node => node.id))
+  const nodeIds = new Set(nodes.map((node) => node.id))
   function endpoint(value: unknown, path: string): string {
     const key = text(value, path)
-    if (!nodeIds.has(key)) throw error(path, `unknown node ${JSON.stringify(key)}`)
+    if (!nodeIds.has(key)) {
+      throw error(path, `unknown node ${JSON.stringify(key)}`)
+    }
+
     return key
   }
 
@@ -114,12 +136,15 @@ export function parseDiagram(input: unknown): Diagram {
       id: uniqueId(edge.id, `${path}.id`),
       from: endpoint(edge.from, `${path}.from`),
       to: endpoint(edge.to, `${path}.to`),
-      ...(edge.label === undefined ? {} : {
-        label: text(edge.label, `${path}.label`),
-      }),
+      ...(edge.label === undefined
+        ? {}
+        : {
+            label: text(edge.label, `${path}.label`),
+          }),
     })
   })
 
   return Object.freeze({ id, title, nodes, edges })
 }
+
 export { arrangeDiagram, type LayoutInput } from "./arrange.js"

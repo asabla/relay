@@ -12,8 +12,10 @@ export function session(source, outputDir, workspace) {
   if (
     outputDir !== undefined &&
     (!outputDir.trim() || !statSync(outputDir, { throwIfNoEntry: false })?.isDirectory())
-  )
+  ) {
     throw new Problem("DIRECTORY", "Supply an existing output directory.")
+  }
+
   let current = source === undefined ? undefined : { source, ...readProject(source) }
   let previous
   let revision = current ? 1 : 0
@@ -24,15 +26,18 @@ export function session(source, outputDir, workspace) {
     description: "Apply only if this is the current revision.",
   }
   function check(expected) {
-    if (expected !== undefined && expected !== revision)
+    if (expected !== undefined && expected !== revision) {
       throw new Problem("CONFLICT", "Project changed. Read relay_describe and retry.", "revision")
+    }
   }
+
   function commit(candidate) {
     revision++
     previous = current
     current = candidate
     return { diagram: current.project.id, warnings: current.issues.length }
   }
+
   const handlers = new Map()
   const list = []
   function tool(name, description, required, properties, handler) {
@@ -41,6 +46,7 @@ export function session(source, outputDir, workspace) {
     list.push({ name: full, description, inputSchema })
     handlers.set(full, { inputSchema, handler })
   }
+
   tool(
     "symbols",
     "Find symbol IDs by name or role.",
@@ -77,25 +83,35 @@ export function session(source, outputDir, workspace) {
     first,
     { ...fields(first), id: { ...text, description: "Unique diagram ID." } },
     (args) => {
-      if (current) throw new Problem("EXISTS", "Use the open project or start a separate process.")
+      if (current) {
+        throw new Problem("EXISTS", "Use the open project or start a separate process.")
+      }
+
       const source = single(args)
       return commit({ source, ...readProject(source) })
     },
   )
-  if (workspace && workspace !== "-")
+  if (workspace && workspace !== "-") {
     tool(
       "discover",
       "Start a project from the workspace or export supplied by the host.",
       [],
       { external: { type: "boolean" } },
       ({ external }) => {
-        if (current) throw new Problem("EXISTS", "Use a separate session for discovery.")
-        if (external !== undefined && typeof external !== "boolean")
+        if (current) {
+          throw new Problem("EXISTS", "Use a separate session for discovery.")
+        }
+
+        if (external !== undefined && typeof external !== "boolean") {
           throw new Problem("ARGUMENT", "Use a boolean.", "external")
+        }
+
         const source = discover(workspace, external)
         return commit({ source, ...readProject(source) })
       },
     )
+  }
+
   tool(
     "dependencies",
     "Follow all upstream or downstream dependencies of a component or link.",
@@ -110,9 +126,13 @@ export function session(source, outputDir, workspace) {
     },
   )
   function opened() {
-    if (!current) throw new Problem("NO_PROJECT", "Use relay_start first.")
+    if (!current) {
+      throw new Problem("NO_PROJECT", "Use relay_start first.")
+    }
+
     return current
   }
+
   tool(
     "describe",
     "List diagram IDs and inspect a view. Supply target for one component and its direct connections or one link and its endpoints.",
@@ -120,7 +140,7 @@ export function session(source, outputDir, workspace) {
     fields(["view", "target"]),
     ({ view, target }) => describe(opened(), view, target),
   )
-  if (outputDir)
+  if (outputDir) {
     tool(
       "export",
       "Save a new file in the enabled directory. Use a simple name without extension. JSON saves the entire project. SVG and HTML highlight the optional target in its diagram.",
@@ -140,14 +160,18 @@ export function session(source, outputDir, workspace) {
       },
       ({ name, format, view, theme, target, notes, direction, revision: expected }) => {
         check(expected)
-        if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(name))
+        if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(name)) {
           throw new Problem(
             "NAME",
             "Use a simple filename stem without a path or extension.",
             "name",
           )
-        if (format === "json" && (theme || view || target || direction || notes))
+        }
+
+        if (format === "json" && (theme || view || target || direction || notes)) {
           throw new Problem("ARGUMENT", "JSON saves the complete project. Remove drawing options.")
+        }
+
         const file = name + (format === "json" ? ".relay.json" : "." + format)
         const state = opened()
         const { content, issues } =
@@ -157,13 +181,18 @@ export function session(source, outputDir, workspace) {
         try {
           save(join(outputDir, file), content)
         } catch (error) {
-          if (error.issue?.code === "EEXIST")
+          if (error.issue?.code === "EEXIST") {
             throw new Problem("EEXIST", "Choose a new name. Existing files are protected.", "name")
+          }
+
           throw error
         }
+
         return { file, warnings: issues.length }
       },
     )
+  }
+
   tool(
     "undo",
     "Undo the last successful edit once.",
@@ -171,7 +200,10 @@ export function session(source, outputDir, workspace) {
     { revision: guard },
     ({ revision: expected }) => {
       check(expected)
-      if (!previous) throw new Problem("NO_UNDO", "No edit to undo.")
+      if (!previous) {
+        throw new Problem("NO_UNDO", "No edit to undo.")
+      }
+
       current = previous
       previous = undefined
       revision++
@@ -194,8 +226,11 @@ export function session(source, outputDir, workspace) {
   )
   for (const [name, { description, required, optional }] of Object.entries(actions)) {
     const properties = fields(["view", ...required, ...optional])
-    if (properties.direction) properties.direction.enum = ["horizontal", "vertical"]
-    if (properties.at)
+    if (properties.direction) {
+      properties.direction.enum = ["horizontal", "vertical"]
+    }
+
+    if (properties.at) {
       properties.at = {
         description: "Fixed [column,row] with a zero origin.",
         type: "array",
@@ -203,6 +238,8 @@ export function session(source, outputDir, workspace) {
         minItems: 2,
         maxItems: 2,
       }
+    }
+
     tool(
       name,
       description,
@@ -222,6 +259,7 @@ export function session(source, outputDir, workspace) {
       },
     )
   }
+
   // Mirror the individual edit schemas so clients can generate typed batch inputs.
   const variants = Object.keys(actions).map((action) => {
     const { inputSchema } = handlers.get("relay_" + action)
@@ -243,21 +281,28 @@ export function session(source, outputDir, workspace) {
     },
     ({ edits, revision: expected }) => {
       check(expected)
-      if (!Array.isArray(edits) || !edits.length || edits.length > 50)
+      if (!Array.isArray(edits) || !edits.length || edits.length > 50) {
         throw new Problem("ARGUMENT", "Supply 1 to 50 edits.")
+      }
+
       let candidate = opened()
       for (const step of edits) {
         if (
           !step ||
           typeof step !== "object" ||
           Object.keys(step).some((k) => k !== "action" && k !== "args")
-        )
+        ) {
           throw new Problem("ARGUMENT", "Expected action and args.")
+        }
+
         const { action, args } = step
-        if (!args || typeof args !== "object" || Array.isArray(args))
+        if (!args || typeof args !== "object" || Array.isArray(args)) {
           throw new Problem("ARGUMENT", "Supply edit arguments.")
+        }
+
         candidate = edit(candidate.source, action, args, candidate.project)
       }
+
       return commit(candidate)
     },
   )
@@ -267,32 +312,48 @@ export function session(source, outputDir, workspace) {
     call(name, args) {
       const { inputSchema, handler } = handlers.get(name)
       const { properties, required } = inputSchema
-      for (const key of required)
-        if (!Object.hasOwn(args, key)) throw new Problem("REQUIRED", "Supply " + key + ".", key)
+      for (const key of required) {
+        if (!Object.hasOwn(args, key)) {
+          throw new Problem("REQUIRED", "Supply " + key + ".", key)
+        }
+      }
+
       for (const [key, value] of Object.entries(args)) {
-        if (!Object.hasOwn(properties, key))
+        if (!Object.hasOwn(properties, key)) {
           throw new Problem("ARGUMENT", "Unknown argument " + key + ".", key)
+        }
+
         const field = properties[key]
-        if (field.type === "boolean" && typeof value !== "boolean")
+        if (field.type === "boolean" && typeof value !== "boolean") {
           throw new Problem("ARGUMENT", "Supply true or false.", key)
-        if (field.enum && !field.enum.includes(value))
+        }
+
+        if (field.enum && !field.enum.includes(value)) {
           throw new Problem("ARGUMENT", "Choose an allowed value.", key, field.enum)
+        }
+
         if (
           field.type === "integer" &&
           (!Number.isSafeInteger(value) || value < field.minimum || value > field.maximum)
-        )
+        ) {
           throw new Problem("ARGUMENT", "Integer out of range.", key)
+        }
+
         if (
           field.type === "array" &&
           key === "at" &&
           (!Array.isArray(value) ||
             value.length !== 2 ||
             value.some((n) => !Number.isSafeInteger(n) || n < 0))
-        )
+        ) {
           throw new Problem("ARGUMENT", "Use [column,row] with nonnegative integers.", key)
-        if (field.type === "string" && (typeof value !== "string" || !value.trim()))
+        }
+
+        if (field.type === "string" && (typeof value !== "string" || !value.trim())) {
           throw new Problem("ARGUMENT", "Supply nonblank text.", key)
+        }
       }
+
       const result = handler(args)
       return { revision, ...result }
     },

@@ -11,11 +11,20 @@ export class Problem extends Error {
 }
 
 function checkSchema(input) {
-  if (validate(input)) return
+  if (validate(input)) {
+    return
+  }
+
   const { instancePath, keyword, params, message } = validate.errors[0]
   const parts = instancePath.split("/").slice(1)
-  if (keyword === "required") parts.push(params.missingProperty)
-  if (keyword === "additionalProperties") parts.push(params.additionalProperty)
+  if (keyword === "required") {
+    parts.push(params.missingProperty)
+  }
+
+  if (keyword === "additionalProperties") {
+    parts.push(params.additionalProperty)
+  }
+
   const path = parts.join(".").replace(/\.(\d+)(?=\.|$)/g, "[$1]") || "$"
   if (keyword === "enum" && path.endsWith(".symbol")) {
     const symbol = parts.reduce((value, key) => value[key], input)
@@ -32,7 +41,11 @@ function checkSchema(input) {
       suggestions,
     )
   }
-  if (path === "version") throw new Problem("VERSION", "Expected project version 1.0", path)
+
+  if (path === "version") {
+    throw new Problem("VERSION", "Expected project version 1.0", path)
+  }
+
   throw new Problem(
     "SCHEMA",
     message + (keyword === "enum" ? " (" + params.allowedValues.join(", ") + ")" : ""),
@@ -44,27 +57,37 @@ function resolveDiagram(source, prefix) {
   const used = new Set([...source.nodes, ...source.edges].map((item) => item.id))
   let sequence = 1
   const edges = source.edges.map((edge) => {
-    if (edge.id !== undefined) return edge
-    while (used.has("edge-" + sequence)) sequence++
+    if (edge.id !== undefined) {
+      return edge
+    }
+
+    while (used.has("edge-" + sequence)) {
+      sequence++
+    }
+
     return { ...edge, id: "edge-" + sequence++ }
   })
   const { direction = "horizontal", mode = "automatic" } = source.layout ?? {}
   if (mode === "manual") {
     const missing = source.nodes.findIndex((node) => !node.at)
-    if (missing >= 0)
+    if (missing >= 0) {
       throw new Problem(
         "POSITION",
         "Manual layout requires [column, row]",
         prefix + `nodes[${missing}].at`,
       )
+    }
   }
+
   try {
     const diagram = arrangeDiagram({ ...source, edges }, direction)
     const issues = inspectDiagram(diagram).map((issue) => ({ ...issue, diagram: diagram.id }))
     return { diagram: source.layout ? { ...diagram, layout: source.layout } : diagram, issues }
   } catch (error) {
-    if (error instanceof DiagramError)
+    if (error instanceof DiagramError) {
       throw new Problem("DIAGRAM", error.message, prefix + error.path)
+    }
+
     throw error
   }
 }
@@ -73,35 +96,53 @@ function resolveDiagram(source, prefix) {
 function checkLinks(views) {
   const ids = new Map()
   views.forEach(({ diagram: { id }, prefix }, i) => {
-    if (ids.has(id)) throw new Problem("DUPLICATE_VIEW", `Duplicate diagram ${id}`, prefix + "id")
+    if (ids.has(id)) {
+      throw new Problem("DUPLICATE_VIEW", `Duplicate diagram ${id}`, prefix + "id")
+    }
+
     ids.set(id, i)
   })
   const incoming = views.map(() => 0)
   const links = views.map(({ diagram, prefix }) =>
     diagram.nodes.flatMap(({ detail }, i) => {
-      if (!detail) return []
+      if (!detail) {
+        return []
+      }
+
       const target = ids.get(detail)
       const path = prefix + `nodes[${i}].detail`
-      if (target === undefined)
+      if (target === undefined) {
         throw new Problem("UNKNOWN_DETAIL", `Unknown detail ${detail}`, path)
+      }
+
       incoming[target]++
       return [target]
     }),
   )
   const queue = []
-  if (!incoming[0]) queue.push(0)
-  for (const index of queue) {
-    for (const to of links[index]) if (--incoming[to] === 0) queue.push(to)
+  if (!incoming[0]) {
+    queue.push(0)
   }
+
+  for (const index of queue) {
+    for (const to of links[index]) {
+      if (--incoming[to] === 0) {
+        queue.push(to)
+      }
+    }
+  }
+
   if (queue.length !== views.length) {
     const visited = new Set(queue)
     const missing = incoming.findIndex((count, i) => i > 0 && count === 0 && !visited.has(i))
-    if (missing >= 0)
+    if (missing >= 0) {
       throw new Problem(
         "UNREACHABLE_VIEW",
         "No node opens this diagram",
         views[missing].prefix + "id",
       )
+    }
+
     const index = incoming.findIndex((count) => count > 0)
     throw new Problem(
       "DETAIL_CYCLE",
@@ -112,15 +153,19 @@ function checkLinks(views) {
 }
 
 export function checkTarget(view, target) {
-  if (target === undefined) return
+  if (target === undefined) {
+    return
+  }
+
   const ids = [...view.nodes, ...view.edges].map((item) => item.id)
-  if (!ids.includes(target))
+  if (!ids.includes(target)) {
     throw new Problem(
       "UNKNOWN_TARGET",
       "Unknown target " + JSON.stringify(target) + " in " + view.id + ".",
       "target",
       ids.slice(0, 10),
     )
+  }
 }
 
 export function describe({ project, source }, id, target) {
@@ -150,8 +195,10 @@ export function describe({ project, source }, id, target) {
 }
 
 export function inspect({ project, issues }, view, target) {
-  if (view === undefined && target === undefined)
+  if (view === undefined && target === undefined) {
     return { diagrams: 1 + project.details.length, issues }
+  }
+
   const diagram = findView(project, view)
   checkTarget(diagram, target)
   const edges =
@@ -170,13 +217,15 @@ export function inspect({ project, issues }, view, target) {
 export function findView(project, id = project.id) {
   const views = [project, ...(project.details ?? [])]
   const view = views.find((view) => view.id === id)
-  if (!view)
+  if (!view) {
     throw new Problem(
       "UNKNOWN_VIEW",
       "Unknown diagram " + JSON.stringify(id) + ".",
       "view",
       views.map((v) => v.id),
     )
+  }
+
   return view
 }
 

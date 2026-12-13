@@ -20,6 +20,7 @@ export function preview() {
       response.writeHead(302, { Location: "/relay/" }).end()
       return
     }
+
     const match = /^\/relay\/((?:[a-z-]+\/)?[a-z-]+\.(?:html|css|m?js|svg|zip))?$/.exec(path)
     const name = match && (match[1] || "index.html")
     const body = name && (await readFile(new URL(name, root)).catch(() => undefined))
@@ -27,6 +28,7 @@ export function preview() {
       response.writeHead(404).end("Not found")
       return
     }
+
     response.setHeader(
       "Content-Type",
       types[name.split(".").at(-1)] + (name.endsWith(".zip") ? "" : "; charset=utf-8"),
@@ -34,6 +36,7 @@ export function preview() {
     response.end(body)
   })
 }
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   preview().listen(8080, "127.0.0.1", () => console.log("http://127.0.0.1:8080/relay/"))
 }

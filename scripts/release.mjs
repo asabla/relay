@@ -15,13 +15,18 @@ for (const name of ["core", "renderer", "otlp", "cli"]) {
   const pkg = JSON.parse(readFileSync(join(dir, "package.json")))
   version ??= pkg.version
   assert.equal(pkg.version, version)
-  for (const [dep, v] of Object.entries(pkg.dependencies ?? {}))
-    if (dep.startsWith("@relay/")) assert.equal(v, version)
+  for (const [dep, v] of Object.entries(pkg.dependencies ?? {})) {
+    if (dep.startsWith("@relay/")) {
+      assert.equal(v, version)
+    }
+  }
+
   const [pack] = JSON.parse(
     npm(["pack", "--ignore-scripts", "--json", "--pack-destination", dist], dir),
   )
   archives.push(pack.filename)
 }
+
 const sandbox = mkdtempSync(join(tmpdir(), "relay-install-"))
 try {
   writeFileSync(join(sandbox, "package.json"), '{"private":true,"type":"module"}')
@@ -59,6 +64,7 @@ try {
 } finally {
   rmSync(sandbox, { recursive: true, force: true })
 }
+
 const sums = archives.map(
   (name) =>
     createHash("sha256")

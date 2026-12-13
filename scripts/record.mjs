@@ -19,9 +19,13 @@ try {
   for (const slow of [false, true, false]) {
     const id = await sendRequest(endpoint, slow)
     const snapshot = await (await fetch(endpoint + "/snapshot")).json()
-    if (!snapshot.spans.some((span) => span.traceId === id)) throw Error("Missing SDK trace")
+    if (!snapshot.spans.some((span) => span.traceId === id)) {
+      throw Error("Missing SDK trace")
+    }
+
     db.append(snapshot)
   }
+
   const history = await db.query({ from, to: Date.now() })
   const save = (file, data) =>
     writeFileSync(join(output, file), JSON.stringify(data, null, 2) + "\n")

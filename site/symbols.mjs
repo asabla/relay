@@ -30,9 +30,15 @@ function matches() {
     link.hidden =
       (category.value !== "" && category.value !== group) ||
       (query === "ai" ? group !== "AI" : !words.every((word) => search.get(link).includes(word)))
-    if (!link.hidden) visible.push(link)
+    if (!link.hidden) {
+      visible.push(link)
+    }
   }
-  for (const group of groups) group.hidden = !group.querySelector("a:not([hidden])")
+
+  for (const group of groups) {
+    group.hidden = !group.querySelector("a:not([hidden])")
+  }
+
   get("#matches").textContent = visible.length + " / " + items.length
   get("#no-results").hidden = visible.length !== 0
   return visible
@@ -40,7 +46,10 @@ function matches() {
 
 function hash(item, theme) {
   const params = new URLSearchParams({ symbol: item.dataset.symbol, theme })
-  if (category.value) params.set("group", category.value)
+  if (category.value) {
+    params.set("group", category.value)
+  }
+
   return "#" + params
 }
 
@@ -52,20 +61,27 @@ function preview(item, theme) {
       if (catalog.dataset.theme !== theme) {
         link.querySelector("img").src = "./symbols/" + link.dataset.symbol + "-" + theme + ".svg"
       }
+
       link.href = hash(link, theme)
     }
+
     catalog.dataset.theme = theme
     catalog.dataset.category = category.value
   }
+
   for (const button of themes) {
     button.setAttribute("aria-pressed", button.dataset.theme === theme)
     button.onclick = () => {
       const next = button.dataset.theme
-      if (next === theme) return
+      if (next === theme) {
+        return
+      }
+
       history.pushState(null, "", hash(item, next))
       preview(item, next)
     }
   }
+
   get("#symbols [aria-current]")?.removeAttribute("aria-current")
   item.setAttribute("aria-current", "true")
   get("#spec img").src = item.querySelector("img").src
@@ -81,16 +97,21 @@ function show() {
   const params = new URLSearchParams(location.hash.slice(1))
   const theme = params.get("theme") === "manual" ? "manual" : "mission-control"
   category.value = params.get("group") ?? ""
-  if (category.selectedIndex < 0) category.value = ""
+  if (category.selectedIndex < 0) {
+    category.value = ""
+  }
+
   const requested = items.find((el) => el.dataset.symbol === params.get("symbol"))
   if (requested && category.value && requested.parentElement.dataset.group !== category.value) {
     category.value = ""
   }
+
   let visible = matches()
   if (!visible.length || requested?.hidden) {
     filter.value = ""
     visible = matches()
   }
+
   preview(requested ?? visible[0], theme)
 }
 
@@ -111,26 +132,43 @@ function applyFilters() {
     get(".housing").scrollIntoView()
   }
 }
+
 // A category can end in a partial row, especially when search is active.
 function adjacentRow(visible, index, step) {
   const origin = visible[index]
   let i = index + step
-  while (visible[i]?.offsetTop === origin.offsetTop) i += step
+  while (visible[i]?.offsetTop === origin.offsetTop) {
+    i += step
+  }
+
   const next = visible[i]
-  if (!next) return origin
+  if (!next) {
+    return origin
+  }
+
   let nearest = next
   const distance = (item) => Math.abs(item.offsetLeft - origin.offsetLeft)
   while (visible[i]?.offsetTop === next.offsetTop) {
-    if (distance(visible[i]) < distance(nearest)) nearest = visible[i]
+    if (distance(visible[i]) < distance(nearest)) {
+      nearest = visible[i]
+    }
+
     i += step
   }
+
   return nearest
 }
 
 get("#symbols").onkeydown = (event) => {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+    return
+  }
+
   const link = event.target.closest("a")
-  if (!link) return
+  if (!link) {
+    return
+  }
+
   const visible = items.filter((item) => !item.hidden)
   const index = visible.indexOf(link)
   const move = {
@@ -141,7 +179,10 @@ get("#symbols").onkeydown = (event) => {
     Home: () => visible[0],
     End: () => visible.at(-1),
   }
-  if (!Object.hasOwn(move, event.key)) return
+  if (!Object.hasOwn(move, event.key)) {
+    return
+  }
+
   event.preventDefault()
   move[event.key]()?.focus()
 }
@@ -153,17 +194,25 @@ get("#reset").onclick = () => {
   applyFilters()
   filter.focus()
 }
+
 copy.onclick = async () => {
   const text = property.textContent
   try {
     await navigator.clipboard.writeText(text)
-    if (property.textContent !== text) return
+    if (property.textContent !== text) {
+      return
+    }
+
     copy.textContent = "Copied"
   } catch {
-    if (property.textContent !== text) return
+    if (property.textContent !== text) {
+      return
+    }
+
     window.getSelection().selectAllChildren(property)
     copy.textContent = "Selected"
   }
+
   clearTimeout(timer)
   timer = setTimeout(() => (copy.textContent = "Copy"), 2000)
 }

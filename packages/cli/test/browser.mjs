@@ -17,7 +17,9 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
   const errors = []
   page.on("pageerror", (error) => errors.push(error.message))
   page.on("request", (request) => {
-    if (!request.url().startsWith("file:")) errors.push(request.url())
+    if (!request.url().startsWith("file:")) {
+      errors.push(request.url())
+    }
   })
   const project = JSON.parse(
     readFileSync(new URL("../skill/assets/checkout.relay.json", import.meta.url), "utf8"),
@@ -184,6 +186,7 @@ test("offline map tools frame, share and export the complete dependency path", a
     await click(name)
     return readFileSync(await (await pending).path(), "utf8")
   }
+
   const svg = await save("Save highlighted SVG")
   assert.match(svg, /data-edge="edge-1" fill="#ff7942"/)
   assert.doesNotMatch(svg, /data-edge="edge-4" fill="#ff7942"/)

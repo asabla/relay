@@ -36,15 +36,21 @@ function setup(t, routes = [route]) {
   const store = createOtlpStore(routes, 1000)
   function send(signal, records, overrides = {}) {
     const resource = { attributes: attributes({ ...route.resource, ...overrides }) }
-    if (signal === "metrics")
+    if (signal === "metrics") {
       store.ingest(signal, {
         resourceMetrics: [{ resource, scopeMetrics: [{ metrics: records }] }],
       })
-    if (signal === "logs")
+    }
+
+    if (signal === "logs") {
       store.ingest(signal, { resourceLogs: [{ resource, scopeLogs: [{ logRecords: records }] }] })
-    if (signal === "traces")
+    }
+
+    if (signal === "traces") {
       store.ingest(signal, { resourceSpans: [{ resource, scopeSpans: [{ spans: records }] }] })
+    }
   }
+
   return { ...store, send }
 }
 
@@ -164,8 +170,10 @@ test("invalid configuration and malformed envelopes fail early", () => {
   )
   const store = createOtlpStore([route])
   assert.throws(() => store.ingest("events", {}), /Unknown OTLP signal/)
-  for (const payload of [null, 1, [], { resourceMetrics: {} }])
+  for (const payload of [null, 1, [], { resourceMetrics: {} }]) {
     assert.throws(() => store.ingest("metrics", payload), /Invalid/)
+  }
+
   store.ingest("traces", { extra: "unknown" })
   assert.deepEqual(store.snapshot(), { samples: [], spans: [] })
 })
@@ -216,6 +224,7 @@ test("monotonic rates respect delta intervals, replica identity and resets", (t)
       { "service.instance.id": replica },
     )
   }
+
   counter(-950, 4)
   counter(-900, 12, "b")
   assert.equal(snapshot().samples.length, 0)
@@ -250,6 +259,7 @@ test("histogram quantiles reject malformed buckets and unknown upper bounds", (t
       },
     ])
   }
+
   buckets([1, 2, 3])
   buckets([10, 80, 10])
   assert.deepEqual(snapshot().samples, [])
@@ -299,6 +309,7 @@ test("discover calls across trace exports without crossing environments", async 
       ],
     }
   }
+
   const child = trace("worker", span)
   const parent = { ...span, spanId: span.parentSpanId }
   assert.equal(discoverServices(child, trace("gateway", parent, "test")).edges.length, 0)

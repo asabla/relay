@@ -13,28 +13,38 @@ function lines(text: string, width: number) {
     let used = 0
     for (const word of paragraph.match(/\S+/gu) ?? []) {
       let length = 0
-      for (const char of word) length += advance(char)
+      for (const char of word) {
+        length += advance(char)
+      }
+
       if (line && used + 9 + length > width) {
         result.push(line)
         line = ""
         used = 0
       }
+
       if (line) {
         line += " "
         used += 9
       }
+
       for (const char of word) {
         if (used + advance(char) > width) {
           result.push(line)
           line = ""
           used = 0
         }
+
         line += char
         used += advance(char)
       }
     }
-    if (line) result.push(line)
+
+    if (line) {
+      result.push(line)
+    }
   }
+
   return result
 }
 
@@ -53,7 +63,10 @@ export function sheetIndex(
   direction: DependencyDirection | undefined,
 ) {
   const entries = notes ? diagram.nodes.filter((node) => node.description) : []
-  if (!entries.length && !direction) return { height: top, markup: "" }
+  if (!entries.length && !direction) {
+    return { height: top, markup: "" }
+  }
+
   const emphasis = color === themes.manual ? color.stripe : color.accent
   let y = top
   const parts: string[] = []
@@ -71,6 +84,7 @@ export function sheetIndex(
     </g>`)
     y += 42 + (caption.length - 1) * 18
   }
+
   if (entries.length) {
     const columns = Math.min(entries.length, Math.max(1, Math.floor(width / 480)))
     const stride = (width - 20) / columns
@@ -95,8 +109,10 @@ export function sheetIndex(
       })
       y += rowHeight
     }
+
     y += 4
   }
+
   return {
     height: y,
     markup: `<g font-family="monospace" font-size="13" fill="${color.text}">

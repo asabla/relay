@@ -19,6 +19,7 @@ export function textWidth(text: string, size: number): number {
   for (const char of text) {
     width += /[ -~]/.test(char) && !/[MW@%]/.test(char) ? 0.75 : 1.1
   }
+
   return Math.ceil(width * size)
 }
 
@@ -34,6 +35,7 @@ export function layout(diagram: Diagram) {
     if (cells.has(key)) {
       throw new DiagramError(diagram.id, `nodes[${index}].at`, `cell occupied by ${cells.get(key)}`)
     }
+
     cells.set(key, id)
     lastCol = Math.max(lastCol, col)
     lastRow = Math.max(lastRow, row)
@@ -45,7 +47,9 @@ export function layout(diagram: Diagram) {
     )
   })
   for (const { label } of diagram.edges) {
-    if (label) labelWidth = Math.max(labelWidth, textWidth(label, 12))
+    if (label) {
+      labelWidth = Math.max(labelWidth, textWidth(label, 12))
+    }
   }
 
   // Empty tracks between cells let connectors bypass intermediate nodes.
@@ -86,12 +90,14 @@ export function layout(diagram: Diagram) {
     siblings.push(edge)
     parallel.set(pair, siblings)
   }
+
   for (const siblings of parallel.values()) {
     const spacing = Math.min(24, 48 / siblings.length)
     siblings.forEach((edge, index) => {
       offsets.set(edge.id, (index - (siblings.length - 1) / 2) * spacing)
     })
   }
+
   // Reserve only the part of a track used by a bend. Disjoint paths can reuse it.
   function lanes() {
     const tracks = new Map<number, Array<[number, number]>>()
@@ -110,6 +116,7 @@ export function layout(diagram: Diagram) {
       return free
     }
   }
+
   const horizontal = lanes(),
     vertical = lanes()
   const routes = diagram.edges.map((edge) => {
@@ -124,14 +131,20 @@ export function layout(diagram: Diagram) {
     for (const { id, zone } of [...diagram.nodes].sort(
       (a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0],
     )) {
-      if (!zone) continue
+      if (!zone) {
+        continue
+      }
+
       const [x, y] = centers.get(id)!
       const last = bands.at(-1)
-      if (last && last.zone === zone && last.y === y && last.x + last.width === x - halfStep)
+      if (last && last.zone === zone && last.y === y && last.x + last.width === x - halfStep) {
         last.width += 2 * halfStep
-      else bands.push({ zone, x: x - halfStep, y, width: 2 * halfStep })
+      } else {
+        bands.push({ zone, x: x - halfStep, y, width: 2 * halfStep })
+      }
     }
   }
+
   return { width, height, centers, routes, halfWidth, bands }
 }
 
@@ -172,6 +185,7 @@ function route(
         ]
       }
     }
+
     return [
       [x + offset, y + (dy > 0 ? bottom : -top)],
       [x + offset, toY + (dy > 0 ? -top : bottom)],
@@ -183,9 +197,14 @@ function route(
   if (!dy) {
     let blocked = false
     for (const [cx, cy] of centers.values()) {
-      if (cy === y && (cx - x) * (cx - toX) < 0) blocked = true
+      if (cy === y && (cx - x) * (cx - toX) < 0) {
+        blocked = true
+      }
     }
-    if (!blocked) return [start, end]
+
+    if (!blocked) {
+      return [start, end]
+    }
   }
 
   const exit = x + dx * halfStep,

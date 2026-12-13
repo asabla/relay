@@ -58,35 +58,51 @@ export function createTelemetry(
     const fail = (field: keyof Binding, reason: string) => {
       throw new DiagramError(diagram.id, `bindings[${i}].${field}`, reason)
     }
+
     const { target, key, unit, warningBelow, warningAbove, staleAfterMs } = binding
-    if (!targets.has(target)) fail("target", "expected a node or edge ID")
+    if (!targets.has(target)) {
+      fail("target", "expected a node or edge ID")
+    }
+
     for (const field of ["key", "label", "unit"] as const) {
       if (typeof binding[field] !== "string" || !binding[field].trim()) {
         fail(field, "expected a non-blank string")
       }
     }
+
     if (warningBelow !== undefined && !Number.isFinite(warningBelow)) {
       fail("warningBelow", "expected a finite number")
     }
+
     if (warningAbove !== undefined && !Number.isFinite(warningAbove)) {
       fail("warningAbove", "expected a finite number")
     }
+
     if (warningBelow !== undefined && warningAbove !== undefined && warningBelow > warningAbove) {
       fail("warningBelow", "must not exceed warningAbove")
     }
+
     if (
       binding.scaleMax !== undefined &&
       (!Number.isFinite(binding.scaleMax) || binding.scaleMax <= 0)
-    )
+    ) {
       fail("scaleMax", "expected a positive finite number")
+    }
+
     if (!Number.isSafeInteger(staleAfterMs) || staleAfterMs <= 0) {
       fail("staleAfterMs", "expected a positive integer in milliseconds")
     }
 
     const channel: Channel = channels.get(key) ?? { unit, readings: [] }
-    if (channel.unit !== unit) fail("unit", "inconsistent units for the same key")
+    if (channel.unit !== unit) {
+      fail("unit", "inconsistent units for the same key")
+    }
+
     const group = byTarget.get(target) ?? []
-    if (group.some((r) => r.binding.key === key)) fail("key", "duplicate key for this target")
+    if (group.some((r) => r.binding.key === key)) {
+      fail("key", "duplicate key for this target")
+    }
+
     const reading: Reading = { binding, state: "unknown" }
     group.push(reading)
     byTarget.set(target, group)
@@ -118,14 +134,21 @@ export function createTelemetry(
         reading.state = state
         reading.ageSeconds = ageSeconds
         changed(reading)
-      } else if (fresh) refreshed?.(reading)
+      } else if (fresh) {
+        refreshed?.(reading)
+      }
+
       delay = Math.min(delay, stale ? 1000 - (age % 1000) : staleAfterMs - age)
     }
+
     channel.timer = setTimeout(() => refresh(channel, observedAt, value), delay)
   }
 
   function update(sample: Sample): boolean {
-    if (stopped || !sample) return false
+    if (stopped || !sample) {
+      return false
+    }
+
     const { key, unit, value, observedAt } = sample
     const channel = channels.get(key)
     if (
@@ -136,8 +159,9 @@ export function createTelemetry(
       observedAt < 0 ||
       observedAt > Date.now() ||
       observedAt <= (channel.observedAt ?? -1)
-    )
+    ) {
       return false
+    }
 
     clearTimeout(channel.timer)
     channel.observedAt = observedAt
@@ -147,7 +171,9 @@ export function createTelemetry(
 
   function stop() {
     stopped = true
-    for (const channel of channels.values()) clearTimeout(channel.timer)
+    for (const channel of channels.values()) {
+      clearTimeout(channel.timer)
+    }
   }
 
   return { byTarget, update, stop }
