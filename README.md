@@ -1,12 +1,20 @@
 # Relay
 
-Draw a service, a distributed system or an OpenTelemetry pipeline. Keep one editable JSON project and export it as a static SVG for documentation or an offline HTML map with service drill-down.
+Relay is a TypeScript framework for drawing synoptic diagrams. A diagram shows how data flows between components in one service or across a distributed system.
 
-[Explore a map](https://asabla.github.io/relay/) · [Replay a failure](https://asabla.github.io/relay/simulation.html) · [Browse 300 symbols](https://asabla.github.io/relay/symbols.html) · [View sample SVGs](https://asabla.github.io/relay/exports.html)
+Export the same project as an interactive HTML map for offline use and an SVG for documentation. In a TypeScript application, connect the map to OpenTelemetry data to inspect metrics, spans, and logs as you follow a request.
+
+[Create your first map](#create-your-first-map) · [Use TypeScript](docs/typescript.md) · [Explore the ground station](https://asabla.github.io/relay/) · [Replay a failure](https://asabla.github.io/relay/simulation.html)
+
+[![Ground station map. The gateway sends frames to the decoder and archive. Status events travel through the event bus to the monitor.](https://asabla.github.io/relay/svg/ground-station-mission-control.svg)](https://asabla.github.io/relay/)
 
 ## Create your first map
 
-Use Node.js 24 and npm. Relay is available from source. The npm packages are unpublished.
+Trace the path from a web browser to the checkout database. You do not need a telemetry source.
+
+### Build Relay
+
+You need Git, Node.js 24, and npm. Build Relay from source because the packages are not published on npm.
 
 ```sh
 git clone https://github.com/asabla/relay.git
@@ -15,59 +23,79 @@ npm ci
 npm run build
 ```
 
-Run these commands from the repository root.
+### Find the database
+
+Create a project from the microservices template. Then list its components and connections.
 
 ```sh
-npm run relay -- init --template microservices
-npm run relay -- render architecture.relay.json -o architecture.html
+npm run relay -- init --template microservices -o shop.relay.json
+npm run relay -- describe shop.relay.json
 ```
 
-Open `architecture.html` in a browser. Search for `ORD` and press Enter to inspect **Order service**. Open **3 connections** to find the database and broker. Select **Open detail** to see how a request moves through the validator and transaction worker. Select **Checkout platform** to return.
+Look for `ORD → DB` in the output. This SQL connection links **Order service** to **PostgreSQL**.
 
-### Modify the map and export an image
+### Rename the database on the map
 
-Find the database ID. Use it to change the label in a new project. The SQL connection still points to the same component.
+Change the label to **Orders DB**. Keep the ID `DB` so the SQL connection stays intact.
 
 ```sh
-npm run relay -- describe architecture.relay.json
-npm run relay -- edit architecture.relay.json update --id DB --label "Orders DB" -o orders.relay.json
+npm run relay -- edit shop.relay.json update --id DB --label "Orders DB" -o orders.relay.json
 npm run relay -- validate orders.relay.json
-npm run relay -- render orders.relay.json -o architecture.html --force
+```
+
+Relay reports `Valid project. 2 diagrams, 0 warnings.` The project contains the checkout overview and a detail view of **Order service**.
+
+### Follow an order
+
+Export an interactive HTML map and a static SVG from the edited project.
+
+```sh
+npm run relay -- render orders.relay.json -o architecture.html
 npm run relay -- render orders.relay.json -o architecture.svg --theme manual
 ```
 
-Refresh the HTML file to see **Orders DB**. The SVG contains the overview. Embed it with `![Checkout platform](architecture.svg)` in Markdown. Keep `orders.relay.json` for later edits. To export a single service, add `--view order-internals` to the render command. To highlight its validator, also add `--target VAL`. Use `--force` only when replacing an existing export.
+1. Open `architecture.html` in a browser.
+2. Select **Order service** to see how **Validator** passes an order to **Transaction**.
+3. Select **Checkout platform** to return to the overview.
+4. Select **Orders DB**.
+5. Open **Map tools**.
+6. Choose **Upstream**.
 
-For a new project, run `npm run relay -- init --interactive` and choose a different file name. Use [the CLI guide](packages/cli) for templates, editor completion and troubleshooting.
+The map highlights the path from **Browser** through **Gateway** and **Order service** to **Orders DB**.
 
-## Explore an existing system
+Use `architecture.svg` for a static overview on a light background. Keep `orders.relay.json` for future edits.
 
-After the build, create a map of the packages in this checkout.
+## Guides
+
+- [Build a diagram in TypeScript](docs/typescript.md) or [embed an interactive map](docs/exploration.md#embed-the-explorer).
+- [Run the CLI in another repository](packages/cli/README.md#run-in-another-repository) or [edit a diagram](packages/cli/README.md#edit-a-diagram).
+- [Map an existing system from npm manifests, Compose JSON, or traces](packages/cli/README.md#discover-a-system).
+- [Follow an OpenTelemetry request](docs/examples.md#follow-an-opentelemetry-request) or [replay a recording](docs/exploration.md).
+- [Install the agent skill](packages/cli/README.md#install-in-a-harness) or [connect an MCP client](packages/cli/README.md#connect-an-mcp-client).
+
+## Reference
+
+- [CLI commands](packages/cli/README.md#command-reference)
+- [Diagram model and validation](packages/core/README.md)
+- [SVG renderer and browser API](packages/renderer/README.md)
+- [OpenTelemetry adapter](packages/otlp/README.md)
+- [Symbol catalog](https://asabla.github.io/relay/symbols.html) and [SVG examples](https://asabla.github.io/relay/exports.html)
+
+## What does a connection mean?
+
+The source of the map determines what each arrow means. In a map built from npm manifests, an arrow shows a declared dependency. In a map built from traces, it shows a recorded call between services. If a span is missing, the map can omit the call.
+
+See [how telemetry reaches the diagram](docs/design.md#how-data-reaches-the-diagram).
+
+## Help and contributions
+
+Check the [troubleshooting guide](packages/cli/README.md#troubleshooting). When you [report a problem](https://github.com/asabla/relay/issues), include the command, the expected result, and the actual result. Remove sensitive data from examples.
+
+[Emil Söderling](https://github.com/asabla) maintains Relay. Read the [contribution guidelines](AGENTS.md) before you open a pull request.
+
+Run `npm test` to check the packages. For browser tests, install Chromium with `npx playwright-core install chromium` or set `CHROMIUM_PATH` to an existing Chromium executable.
 
 ```sh
-node packages/cli/dist/relay.mjs discover . -o packages.relay.json
-node packages/cli/dist/relay.mjs render packages.relay.json -o packages.html
+npm run test:browser
+npm run test:pages
 ```
-
-Open `packages.html`, search for a package and choose **Map tools** then **Downstream** to see its dependencies. Use a trace export to map observed service calls. See [discovery](packages/cli#discover-a-system) for supported inputs.
-
-Run `npm run preview:pages` and open [Flight lab](http://127.0.0.1:8080/relay/lab.html). Select **insert** to inspect the slow database call. [Record your own example, embed an explorer or prepare local packages](docs/exploration.md).
-
-## Choose a workflow
-
-| Goal | Start here |
-| --- | --- |
-| Build a diagram one component at a time | [Edit a diagram](packages/cli#edit-a-diagram) |
-| Give a harness tools to inspect and edit diagrams | [Connect an MCP client](packages/cli#connect-an-mcp-client) |
-| Draw a diagram in another repository | [Use the standalone CLI](packages/cli#run-in-another-repository) |
-| Ask an agent to map a codebase | [Install the agent skill](packages/cli#install-in-a-harness) |
-| Write an SVG from TypeScript | [Run the SDK example](docs/typescript.md) |
-| Embed an interactive map in an application | [Mount a browser view](packages/renderer#mount-a-browser-view) |
-| Follow a request through metrics, spans and logs | [Run the OpenTelemetry demo](docs/examples.md#follow-an-opentelemetry-request) |
-| Use an existing telemetry source | [Map OTLP signals](packages/otlp) |
-
-## Develop Relay
-
-Run `npm test` to build the workspaces and check the SDK and CLI. For browser tests, install Chromium with `npx playwright-core install chromium` or set `CHROMIUM_PATH`. Run `npm run test:browser` and `npm run test:pages`.
-
-[Local examples](docs/examples.md) · [Model](packages/core) · [Renderer](packages/renderer) · [Preview and publish the site](site) · [Design](docs/design.md) · [Original prototype](docs/ground-station.html)
