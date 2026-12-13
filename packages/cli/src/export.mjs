@@ -1,5 +1,5 @@
 import { renderSvg } from "@relay/renderer"
-import { findView, checkTarget } from "./project.mjs"
+import { findView, checkTarget, Problem } from "./project.mjs"
 
 // Keep only the reachable diagrams so a scoped HTML export cannot expose its siblings.
 function subtree(project, view) {
@@ -31,8 +31,23 @@ noscript svg{display:block;width:100%;height:auto}
 export function render(
   { project, issues },
   format,
-  { view: id, target, theme = project.theme } = {},
+  { view: id, target, theme = project.theme, direction, notes } = {},
 ) {
+  if (format !== "svg" && (notes || direction !== undefined))
+    throw new Problem(
+      "ARGUMENT",
+      "Use notes and direction only with SVG.",
+      notes ? "notes" : "direction",
+    )
+  if (direction !== undefined) {
+    if (!["upstream", "downstream"].includes(direction))
+      throw new Problem("ARGUMENT", "Choose upstream or downstream.", "direction", [
+        "upstream",
+        "downstream",
+      ])
+    if (!target)
+      throw new Problem("REQUIRED", "Supply a target for the dependency direction.", "target")
+  }
   const view = findView(project, id)
   checkTarget(view, target)
   const output = format === "html" ? subtree(project, view) : view
@@ -40,7 +55,9 @@ export function render(
   if (format === "html") for (const detail of output.details) included.add(detail.id)
   return {
     content:
-      format === "html" ? html({ ...output, theme }, target) : renderSvg(view, { theme, target }),
+      format === "html"
+        ? html({ ...output, theme }, target)
+        : renderSvg(view, { theme, target, direction, notes }),
     issues: issues.filter((issue) => included.has(issue.diagram)),
   }
 }

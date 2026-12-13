@@ -93,6 +93,7 @@ const modules = {
     "telemetry",
     "themes",
     "svg",
+    "sheet",
     "symbols",
     "network",
     "hardware",

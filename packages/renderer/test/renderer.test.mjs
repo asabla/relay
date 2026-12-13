@@ -286,3 +286,59 @@ test("SVG highlights exactly the selected neighbors in both themes", () => {
     assert.doesNotMatch(renderSvg(d, { theme }), /Highlighted/)
   }
 })
+
+test("directional drawings follow cycles and stop at unrelated branches", () => {
+  const d = diagram(
+    [
+      [0, 0],
+      [1, 0],
+      [2, 0],
+      [1, 1],
+    ],
+    [
+      [0, 1],
+      [1, 2],
+      [1, 0],
+      [1, 3],
+    ],
+  )
+  const highlighted = (options) =>
+    [...renderSvg(d, options).matchAll(/data-edge="(e\d+)" fill="#ff7942"/g)]
+      .map((m) => m[1])
+      .sort()
+  assert.deepEqual(highlighted({ target: "2" }), ["e1"])
+  assert.deepEqual(highlighted({ target: "2", direction: "upstream" }), ["e0", "e1", "e2"])
+  assert.deepEqual(highlighted({ target: "e1", direction: "upstream" }), ["e0", "e1", "e2"])
+  assert.deepEqual(highlighted({ target: "e1", direction: "downstream" }), ["e1"])
+  assert.deepEqual(highlighted({ target: "0", direction: "downstream" }), ["e0", "e1", "e2", "e3"])
+  assert.throws(() => renderSvg(d, { direction: "upstream" }), /requires a target/)
+  assert.throws(() => renderSvg(d, { target: "0", direction: "both" }), /upstream or downstream/)
+  assert.throws(
+    () => renderSvg(d, { target: "missing", direction: "downstream" }),
+    /Unknown target/,
+  )
+})
+
+test("a drawing with notes keeps the diagram in place and preserves long and escaped text", () => {
+  const d = diagram([[0, 0]])
+  assert.equal(renderSvg(d, { notes: true }), renderSvg(d))
+  const token = "𝛼".repeat(75)
+  const node = {
+    ...d.nodes[0],
+    id: "A&B",
+    label: "<Port>",
+    description: "Input & output\n" + token,
+  }
+  const input = { ...d, nodes: [node] }
+  const plain = renderSvg(input)
+  const svg = renderSvg(input, { target: node.id, direction: "upstream", notes: true })
+  assert.equal(
+    svg.match(/data-node=".*?transform="[^"]+"/)[0],
+    plain.match(/data-node=".*?transform="[^"]+"/)[0],
+  )
+  assert.match(svg, /data-direction="upstream"[^]*A&amp;B · &lt;Port&gt;/)
+  const notes = svg.split('data-note="A&amp;B"')[1]
+  assert.match(notes, />Input &amp; output<\/text>/)
+  assert.equal([...notes.matchAll(/>(𝛼+)<\/text>/gu)].map((m) => m[1]).join(""), token)
+  assert.doesNotMatch(svg, /<Port>|�/)
+})

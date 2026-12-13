@@ -229,3 +229,31 @@ test("host-scoped discovery and transactional batches", (t) => {
   assert.equal(undo.revision, 3)
   assert.equal(original.nodes.length, 2)
 })
+
+test("relay_export uses the dependency query direction for annotated drawings", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "relay-export-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const options = {
+    name: "storage",
+    target: "DB",
+    format: "svg",
+    notes: true,
+    direction: "upstream",
+  }
+  const [updated, saved, ...invalid] = session(
+    [example, "--output-dir", dir],
+    ["update", { id: "DB", description: "Order records" }],
+    ["export", options],
+    ["export", { ...options, direction: "both" }],
+    ["export", { ...options, notes: "true" }],
+    ["export", { ...options, format: "html" }],
+    ["export", { ...options, format: "json" }],
+  )
+  assert.equal(updated.error, undefined)
+  assert.equal(saved.error, undefined)
+  for (const result of invalid) assert.ok(result.error)
+  const svg = readFileSync(join(dir, "storage.svg"), "utf8")
+  assert.match(svg, /data-note="DB"[^]*>Order records</)
+  assert.match(svg, /data-edge="edge-1" fill="#ff7942"/)
+  assert.doesNotMatch(svg, /data-edge="edge-4" fill="#ff7942"/)
+})

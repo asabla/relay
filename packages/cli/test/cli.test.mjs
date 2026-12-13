@@ -472,3 +472,45 @@ test("discover reads manifests and trace exports without copying payloads", (t) 
   assert.doesNotMatch(output, /private operation/)
   assert.equal(JSON.parse(output).nodes[0].id, "checkout")
 })
+
+test("the telemetry template exports the same annotated log path as the SDK", (t) => {
+  const dir = temp(t)
+  const file = "pipeline.relay.json"
+  run(["init", "--template", "telemetry", "-o", file], "", 0, dir)
+  const project = JSON.parse(run(["layout", file], "", 0, dir))
+  run(
+    [
+      "render",
+      file,
+      "--target",
+      "LOG",
+      "--direction",
+      "upstream",
+      "--notes",
+      "--theme",
+      "manual",
+      "-o",
+      "logs.svg",
+    ],
+    "",
+    0,
+    dir,
+  )
+  const svg = readFileSync(join(dir, "logs.svg"), "utf8")
+  assert.equal(
+    svg.trimEnd(),
+    renderSvg(project, { target: "LOG", direction: "upstream", notes: true, theme: "manual" }),
+  )
+  assert.match(svg, /data-edge="export" fill="#bc4016"/)
+  assert.match(svg, /data-note="LOG"[^]*trace and span ID/)
+  assert.match(run(["render", "--help"]), /--direction upstream\|downstream.*--notes/)
+  for (const [args, path] of [
+    [["--direction", "upstream"], "target"],
+    [["--target", "DB", "--direction", "right"], "direction"],
+    [["--format", "html", "--direction", "upstream", "--target", "DB"], "direction"],
+    [["--format", "html", "--notes"], "notes"],
+  ]) {
+    const error = JSON.parse(run(["render", "-", ...args, "--json"], fixture, 1)).errors[0]
+    assert.equal(error.path, path)
+  }
+})

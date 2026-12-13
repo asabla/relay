@@ -15,12 +15,12 @@ export function neighborhood(diagram: Diagram, target: string) {
   return { nodes, edges }
 }
 
+export type DependencyDirection = "upstream" | "downstream"
+
 /** Follow all reachable senders or receivers, including cycles, exactly once. */
-export function dependencies(
-  diagram: Diagram,
-  target: string,
-  direction: "upstream" | "downstream",
-) {
+export function dependencies(diagram: Diagram, target: string, direction: DependencyDirection) {
+  if (direction !== "upstream" && direction !== "downstream")
+    throw new RangeError("Expected upstream or downstream")
   const upstream = direction === "upstream"
   const edge = diagram.edges.find((e) => e.id === target)
   const queue = new Set([edge ? (upstream ? edge.from : edge.to) : target])

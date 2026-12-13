@@ -14,7 +14,7 @@ The recorder starts a loopback receiver, sends three requests with the OpenTelem
 2. Use **Load history** to select `station.history.json` from the same directory. The browser reads the two files locally. Each file can contain up to 5 MB.
 3. Expand **Latest request** and select the second trace ID under **Request**. Select **decode.worker_b** in the waterfall. Relay opens the decoder and selects Worker B. Check its warning and compare the width of the two worker spans.
 4. Drag the playback control to the start. Only completed spans and available readings appear. Select **Play** to advance. The request selector keeps the chosen trace in view. **Latest request** follows the latest completed span.
-5. Open **Project** and select **Drawing with notes** to download the current view. **Save project** saves the editable diagram. Store the recording separately. Check the log text before you share a recording.
+5. Open **Map tools** and choose **Save SVG** to download the current view. Use **Project** → **Save project** to keep the editable diagram. Store the recording separately. Check the log text before you share a recording.
 
 Choose **Trend**, **Dial** or **Level** beside the signal to change how the reading appears. Use **Edit** to change the selected component. Press Escape in either panel to close it.
 
@@ -24,9 +24,16 @@ The built-in demo repeats until paused. An imported recording stops at the last 
 
 ## Navigate an offline export
 
-Open a CLI HTML export. Search all reachable views by label, ID, zone or connection. An exact ID takes priority. Use the up and down arrows to review results and Enter to select one. Use the connection count below the map to follow a link, then choose an endpoint. Select a component, open **Map tools** and choose **Upstream** for callers or **Downstream** for dependencies. The arrows in **Map tools** return to earlier and later selections. Press Escape within the tools to close them. **Link to view** selects an address that restores the view and selection. The recipient needs access to the same HTML file. A local file address works only on a machine with that path.
+Open a CLI HTML export. Search all views by label, ID, zone or connection. An exact ID takes priority. Use the up and down arrows to review results and Enter to select one. Use the connection count below the map to follow a link, then choose an endpoint.
 
-Drag the grid to pan. Open **Map tools** and click the minimap to move to another region. Pinch or use Alt and the mouse wheel to zoom. With the viewport focused, use + and - to zoom and 0 for an overview. **Fit selection** centers the selected item.
+To trace a signal in the [telemetry example](../packages/cli#run-in-another-repository), select **Logs** and open **Map tools**.
+
+1. Choose **Upstream**. The map highlights Application → Collector → Logs. Choose **Downstream** to see where the logs go next.
+2. Select **Fit selection** to frame the highlighted path. **Overview** shows the whole map. The history arrows restore each selection and its direction.
+3. Choose **Save highlighted SVG** to preserve the path or **Save SVG** for the full map without highlights. If components have descriptions, select **Include notes** to print them below the map.
+4. Choose **Link to view** and copy the address. It restores the diagram, selection and direction. The recipient needs access to the same HTML file. A local file address works only on a machine with that path.
+
+Press Escape inside **Map tools** to close the panel. Drag the grid to pan or click the minimap to move to another region. With the viewport focused, use + and - to zoom and 0 for an overview. You can also pinch or use Alt and the mouse wheel to zoom.
 
 ## Arrange and print a map
 
@@ -46,7 +53,7 @@ const input = {
 }
 const diagram = arrangeDiagram(input)
 const upstream = dependencies(diagram, "PAY", "upstream")
-const drawing = renderSvg(diagram, { theme: "manual", notes: true })
+const drawing = renderSvg(diagram, { target: "PAY", direction: "upstream", theme: "manual", notes: true })
 const instrument = renderInstrument({
   kind: "dial", label: "LATENCY", values: [38, 42, 218],
   unit: "ms", min: 0, max: 500, warningAbove: 200

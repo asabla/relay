@@ -129,10 +129,16 @@ export function session(source, outputDir, workspace) {
         name: { ...text, pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$" },
         format: { type: "string", enum: ["json", "svg", "html"] },
         theme: { type: "string", enum: ["manual", "mission-control"] },
+        notes: { type: "boolean", description: "Print component descriptions below the SVG." },
+        direction: {
+          type: "string",
+          enum: ["upstream", "downstream"],
+          description: "Follow all dependencies of target in an SVG. Requires target.",
+        },
         ...fields(["view", "target"]),
         revision: guard,
       },
-      ({ name, format, view, theme, target, revision: expected }) => {
+      ({ name, format, view, theme, target, notes, direction, revision: expected }) => {
         check(expected)
         if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(name))
           throw new Problem(
@@ -140,14 +146,14 @@ export function session(source, outputDir, workspace) {
             "Use a simple filename stem without a path or extension.",
             "name",
           )
-        if (format === "json" && (theme || view || target))
-          throw new Problem("ARGUMENT", "Use view, target or theme only with SVG and HTML.")
+        if (format === "json" && (theme || view || target || direction || notes))
+          throw new Problem("ARGUMENT", "JSON saves the complete project. Remove drawing options.")
         const file = name + (format === "json" ? ".relay.json" : "." + format)
         const state = opened()
         const { content, issues } =
           format === "json"
             ? { content: JSON.stringify(state.source, null, 2), issues: state.issues }
-            : render(state, format, { view, theme, target })
+            : render(state, format, { view, theme, target, direction, notes })
         try {
           save(join(outputDir, file), content)
         } catch (error) {

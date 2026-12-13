@@ -134,9 +134,9 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   const fit = doc.createElement("button")
   const save = doc.createElement("button")
   let observer: ResizeObserver | undefined
-  function download(target?: string) {
+  function download(target?: string, options: SvgOptions = {}) {
     const link = doc.createElement("a")
-    const svg = display.exportSvg(target === undefined ? {} : { target })
+    const svg = display.exportSvg(target === undefined ? options : { ...options, target })
     const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }))
     const name = target === undefined ? active.diagram.id : active.diagram.id + "-" + target
     link.href = url

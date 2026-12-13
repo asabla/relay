@@ -75,7 +75,7 @@ test("instruments and drawings are portable and reject active content", async ()
   assert.equal(dependencies(diagram, "N5", "upstream").nodes.length, 2)
   const svg = renderSvg(diagram, { glyphs: { server: { outline: "M-30 0H30" } }, notes: true })
   assert.match(svg, /M-30 0H30/)
-  assert.match(svg, /N0  \/  &lt;hello&gt;/)
+  assert.match(svg, /data-note="N0"[\s\S]*&lt;hello&gt;/)
   assert.throws(() => renderSvg(diagram, { glyphs: { server: { outline: '" onload="alert(1)' } } }))
 })
 test("intersecting column bends use separate vertical lanes", () => {

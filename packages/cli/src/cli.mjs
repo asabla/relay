@@ -18,6 +18,7 @@ const options = {
   zone: { type: "string" },
   via: { type: "string" },
   target: { type: "string" },
+  notes: { type: "boolean" },
   "output-dir": { type: "string" },
   direction: { type: "string" },
   at: { type: "string" },

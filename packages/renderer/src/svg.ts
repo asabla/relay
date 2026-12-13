@@ -1,6 +1,7 @@
 import { xml } from "./xml.js"
 import { glyph, type Glyph } from "./panel.js"
-import { neighborhood } from "./focus.js"
+import { sheetIndex } from "./sheet.js"
+import { dependencies, neighborhood, type DependencyDirection } from "./focus.js"
 import { defineDiagram, type Diagram, type DiagramNode } from "@relay/core"
 import { layout, textWidth, type Point, type Route } from "./layout.js"
 import { placeLabels } from "./labels.js"
@@ -18,6 +19,8 @@ export interface RenderOptions {
 export interface SvgOptions extends RenderOptions {
   /** Emphasize one component or connection and its direct relationships. */
   readonly target?: string
+  /** Follow the target’s upstream or downstream connections through the current view. */
+  readonly direction?: DependencyDirection
   /** Print descriptions in a keyed technical notes block. */
   readonly notes?: boolean
 }
@@ -110,11 +113,8 @@ function grid(width: number, height: number, color: Palette) {
 }
 
 /** Produce a self-contained SVG without accessing the DOM or a telemetry source. */
-export function renderSvg(
-  input: Diagram,
-  { theme = "mission-control", target, glyphs, notes }: SvgOptions = {},
-): string {
-  return draw(defineDiagram(input), theme, undefined, target, glyphs, notes)
+export function renderSvg(input: Diagram, options: SvgOptions = {}): string {
+  return draw(defineDiagram(input), options)
 }
 
 export function diagramCounts(diagram: Diagram) {
@@ -144,13 +144,17 @@ function titleBlock(diagram: Diagram, width: number, color: Palette) {
 // Reserve space for live edge readings before placing any components.
 export function draw(
   diagram: Diagram,
-  theme: Theme,
+  { theme = "mission-control", target, glyphs, notes = false, direction }: SvgOptions,
   live?: ReadonlySet<string>,
-  target?: string,
-  glyphs?: RenderOptions["glyphs"],
-  notes = false,
 ): string {
-  const focused = target === undefined ? undefined : neighborhood(diagram, target)
+  if (direction !== undefined && target === undefined)
+    throw new RangeError("A dependency direction requires a target")
+  const focused =
+    target === undefined
+      ? undefined
+      : direction === undefined
+        ? neighborhood(diagram, target)
+        : dependencies(diagram, target, direction)
   const marked = new Set(focused ? [...focused.nodes, ...focused.edges].map((item) => item.id) : [])
   const color = palette(theme)
   const { width, height, centers, routes, halfWidth, bands } = layout(diagram)
@@ -159,22 +163,21 @@ export function draw(
   if (focused) routes.sort((a, b) => Number(marked.has(a.edge.id)) - Number(marked.has(b.edge.id)))
   // Mounted views put the title in the fixed path bar, outside the scrolling SVG.
   const offset = live ? 56 : 0
-  const footnotes = notes
-    ? diagram.nodes.flatMap((n) => {
-        if (!n.description) return []
-        const chars = [...(n.id + "  /  " + n.description)]
-        const perLine = Math.floor((width - 52) / 14)
-        const lines = []
-        for (let i = 0; i < chars.length; i += perLine)
-          lines.push(chars.slice(i, i + perLine).join(""))
-        return lines
-      })
-    : []
-  const sheetHeight = height + (footnotes.length ? 32 + 20 * footnotes.length : 0)
+  const { height: sheetHeight, markup } = sheetIndex(
+    diagram,
+    width,
+    height,
+    color,
+    notes,
+    target,
+    direction,
+  )
   const title = xml(diagram.title)
   const id = xml(diagram.id)
   const description = [
-    ...(target === undefined ? [] : ["Highlighted " + target]),
+    ...(target === undefined
+      ? []
+      : ["Highlighted " + target + (direction ? " · " + direction : "")]),
     ...diagram.nodes.map((n) => `${n.id}: ${n.label}${n.description ? " — " + n.description : ""}`),
     ...diagram.edges.map((e) => `${e.from} → ${e.to}${e.label ? " (" + e.label + ")" : ""}`),
   ].join(". ")
@@ -197,6 +200,6 @@ export function draw(
     ${diagram.nodes.map((n) => nodeMarkup(n, centers.get(n.id)!, color, marked.has(n.id), n.id === target, glyphs && Object.hasOwn(glyphs, n.symbol) ? glyph(glyphs[n.symbol]!, theme) : undefined)).join("\n    ")}
     ${labels.map(({ x, y, text, id }) => `<text${live ? ` data-edge-label="${xml(id)}"` : ""} x="${x}" y="${y}" font-size="12" font-family="monospace" fill="${color.muted}" stroke="${color.background}" stroke-width="5" paint-order="stroke">${xml(text)}</text>`).join("\n    ")}
   </g>
-  ${footnotes.length ? `<g font-family="monospace" font-size="12" fill="${color.text}"><rect y="${height}" width="100%" height="${sheetHeight - height}" fill="${color.header}"/>${footnotes.map((line, i) => `<text x="24" y="${height + 24 + i * 20}">${xml(line)}</text>`).join("")}</g>` : ""}
+  ${markup}
 </svg>`
 }

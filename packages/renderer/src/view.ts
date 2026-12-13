@@ -70,7 +70,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
   const viewport = doc.createElement("div")
   viewport.style.overflowX = "auto"
   const live = new Set(telemetry.byTarget.keys())
-  viewport.innerHTML = draw(diagram, theme, live, undefined, options.glyphs)
+  viewport.innerHTML = draw(diagram, options, live)
   const svg = viewport.querySelector("svg")!
   svg.setAttribute("role", "group")
   svg.style.cssText = "display:block;width:100%;height:auto"
@@ -102,7 +102,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     }
     [data-relay] [data-node]:is(:hover,[aria-pressed=true]) > rect { opacity:1 }
     [data-relay] [data-node]:is([aria-pressed=true],[data-state=warning]) > [data-corners] { opacity:1 }
-    [data-relay] [data-node][data-connected] > [data-corners] {opacity:1;stroke:var(--relay-focus);stroke-width:1.75}
+    [data-relay] [data-node]:is([data-connected]:where(:not([data-faded])),[data-dependency]) > [data-corners] {opacity:1;stroke:var(--relay-focus);stroke-width:1.75}
     [data-relay] [data-node][data-state=warning] > [data-corners] { stroke:var(--relay-warning) }
     [data-relay] [data-limit] { color:var(--relay-muted);margin-inline-start:.6em }
     [data-relay] [data-scale]:not([hidden]) {
@@ -121,9 +121,9 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       content:attr(data-max);position:absolute;right:0;top:11px;
       font:11px monospace;letter-spacing:0;text-transform:none;color:var(--relay-muted)
     }
-    [data-relay] [data-edge][data-connected] {fill:var(--relay-focus)}
-    [data-relay] [data-edge][data-connected] > rect {stroke:var(--relay-focus)}
-    [data-relay] [data-edge][data-connected] > path:nth-of-type(2) {stroke:var(--relay-focus);stroke-width:3}
+    [data-relay] [data-edge]:is([data-connected]:where(:not([data-faded])),[data-dependency]) {fill:var(--relay-focus)}
+    [data-relay] [data-edge]:is([data-connected]:where(:not([data-faded])),[data-dependency]) > rect {stroke:var(--relay-focus)}
+    [data-relay] [data-edge]:is([data-connected]:where(:not([data-faded])),[data-dependency]) > path:nth-of-type(2) {stroke:var(--relay-focus);stroke-width:3}
     [data-relay] [data-edge]:is(:hover,[aria-pressed=true]) > path:nth-of-type(2) { stroke-width:4 }
     [data-relay] [data-edge][aria-pressed=true] > rect {stroke-width:3}
     [data-relay] [data-edge][aria-pressed=true] > path:first-of-type {stroke-width:9}

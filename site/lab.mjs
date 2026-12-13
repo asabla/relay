@@ -449,7 +449,6 @@ el("undo").onclick = () =>
   })
 el("save-project").onclick = () =>
   save("system.relay.json", JSON.stringify(source, null, 2), "application/json")
-el("notes").onclick = () => save("drawing.svg", display.exportSvg({ notes: true }), "image/svg+xml")
 el("sample").onclick = () => {
   draw(sample)
   load(fixture, true)

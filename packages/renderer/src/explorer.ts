@@ -1,9 +1,10 @@
 import type { Display } from "./browser.js"
 import type { View } from "./view.js"
 import type { Palette } from "./themes.js"
-import { dependencies } from "./focus.js"
+import type { SvgOptions } from "./svg.js"
+import { dependencies, type DependencyDirection } from "./focus.js"
 
-type Location = { view: string; target: string | null }
+type Location = { view: string; target: string | null; direction?: DependencyDirection | "" }
 
 /** Optional controls for large maps. The embedding app owns the URL unless sharing is enabled. */
 export function createExplorer(
@@ -12,7 +13,7 @@ export function createExplorer(
   root: string,
   c: Palette,
   links: boolean,
-  download?: (target?: string) => void,
+  download?: (target?: string, options?: SvgOptions) => void,
 ) {
   const current = () => views.get(display.diagramId)!
   const doc = current().root.ownerDocument
@@ -50,9 +51,12 @@ export function createExplorer(
  [data-explorer] [data-main] button[aria-expanded=true]::after{transform:rotate(225deg);margin-bottom:0}
  [data-explorer] [data-more]{flex:1 1 100%;flex-wrap:wrap;gap:10px 16px;border-top:1px solid var(--explorer-edge);padding-top:10px}
  [data-explorer] [data-group]{gap:5px;flex-wrap:wrap}
+ [data-explorer] [data-notes][hidden]{display:none}
+ [data-explorer] [data-notes]:not([hidden]){display:flex;letter-spacing:normal;text-transform:none;align-items:center;gap:6px;min-height:36px;margin-inline:4px;white-space:nowrap;cursor:pointer;font:13px Arial,sans-serif}
+ [data-explorer] [data-notes] input{min-height:0;width:16px;height:16px;flex:none;margin:0;padding:0;accent-color:var(--explorer-trace);cursor:pointer}
  [data-explorer] [data-group]:empty{display:none}
  [data-explorer] [data-group] button{min-width:36px}
- [data-explorer] [data-more] input{flex-basis:100%}
+ [data-explorer] [data-more] > input{flex-basis:100%}
  [data-explorer] [role=status]{flex-basis:100%;overflow-wrap:anywhere}
  [data-explorer] [role=status]:empty{display:none}
  [data-explorer] [data-results]{flex:1 1 100%}
@@ -133,16 +137,24 @@ export function createExplorer(
     event.stopPropagation()
   }
   const highlighted = doc.createElement("button")
+  const notes = doc.createElement("input")
+  const include = doc.createElement("label")
+  const direction = () => mode.value as DependencyDirection | ""
   if (download) {
     const save = doc.createElement("button")
     save.type = highlighted.type = "button"
     save.textContent = "Save SVG"
     highlighted.textContent = "Save highlighted SVG"
-    save.onclick = () => download()
+    notes.type = "checkbox"
+    include.dataset.notes = ""
+    include.append(notes, "Include notes")
+    save.onclick = () => download(undefined, { notes: notes.checked })
     highlighted.onclick = () => {
-      if (display.selected) download(display.selected)
+      const scope = direction()
+      if (display.selected)
+        download(display.selected, { notes: notes.checked, ...(scope && { direction: scope }) })
     }
-    exports.append(save, highlighted)
+    exports.append(save, highlighted, include)
   }
   const paths = new Map<string, string[]>([[root, []]])
   for (const [id, path] of paths) {
@@ -184,7 +196,8 @@ export function createExplorer(
     for (const [id, node] of controls)
       if (node.hasAttribute("data-node")) {
         const m = node.transform.baseVal.getItem(0).matrix
-        ctx.fillStyle = id === display.selected ? c.accent : c.trace
+        ctx.fillStyle =
+          id === display.selected ? c.accent : node.hasAttribute("data-faded") ? c.shade : c.trace
         ctx.fillRect(
           (m.e - 40) * x,
           (m.f - box.y - 32) * y,
@@ -220,34 +233,62 @@ export function createExplorer(
   function fitSelection() {
     const v = current()
     if (!v.selected) return
-    const bounds = v.controls.get(v.selected)!.getBoundingClientRect()
+    const image = svg()
+    const frame = image.getBoundingClientRect()
+    const items = direction()
+      ? image.querySelectorAll<SVGGraphicsElement>(
+          ":is([data-node],[data-edge],[data-edge-label]):not([data-faded])",
+        )
+      : [v.controls.get(v.selected)!]
+    // Measure the full route, including bypass bends, labels and parallel links.
+    let left = Infinity,
+      top = Infinity,
+      right = -Infinity,
+      bottom = -Infinity
+    for (const item of items) {
+      const box = item.getBoundingClientRect()
+      left = Math.min(left, box.left)
+      top = Math.min(top, box.top)
+      right = Math.max(right, box.right)
+      bottom = Math.max(bottom, box.bottom)
+    }
+    if (!frame.width || !frame.height || !Number.isFinite(left)) return
     const factor = Math.min(
-      v.viewport.clientWidth / Math.max(1, bounds.width + 80),
-      v.viewport.clientHeight / Math.max(1, bounds.height + 80),
+      Math.max(1, v.viewport.clientWidth - 48) / Math.max(1, right - left),
+      Math.max(1, v.viewport.clientHeight - 48) / Math.max(1, bottom - top),
       4,
     )
-    zoom(svg().clientWidth * factor)
-    v.center()
+    zoom(frame.width * factor)
+    v.viewport.scrollLeft =
+      (((left + right) / 2 - frame.left) / frame.width) * image.clientWidth -
+      v.viewport.clientWidth / 2
+    v.viewport.scrollTop =
+      (((top + bottom) / 2 - frame.top) / frame.height) * image.clientHeight -
+      v.viewport.clientHeight / 2
   }
   function update() {
     const { diagram, selected, controls } = current()
-    const direction = mode.value as "upstream" | "downstream" | ""
-    const focus = selected && direction ? dependencies(diagram, selected, direction) : null
+    const scope = selected ? direction() : ""
+    const focus = selected && scope ? dependencies(diagram, selected, scope) : null
     const ids = new Set(focus ? [...focus.nodes, ...focus.edges].map((n) => n.id) : [])
-    for (const [id, el] of controls) el.toggleAttribute("data-faded", !!focus && !ids.has(id))
+    for (const [id, el] of controls) {
+      el.toggleAttribute("data-faded", !!focus && !ids.has(id))
+      el.toggleAttribute("data-dependency", ids.has(id) && selected !== id)
+    }
     for (const el of svg().querySelectorAll<SVGElement>("[data-edge-label]"))
       el.toggleAttribute("data-faded", !!focus && !ids.has(el.dataset.edgeLabel!))
     status.textContent = focus
-      ? `${mode.selectedOptions[0]!.text} · ${focus.nodes.length} components · ${focus.edges.length} connections`
+      ? `${mode.selectedOptions[0]!.text} · ${focus.nodes.length} component${focus.nodes.length === 1 ? "" : "s"} · ${focus.edges.length} connection${focus.edges.length === 1 ? "" : "s"}`
       : ""
     highlighted.hidden = !selected
+    include.hidden = !diagram.nodes.some((node) => node.description)
     fit.disabled = mode.disabled = !selected
-    if (
-      !restoring &&
-      (history[cursor]?.view !== diagram.id || history[cursor]?.target !== selected)
-    ) {
+    const entry = history[cursor]
+    if (!restoring && entry?.view === diagram.id && entry.target === selected) {
+      entry.direction = scope
+    } else if (!restoring) {
       history.splice(cursor + 1)
-      history.push({ view: diagram.id, target: selected })
+      history.push({ view: diagram.id, target: selected, direction: scope })
       if (history.length > 100) history.shift()
       cursor = history.length - 1
     }
@@ -255,9 +296,13 @@ export function createExplorer(
     next.disabled = cursor >= history.length - 1
     map()
   }
-  function visit({ view, target }: Location) {
+  function visit({ view, target, direction }: Location) {
     const path = paths.get(view)
     if (!path || (target !== null && !views.get(view)!.controls.has(target))) return false
+    if (direction !== undefined) {
+      if (direction !== "" && direction !== "upstream" && direction !== "downstream") return false
+      mode.value = direction
+    }
     restoring = true
     try {
       if (view !== display.diagramId) {
@@ -377,7 +422,11 @@ export function createExplorer(
     restore = () => {
       if (!win.location.hash.startsWith("#relay=")) return
       try {
-        if (visit(JSON.parse(decodeURIComponent(win.location.hash.slice(7))))) return
+        const location = JSON.parse(decodeURIComponent(win.location.hash.slice(7)))
+        if (visit({ ...location, direction: location.direction ?? "" })) {
+          if (location.direction) fitSelection()
+          return
+        }
       } catch {}
       status.textContent = "This view is unavailable."
     }
