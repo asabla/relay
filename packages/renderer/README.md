@@ -132,17 +132,19 @@ Select a component to see its incoming and outgoing connections. Select a connec
 
 Use **Save SVG** to download the open view. Call `display.exportSvg()` to get the same SVG as a string, or `display.exportSvg({ theme: "manual" })` for a light background. The export includes the title, descriptions and connection labels. It excludes other diagrams, controls and live values.
 
-Choose **Save highlighted SVG** in the selection panel to include the highlights. A selected component highlights its direct connections. A selected link highlights its endpoints. Other components stay visible. To select a target in code, use its ID in the current diagram.
+Choose **Save highlighted SVG** in the selection panel or in **Map tools** when the explorer is enabled. By default a component highlights its direct connections and a link highlights its endpoints. Choose **Upstream** or **Downstream** to follow the full path in the current view. Other components stay visible.
+
+Use the same options for `display.exportSvg` and `renderSvg`. Set `notes: true` to print each component description with its ID and label below the map.
 
 ```ts
 const target = display.selected
 if (target !== null) {
-  const snapshot = display.exportSvg({ target, theme: "manual" })
+  const snapshot = display.exportSvg({ target, direction: "upstream", theme: "manual", notes: true })
   console.log(snapshot)
 }
 ```
 
-For a standalone export, pass the same `target` option to `renderSvg`. Use `neighborhood(diagram, target)` from `@relay/renderer` to get the corresponding nodes and edges. An unknown target throws a `RangeError`.
+Use `dependencies(diagram, target, direction)` for the nodes and edges on the path or `neighborhood(diagram, target)` for direct connections. The type `DependencyDirection` accepts `"upstream"` and `"downstream"`. A direction without a target or an unknown target throws a `RangeError`.
 
 Use Tab to reach connections and components. On a connection, press Left for the sender or Right for the receiver. Home and End focus the first and last components in definition order. Use the arrow keys to move focus between components. Shift+Enter or Shift+click selects a service in place.
 

@@ -70,9 +70,9 @@ test("the artifact contains browser assets, standalone exports and the skill arc
   }
 })
 
-test("all four views offer the same downloadable Relay skill", async (t) => {
+test("all five views offer the same downloadable Relay skill", async (t) => {
   const page = await open(t)
-  for (const name of ["", "exports.html", "symbols.html", "simulation.html"]) {
+  for (const name of ["", "exports.html", "symbols.html", "simulation.html", "lab.html"]) {
     await page.goto(base + name)
     const link = page.getByRole("link", { name: "Download agent skill" })
     assert.equal(await link.getAttribute("href"), "./relay-skill.zip")
@@ -242,6 +242,208 @@ test("pinned trace time stays distinct from replay time", async (t) => {
   assert.equal(await page.locator("#phase").innerText(), "Recovered")
   await page.locator("#cues button", { hasText: "Baseline" }).click()
   assert.match(await time.innerText(), /Following .*T\+0.000 s/)
+})
+
+test("an earlier failure stays inspectable after recovery and the log time restores its map", async (t) => {
+  const page = await open(t, "simulation.html", { reducedMotion: "reduce" })
+  const menu = page.getByRole("combobox", { name: "Inspect an issue" })
+  const clock = page.locator("#clock")
+  const orbit = page.locator('[data-node="orbit"]')
+  await page.locator("#cues button", { hasText: "Complete" }).click()
+  const finish = await clock.innerText()
+  assert.match(await orbit.textContent(), /HTTP 200/)
+  await menu.press("ArrowDown")
+  assert.equal(await page.locator("#operation").innerText(), "Orbit EXT #1")
+  await menu.press("ArrowDown")
+  assert.equal(await page.locator("#operation").innerText(), "Orbit EXT #2")
+  await menu.press("ArrowUp")
+  assert.equal(await page.locator("#frame").inputValue(), "2")
+  assert.equal(await clock.innerText(), finish)
+  assert.match(await page.locator("#log").innerText(), /Retry in 220 ms/)
+  assert.match(await orbit.textContent(), /HTTP 200/)
+  await page.getByRole("button", { name: "Show map at log time T+0.265 s" }).click()
+  assert.equal(await clock.innerText(), "T+0.265 s")
+  assert.equal(await page.locator("#host time").innerText(), "Latest sample T+0.265 s")
+  assert.match(await orbit.textContent(), /HTTP 503/)
+  assert.ok(await orbit.evaluate((el) => el === document.activeElement))
+  assert.equal(await menu.locator("optgroup option").count(), 1)
+  await page.locator("#seek").press("ArrowLeft")
+  assert.ok(await menu.isHidden())
+  assert.equal(await page.locator("#log").innerText(), "In progress")
+  assert.ok(await page.locator("#log-time").isHidden())
+})
+
+test("the issue menu keeps its keyboard position when an operation opens a service", async (t) => {
+  const page = await open(t, "simulation.html", { reducedMotion: "reduce" })
+  const menu = page.locator("#issues")
+  await menu.selectOption({ label: "Frame 02 · Processor" })
+  await menu.press("ArrowDown")
+  assert.equal(await page.locator("#operation").innerText(), "Loader")
+  await menu.press("ArrowDown")
+  assert.equal(await page.locator("#operation").innerText(), "Resolver")
+  assert.ok(await menu.evaluate((el) => document.activeElement === el))
+  assert.equal(await page.locator("#host svg").getAttribute("data-diagram"), "NET 07")
+})
+
+test("a replay link restores the exact retry and excludes unrelated URL data", async (t) => {
+  const page = await open(t, "simulation.html?unused=123")
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await page.locator('#rows [data-key="orbit"]').first().click()
+  await page.locator("#cues button", { hasText: "Complete" }).click()
+  await page.locator("#evidence summary").click()
+  const span = await page.locator("#span").innerText()
+  const trace = await page.locator("#trace").innerText()
+  const time = await page.locator("#seek").inputValue()
+  await page.getByRole("button", { name: "Copy replay link" }).click()
+  await page.getByText("Copied", { exact: true }).waitFor()
+  const url = new URL(await page.evaluate(() => navigator.clipboard.readText()))
+  assert.equal(url.search, "")
+  assert.equal(url.pathname, "/relay/simulation.html")
+  assert.deepEqual([...new URLSearchParams(url.hash.slice(1)).keys()], ["scenario", "at", "span"])
+  await page.goto(url.href)
+  await page.locator("#evidence summary").click()
+  assert.equal(await page.locator("#trace").innerText(), trace)
+  assert.equal(await page.locator("#span").innerText(), span)
+  assert.equal(await page.locator("#seek").inputValue(), time)
+  assert.equal(await page.locator("#operation").innerText(), "Orbit EXT #1")
+  assert.equal(await page.locator("#phase").innerText(), "Recovered")
+  assert.match(await page.locator("#log").innerText(), /Retry in 220 ms/)
+  assert.ok(await page.locator("#play").isVisible())
+})
+
+test("mobile navigation, clipboard fallback and linked service details preserve the selected worker", async (t) => {
+  const page = await open(t, "simulation.html", {
+    viewport: { width: 320, height: 740 },
+    reducedMotion: "reduce",
+  })
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }))
+  await page.locator("#scenario").selectOption("slow")
+  await page.locator("#to-trace").click()
+  const menu = page.locator("#issues")
+  assert.ok(await menu.evaluate((el) => el === document.activeElement))
+  await menu.selectOption({ label: "Frame 02 · Worker B" })
+  assert.equal(await page.locator("#duration").innerText(), "520 ms")
+  assert.ok(await page.locator("#log-time").isHidden())
+  await page.locator("#evidence summary").click()
+  await page.locator("#copy-replay").click()
+  const input = page.getByLabel("Replay link", { exact: true })
+  const url = await input.inputValue()
+  assert.ok(
+    await input.evaluate((el) => el.selectionStart === 0 && el.selectionEnd === el.value.length),
+  )
+  await page.locator("#parent").click()
+  assert.ok(await input.isHidden())
+  await page.goto(url)
+  await page.locator('#rows [data-key="east"][aria-pressed=true]').waitFor()
+  assert.equal(await page.locator("#duration").innerText(), "520 ms")
+  assert.equal(await page.locator("#log").innerText(), "In progress")
+  assert.equal(await page.locator("#scenario").inputValue(), "slow")
+  await page.locator("#to-map").click()
+  const worker = page.locator('[data-node="east"]')
+  assert.ok(await worker.evaluate((el) => el === document.activeElement))
+  const box = await worker.boundingBox()
+  assert.ok(box.x >= 0 && box.x + box.width <= 320 && box.y >= 0 && box.y + box.height <= 740)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+})
+
+test("invalid replay links cannot select future spans or stop the simulator", async (t) => {
+  const page = await open(t, "simulation.html")
+  const id = await page.locator('#rows [data-key="orbit"]').last().getAttribute("data-id")
+  for (const hash of [
+    "scenario=unknown",
+    "scenario=outage&at=99999&span=missing",
+    "scenario=outage&at=129&span=" + id,
+  ]) {
+    await page.goto(base + "simulation.html#" + hash)
+    await page.reload()
+    assert.equal(await page.locator("#frame").inputValue(), "")
+    assert.equal(await page.locator("#operation").innerText(), "Orbit EXT #2")
+    await page.locator("#cues button", { hasText: "Baseline" }).click()
+    assert.ok(await page.locator("#issues").isHidden())
+  }
+})
+
+test("the compact replay controls follow the current event across scenario and width changes", async (t) => {
+  const page = await open(t, "simulation.html", { viewport: { width: 390, height: 844 } })
+  const scenario = page.getByRole("combobox", { name: "Scenario" })
+  const event = page.getByRole("combobox", { name: "Jump to event" })
+  const selectedEvent = event.locator("option:checked")
+  assert.equal(await scenario.inputValue(), "outage")
+  assert.match(await selectedEvent.innerText(), /^Retry/)
+  await scenario.selectOption("cascade")
+  assert.match(await selectedEvent.innerText(), /^Surge/)
+  await event.press("ArrowDown")
+  assert.match(await selectedEvent.innerText(), /^Tile B late/)
+  assert.equal(await page.locator("#phase").innerText(), "Slow worker")
+  await page.locator("#play").click()
+  await event.selectOption({ index: 1 })
+  assert.ok(await page.locator("#play").isVisible())
+  assert.ok(await page.locator("#pause").isHidden())
+  assert.match(await selectedEvent.innerText(), /^Baseline/)
+  assert.equal(
+    await page.locator("#seek").getAttribute("aria-valuetext"),
+    await page.locator("#clock").innerText(),
+  )
+  await page.setViewportSize({ width: 1440, height: 900 })
+  assert.ok(await event.isHidden())
+  assert.match(await page.locator("#cues [aria-current]").innerText(), /Baseline/)
+  assert.equal(await page.locator("[data-scenario][aria-pressed=true]").innerText(), "Cascade")
+})
+
+test("inspecting a retry pauses the clock and keeps keyboard focus through service changes", async (t) => {
+  const page = await open(t, "simulation.html", { reducedMotion: "reduce" })
+  await page.clock.install({ time: new Date("2026-01-01T10:00:00Z") })
+  await page.clock.pauseAt(new Date("2026-01-01T10:00:01Z"))
+  const seek = page.locator("#seek")
+  const operation = page.locator("#operation")
+  assert.equal(await operation.innerText(), "Orbit EXT #2")
+  await page.locator("#play").click()
+  await page.clock.runFor(100)
+  const first = page.getByRole("button", { name: /Orbit EXT #1 45 ms/ })
+  await first.press("Enter")
+  const frozen = await seek.inputValue()
+  await page.clock.runFor(500)
+  assert.equal(await seek.inputValue(), frozen)
+  assert.equal(await operation.innerText(), "Orbit EXT #1")
+  assert.match(await page.locator("#log").innerText(), /Retry in 220 ms/)
+  await page.locator("#parent").press("Enter")
+  assert.equal(await operation.innerText(), "Resolver")
+  const worker = page.locator('#rows [data-key="verify"]')
+  await worker.press("Enter")
+  assert.ok(await worker.evaluate((row) => row === document.activeElement))
+  await first.press("Enter")
+  assert.ok(await first.evaluate((row) => row === document.activeElement))
+  await page.locator("#cues button", { hasText: "Complete" }).click()
+  assert.equal(await operation.innerText(), "Orbit EXT #1")
+  await page.getByRole("button", { name: /Orbit EXT #3/ }).click()
+  assert.match(await page.locator("#log").innerText(), /returned 200/)
+  await seek.fill("250")
+  assert.equal(await operation.innerText(), "Orbit EXT #1")
+  assert.equal(await page.locator("#duration").innerText(), "30 ms")
+  assert.equal(await page.locator("#log").innerText(), "In progress")
+  assert.equal(await page.locator('#rows [data-key="orbit"]').count(), 1)
+})
+
+test("the standard navigator keeps the selection in view after rotation", async (t) => {
+  const page = await open(t, "", {
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+  })
+  for (const path of ["", "simulation.html"]) {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(base + path)
+    const selected = page.locator("[data-node][aria-pressed=true]")
+    await selected.waitFor()
+    await page.getByRole("button", { name: "Fit diagram to width" }).waitFor({ state: "hidden" })
+    await page.setViewportSize({ width: 320, height: 740 })
+    await page.waitForFunction(() => {
+      const node = document.querySelector("[data-node][aria-pressed=true]")
+      const box = node.getBoundingClientRect()
+      const frame = node.closest("svg").parentElement.getBoundingClientRect()
+      return box.left >= frame.left && box.right <= frame.right
+    })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
 })
 
 test("the selected component and path remain visible on narrow screens", async (t) => {
@@ -536,4 +738,172 @@ test("keyboard browsing follows the filtered grid and the selected theme", async
   assert.equal(await focus(), await visible.last().getAttribute("data-symbol"))
   await page.locator("#filter").fill("AI")
   assert.equal(await visible.count(), symbolGroups.AI.length)
+})
+
+test("flight lab edits, searches, navigates, rewinds and separates demo readings", async (t) => {
+  const p = await open(t, "lab.html", { reducedMotion: "reduce" })
+  const host = p.locator("#drawing")
+  const search = p.getByRole("searchbox", { name: "Search all views" })
+  await search.fill("validator")
+  await search.press("Enter")
+  await host.locator('[data-node="VAL"][aria-pressed=true]').waitFor()
+  const tools = p.getByRole("button", { name: "Map tools" })
+  await tools.click()
+  await p.getByRole("button", { name: "Previous selection" }).click()
+  await host.locator('[data-node="ORD"][aria-pressed=true]').waitFor()
+  await host.getByLabel("Include notes").check()
+  const drawing = p.waitForEvent("download")
+  await host.getByRole("button", { name: "Save SVG", exact: true }).click()
+  assert.match(await readFile(await (await drawing).path(), "utf8"), /data-note="ORD"/)
+  await p.getByRole("button", { name: "Next selection" }).click()
+  await host.locator('[data-node="VAL"]').waitFor()
+  assert.equal(await host.getByLabel("Include notes").isVisible(), false)
+  await p.getByRole("combobox", { name: "Dependency direction" }).selectOption("upstream")
+  assert.equal(await host.locator("[data-node][data-faded]").count(), 2)
+  const width = () => host.locator("svg").evaluate((e) => e.clientWidth)
+  const initial = await width()
+  await p.getByRole("button", { name: "Zoom in", exact: true }).click()
+  assert.ok((await width()) > initial)
+  await p.getByRole("button", { name: "Fit selection" }).click()
+  await p.getByRole("button", { name: "Overview" }).click()
+  await p.keyboard.press("Escape")
+  assert.equal(await tools.getAttribute("aria-expanded"), "false")
+  assert.equal(await host.locator("svg").getAttribute("data-diagram"), "order-internals")
+  await p.getByRole("button", { name: "Edit", exact: true }).click()
+  await p.locator("#caption").fill("Inspection")
+  await p.locator("#apply").click()
+  assert.match(await host.locator('[data-node="VAL"]').textContent(), /Inspection/)
+  await p.locator("#undo").click()
+  await p.locator("#filters summary").click()
+  await p.locator("#request").selectOption({ index: 20 })
+  await p.locator("#filter-log").fill("WARN")
+  assert.equal(await p.locator("#waterfall button").count(), 3)
+  await p.locator("#waterfall button").first().click()
+  assert.match(await p.locator("#evidence-log").textContent(), /WARN/)
+  await p.locator("#seek").press("Home")
+  assert.equal(await p.locator("#waterfall button").count(), 0)
+  assert.equal(await p.locator("#evidence-log").textContent(), "")
+  const upload = async (id, value) =>
+    p.locator(id).setInputFiles({
+      name: "local.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(value)),
+    })
+  await p.getByRole("button", { name: "Project", exact: true }).click()
+  await upload("#project-file", {
+    version: "1.0",
+    id: "app",
+    title: "App",
+    nodes: [{ id: "A", symbol: "server", label: "Entry" }],
+    edges: [],
+  })
+  await host.locator('[data-node="A"]').waitFor()
+  assert.ok(await p.locator("#playback").isDisabled())
+  await upload("#data-file", {
+    samples: [{ key: "A", value: 12, unit: "ms", observedAt: 1000 }],
+    spans: [],
+  })
+  await p.locator("#meters svg").first().waitFor()
+  assert.match(await p.locator("#meters").textContent(), /12 ms/)
+  await upload("#project-file", {})
+  await p.locator("#problem:not(:empty)").waitFor()
+  assert.equal(await host.locator('[data-node="A"]').count(), 1)
+})
+
+test("the lab opens on the selected service on a narrow phone and loops the demo", async (t) => {
+  const page = await open(t, "lab.html", {
+    viewport: { width: 320, height: 900 },
+    reducedMotion: "reduce",
+  })
+  const box = await page.locator('[data-node="ORD"][aria-pressed=true]').boundingBox()
+  assert.ok(box.x >= 0 && box.x + box.width <= 320)
+  await page.locator("#seek").press("End")
+  await page.locator("#seek").press("ArrowLeft")
+  await page.locator("#playback").click()
+  await page.waitForFunction(() => Number(document.querySelector("#seek").value) < 5000)
+  assert.equal(await page.locator("#playback").textContent(), "Pause")
+  await page.locator("#playback").click()
+  assert.equal(await page.locator("#playback").textContent(), "Play")
+})
+
+test("the lab keeps editing, files and map tools out of the default reading view", async (t) => {
+  const page = await open(t, "lab.html", {
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  })
+  const edit = page.getByRole("button", { name: "Edit", exact: true })
+  const files = page.getByRole("button", { name: "Project", exact: true })
+  for (const id of ["#edit", "#files", "#source", "#request", "#filter-log", "[data-more]"])
+    assert.ok(await page.locator(id).isHidden())
+  assert.ok(await page.getByRole("searchbox", { name: "Search all views" }).isVisible())
+  assert.ok(await page.locator("#waterfall button").first().isVisible())
+  assert.ok((await page.locator('[aria-label="Map viewport"]').boundingBox()).y < 330)
+  await files.press("Enter")
+  assert.ok(await page.locator("#open-project").evaluate((el) => el === document.activeElement))
+  await edit.press("Space")
+  assert.ok(await page.locator("#files").isHidden())
+  await page.locator("#caption").press("Escape")
+  assert.ok(await edit.evaluate((el) => el === document.activeElement))
+  assert.ok(await page.locator("#edit").isHidden())
+  for (const kind of ["dial", "segments", "scope"]) {
+    await page.locator("#instrument").selectOption(kind)
+    assert.equal(await page.locator("#meters svg").count(), 1)
+    assert.match(await page.locator("#meters svg").getAttribute("aria-label"), /438 ms/)
+  }
+})
+
+test("the recorder follows the selected component and clears unrelated evidence", async (t) => {
+  const p = await open(t, "lab.html", { reducedMotion: "reduce" })
+  const line = p.locator("#waterfall button").filter({ hasText: "insert" })
+  assert.equal(await line.getAttribute("aria-description"), "WARN")
+  await line.click()
+  assert.equal(await p.locator("#signal").inputValue(), "DB")
+  assert.match(await p.locator("#evidence-log").textContent(), /WARN/)
+  assert.match(await p.locator("#meters").textContent(), /433 ms/)
+  await p.locator('[data-node="WEB"]').click()
+  assert.match(await p.locator("#meters").textContent(), /No recorded signal/)
+  assert.equal(await p.locator("#evidence-log").textContent(), "")
+  assert.equal(await p.locator("#waterfall [aria-pressed=true]").count(), 0)
+  await p.locator("#seek").press("Home")
+  assert.equal(await p.locator("#seek").getAttribute("aria-valuetext"), "0.00 s")
+  await p.locator("#seek").press("ArrowRight")
+  assert.equal(await p.locator("#seek").inputValue(), "978")
+  await p.locator("#seek").press("End")
+  await p.locator("#waterfall button").first().focus()
+  assert.equal(await p.locator("#playback").textContent(), "Play")
+})
+
+test("connection picker follows endpoints and keeps the selected item on screen after resizing", async (t) => {
+  const p = await open(t, "lab.html", {
+    viewport: { width: 1440, height: 950 },
+    reducedMotion: "reduce",
+  })
+  const picker = p.getByRole("combobox", { name: "Follow a connection" })
+  assert.equal(await picker.locator("option").count(), 4)
+  await picker.selectOption("edge-3")
+  assert.equal(await p.locator("[data-edge]:focus").getAttribute("data-edge"), "edge-3")
+  assert.match(await p.locator("[data-edge]:focus").getAttribute("aria-label"), /SQL/)
+  await picker.selectOption("DB")
+  await p.setViewportSize({ width: 320, height: 800 })
+  await p.waitForFunction(() => {
+    const box = document.querySelector('[data-node="DB"]').getBoundingClientRect()
+    const frame = document.querySelector('[aria-label="Map viewport"]').getBoundingClientRect()
+    return (
+      box.width > 75 &&
+      box.x >= frame.x &&
+      box.right <= frame.right &&
+      box.y >= frame.y &&
+      box.bottom <= frame.bottom
+    )
+  })
+  const search = p.getByRole("searchbox", { name: "Search all views" })
+  await search.fill("order")
+  await search.press("ArrowDown")
+  await search.press("ArrowDown")
+  assert.equal(await p.locator("[data-node][aria-pressed=true]").getAttribute("data-node"), "DB")
+  await search.press("Escape")
+  assert.equal(await search.inputValue(), "")
+  await search.fill("ORD")
+  await search.press("Enter")
+  assert.equal(await p.locator("[data-node][aria-pressed=true]").getAttribute("data-node"), "ORD")
 })

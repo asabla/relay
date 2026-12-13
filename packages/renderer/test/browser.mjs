@@ -382,7 +382,9 @@ test("the simulation replays failed calls without revealing future results", asy
   const trace = await page.locator("#trace").textContent()
   await orbit.first().click()
   assert.match(await page.locator("#log").innerText(), /Retry in 220 ms/)
-  const parent = (await page.locator("#parent").innerText()).split(" ").at(-1)
+  assert.equal(await page.locator("#parent").innerText(), "Parent · Resolver")
+  await page.getByText("Trace and span IDs", { exact: true }).click()
+  const parent = (await page.locator("#parent-id").innerText()).split(" ").at(-1)
   await page.locator("#parent").click()
   assert.match(await page.locator("#operation").innerText(), /Resolver/)
   assert.ok((await page.locator("#span").innerText()).endsWith(parent))
@@ -432,7 +434,8 @@ test("waterfall and map navigation show the same active worker", async (t) => {
 test("playback pauses, loops and keeps the selected service visible on narrow screens", async (t) => {
   const page = await open(t, "", url + "/simulation")
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.locator('[data-scenario="outage"]').click()
+  await page.locator("#scenario").selectOption("slow")
+  await page.locator("#scenario").selectOption("outage")
   const target = await page.locator('[data-node="orbit"]').boundingBox()
   assert.ok(target.x > 0 && target.x + target.width < 390)
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -633,4 +636,38 @@ test("parallel protocols, loops and selection cleanup remain unambiguous", async
   )
   await host.getByRole("button", { name: "Clear selection" }).click()
   assert.equal(await host.locator("[data-connected]").count(), 0)
+})
+
+test("the web component releases and restores its source on reconnect", async (t) => {
+  const p = await open(t)
+  const result = await p.evaluate(async () => {
+    const { registerRelayMap } = await import("/renderer/browser.js")
+    const { station } = await import("/station.mjs")
+    registerRelayMap()
+    const map = document.createElement("relay-map")
+    let count = 0
+    map.model = {
+      diagram: station,
+      options: {
+        bindings: [
+          { key: "latency", target: "DC-01", label: "P95", unit: "ms", staleAfterMs: 5000 },
+        ],
+        source: {
+          subscribe() {
+            count++
+            return () => count--
+          },
+        },
+      },
+    }
+    document.body.append(map)
+    const values = [count, map.display.diagramId]
+    map.remove()
+    values.push(count)
+    document.body.append(map)
+    values.push(count)
+    map.model = undefined
+    return [...values, count]
+  })
+  assert.deepEqual(result, [1, "SYS 01", 0, 1, 0])
 })

@@ -20,7 +20,7 @@ const templates = {
   telemetry: {
     version: "1.0",
     ...telemetry,
-    nodes: telemetry.nodes.map(({ id, label, symbol }) => ({ id, label, symbol })),
+    nodes: telemetry.nodes.map(({ at, ...node }) => node),
   },
 }
 

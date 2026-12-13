@@ -194,3 +194,66 @@ test("a nested rename leaves the parent diagram untouched", () => {
   assert.equal(local.edges[0].label, "Validate")
   assert.equal(root.edges[0].from, "WEB")
 })
+
+test("host-scoped discovery and transactional batches", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "discover-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const compose = { services: { api: { depends_on: { db: {} } }, db: {} } }
+  const input = JSON.stringify(compose)
+  const file = join(dir, "services.json")
+  const output = spawnSync(process.execPath, [cli, "discover", "-", "-o", file], {
+    encoding: "utf8",
+    input,
+  })
+  assert.equal(output.status, 0, output.stderr)
+  assert.equal(JSON.parse(readFileSync(file, "utf8")).edges[0].label, "depends_on")
+  const steps = [{ action: "add", args: { id: "UI", symbol: "browser", label: "UI", to: "api" } }]
+  const result = session(
+    ["--workspace", fileURLToPath(new URL("../../", import.meta.url))],
+    ["discover"],
+    ["describe"],
+  )
+  assert.ok(result[1].nodes.some((n) => n.id === "@relay/renderer"))
+  assert.ok(result[1].edges.some((e) => e.to === "@relay/core"))
+  const [bad, ok, parents, undo, original] = session(
+    [file],
+    ["batch", { edits: [...steps, ...steps] }],
+    ["batch", { edits: steps, revision: 1 }],
+    ["dependencies", { direction: "upstream", target: "db" }],
+    ["undo"],
+    ["describe"],
+  )
+  assert.ok(bad.error)
+  assert.equal(ok.revision, 2)
+  assert.equal(parents.nodes.length, 3)
+  assert.equal(undo.revision, 3)
+  assert.equal(original.nodes.length, 2)
+})
+
+test("relay_export uses the dependency query direction for annotated drawings", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "relay-export-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const options = {
+    name: "storage",
+    target: "DB",
+    format: "svg",
+    notes: true,
+    direction: "upstream",
+  }
+  const [updated, saved, ...invalid] = session(
+    [example, "--output-dir", dir],
+    ["update", { id: "DB", description: "Order records" }],
+    ["export", options],
+    ["export", { ...options, direction: "both" }],
+    ["export", { ...options, notes: "true" }],
+    ["export", { ...options, format: "html" }],
+    ["export", { ...options, format: "json" }],
+  )
+  assert.equal(updated.error, undefined)
+  assert.equal(saved.error, undefined)
+  for (const result of invalid) assert.ok(result.error)
+  const svg = readFileSync(join(dir, "storage.svg"), "utf8")
+  assert.match(svg, /data-note="DB"[^]*>Order records</)
+  assert.match(svg, /data-edge="edge-1" fill="#ff7942"/)
+  assert.doesNotMatch(svg, /data-edge="edge-4" fill="#ff7942"/)
+})

@@ -1,3 +1,4 @@
+import metadata from "../package.json" with { type: "json" }
 import { once } from "node:events"
 import { session } from "./tools.mjs"
 import { createInterface } from "node:readline"
@@ -6,8 +7,8 @@ const versions = ["2025-11-25", "2025-06-18", "2025-03-26"]
 const failure = (id, code, message) => ({ jsonrpc: "2.0", id, error: { code, message } })
 const record = (value) => value !== null && typeof value === "object" && !Array.isArray(value)
 
-export async function serve(source, outputDir) {
-  const tools = session(source, outputDir)
+export async function serve(source, outputDir, workspace) {
+  const tools = session(source, outputDir, workspace)
   let phase = "initial"
   function respond(request) {
     if (
@@ -35,7 +36,7 @@ export async function serve(source, outputDir) {
           ? params.protocolVersion
           : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: "relay", version: "0.0.0" },
+        serverInfo: { name: "relay", version: metadata.version },
       })
     }
     if (phase !== "ready") return failure(id, -32002, "Initialize the session first")

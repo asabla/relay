@@ -1,3 +1,5 @@
+import { discover } from "./discover.mjs"
+import { dependencies } from "@relay/renderer"
 import { Problem, readProject, describe, findView, inspect } from "./project.mjs"
 import { render } from "./export.mjs"
 import { statSync } from "node:fs"
@@ -6,7 +8,7 @@ import { save } from "./files.mjs"
 import { actions, edit, single } from "./edit.mjs"
 import { search } from "./catalog.mjs"
 
-export function session(source, outputDir) {
+export function session(source, outputDir, workspace) {
   if (
     outputDir !== undefined &&
     (!outputDir.trim() || !statSync(outputDir, { throwIfNoEntry: false })?.isDirectory())
@@ -53,6 +55,7 @@ export function session(source, outputDir) {
   const text = { type: "string", pattern: "\\S" }
   const hints = {
     name: "Replacement component or link ID.",
+    zone: "Service or infrastructure boundary.",
     via: "Protocol or action for the new link.",
     view: "Target diagram ID. Defaults to the overview.",
     target: "Component or link ID in the selected diagram.",
@@ -79,6 +82,33 @@ export function session(source, outputDir) {
       return commit({ source, ...readProject(source) })
     },
   )
+  if (workspace && workspace !== "-")
+    tool(
+      "discover",
+      "Start a project from the workspace or export supplied by the host.",
+      [],
+      { external: { type: "boolean" } },
+      ({ external }) => {
+        if (current) throw new Problem("EXISTS", "Use a separate session for discovery.")
+        if (external !== undefined && typeof external !== "boolean")
+          throw new Problem("ARGUMENT", "Use a boolean.", "external")
+        const source = discover(workspace, external)
+        return commit({ source, ...readProject(source) })
+      },
+    )
+  tool(
+    "dependencies",
+    "Follow all upstream or downstream dependencies of a component or link.",
+    ["target", "direction"],
+    {
+      ...fields(["view", "target"]),
+      direction: { type: "string", enum: ["upstream", "downstream"] },
+    },
+    ({ view, target, direction }) => {
+      const diagram = findView(opened().project, view)
+      return dependencies(diagram, target, direction)
+    },
+  )
   function opened() {
     if (!current) throw new Problem("NO_PROJECT", "Use relay_start first.")
     return current
@@ -99,10 +129,16 @@ export function session(source, outputDir) {
         name: { ...text, pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$" },
         format: { type: "string", enum: ["json", "svg", "html"] },
         theme: { type: "string", enum: ["manual", "mission-control"] },
+        notes: { type: "boolean", description: "Print component descriptions below the SVG." },
+        direction: {
+          type: "string",
+          enum: ["upstream", "downstream"],
+          description: "Follow all dependencies of target in an SVG. Requires target.",
+        },
         ...fields(["view", "target"]),
         revision: guard,
       },
-      ({ name, format, view, theme, target, revision: expected }) => {
+      ({ name, format, view, theme, target, notes, direction, revision: expected }) => {
         check(expected)
         if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(name))
           throw new Problem(
@@ -110,14 +146,14 @@ export function session(source, outputDir) {
             "Use a simple filename stem without a path or extension.",
             "name",
           )
-        if (format === "json" && (theme || view || target))
-          throw new Problem("ARGUMENT", "Use view, target or theme only with SVG and HTML.")
+        if (format === "json" && (theme || view || target || direction || notes))
+          throw new Problem("ARGUMENT", "JSON saves the complete project. Remove drawing options.")
         const file = name + (format === "json" ? ".relay.json" : "." + format)
         const state = opened()
         const { content, issues } =
           format === "json"
             ? { content: JSON.stringify(state.source, null, 2), issues: state.issues }
-            : render(state, format, { view, theme, target })
+            : render(state, format, { view, theme, target, direction, notes })
         try {
           save(join(outputDir, file), content)
         } catch (error) {
@@ -186,6 +222,45 @@ export function session(source, outputDir) {
       },
     )
   }
+  // Mirror the individual edit schemas so clients can generate typed batch inputs.
+  const variants = Object.keys(actions).map((action) => {
+    const { inputSchema } = handlers.get("relay_" + action)
+    const { revision, ...properties } = inputSchema.properties
+    return {
+      type: "object",
+      properties: { action: { const: action }, args: { ...inputSchema, properties } },
+      required: ["action", "args"],
+      additionalProperties: false,
+    }
+  })
+  tool(
+    "batch",
+    "Apply up to 50 edits in order as one undoable change. Each item uses an edit tool name without relay_ and its arguments.",
+    ["edits"],
+    {
+      edits: { type: "array", minItems: 1, maxItems: 50, items: { oneOf: variants } },
+      revision: guard,
+    },
+    ({ edits, revision: expected }) => {
+      check(expected)
+      if (!Array.isArray(edits) || !edits.length || edits.length > 50)
+        throw new Problem("ARGUMENT", "Supply 1 to 50 edits.")
+      let candidate = opened()
+      for (const step of edits) {
+        if (
+          !step ||
+          typeof step !== "object" ||
+          Object.keys(step).some((k) => k !== "action" && k !== "args")
+        )
+          throw new Problem("ARGUMENT", "Expected action and args.")
+        const { action, args } = step
+        if (!args || typeof args !== "object" || Array.isArray(args))
+          throw new Problem("ARGUMENT", "Supply edit arguments.")
+        candidate = edit(candidate.source, action, args, candidate.project)
+      }
+      return commit(candidate)
+    },
+  )
   return {
     list,
     has: (name) => handlers.has(name),
@@ -198,6 +273,8 @@ export function session(source, outputDir) {
         if (!Object.hasOwn(properties, key))
           throw new Problem("ARGUMENT", "Unknown argument " + key + ".", key)
         const field = properties[key]
+        if (field.type === "boolean" && typeof value !== "boolean")
+          throw new Problem("ARGUMENT", "Supply true or false.", key)
         if (field.enum && !field.enum.includes(value))
           throw new Problem("ARGUMENT", "Choose an allowed value.", key, field.enum)
         if (
@@ -207,6 +284,7 @@ export function session(source, outputDir) {
           throw new Problem("ARGUMENT", "Integer out of range.", key)
         if (
           field.type === "array" &&
+          key === "at" &&
           (!Array.isArray(value) ||
             value.length !== 2 ||
             value.some((n) => !Number.isSafeInteger(n) || n < 0))

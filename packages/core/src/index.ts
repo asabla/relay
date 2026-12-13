@@ -91,6 +91,7 @@ export function parseDiagram(input: unknown): Diagram {
       id: uniqueId(node.id, `${path}.id`),
       label: text(node.label, `${path}.label`),
       symbol: text(node.symbol, `${path}.symbol`),
+      ...(node.zone === undefined ? {} : { zone: text(node.zone, `${path}.zone`) }),
       at: position(node.at, `${path}.at`),
       ...(node.description === undefined ? {} : {
         description: text(node.description, `${path}.description`),

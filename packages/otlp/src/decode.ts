@@ -126,3 +126,63 @@ export function readSpan(record: Fields) {
     durationMs: Number(end - start) / 1e6,
   }
 }
+
+// Quantiles are upper bucket bounds. Never invent a value for an unbounded tail.
+export function* aggregates(metric: Fields, mode: "counter" | "rate" | "p50" | "p95" | "p99") {
+  const histogram = mode.startsWith("p")
+  const stream = object(histogram ? metric.histogram : metric.sum)
+  if (!histogram && stream.isMonotonic !== true) return
+  for (const point of list(stream.dataPoints)) {
+    const end = nanos(point.timeUnixNano)
+    if (
+      !end ||
+      (point.flags !== undefined && (!Number.isInteger(point.flags) || Number(point.flags) & 1))
+    )
+      continue
+    let value: number | undefined
+    if (histogram) {
+      const bounds = point.explicitBounds,
+        counts = point.bucketCounts
+      if (
+        !Array.isArray(bounds) ||
+        !Array.isArray(counts) ||
+        counts.length !== bounds.length + 1 ||
+        bounds.some((v, i) => !Number.isFinite(v) || (i > 0 && v <= bounds[i - 1])) ||
+        counts.some(
+          (n) =>
+            !(typeof n === "number" || (typeof n === "string" && /^\d+$/.test(n))) ||
+            !Number.isSafeInteger(+n) ||
+            +n < 0,
+        )
+      )
+        continue
+      const total = counts.reduce((sum, n) => sum + Number(n), 0)
+      if (!Number.isSafeInteger(total) || !total || Number(point.count) !== total) continue
+      let rank = Math.ceil((total * Number(mode.slice(1))) / 100)
+      const bin = counts.findIndex((n) => (rank -= Number(n)) <= 0)
+      value =
+        bounds[bin] ??
+        (typeof point.max === "number" && point.max >= (bounds.at(-1) ?? -Infinity)
+          ? point.max
+          : undefined)
+    } else {
+      value = gauge(point)
+      if (value === undefined || value < 0) continue
+    }
+    if (value === undefined || !Number.isFinite(value)) continue
+    const start = nanos(point.startTimeUnixNano)
+    const labels = attributes(point.attributes)
+    const series = JSON.stringify(
+      list(point.attributes).sort((a, b) => String(a.key).localeCompare(String(b.key))),
+    )
+    yield {
+      value,
+      observedAt: Number(end / 1000000n),
+      labels,
+      series,
+      start,
+      end,
+      temporality: stream.aggregationTemporality,
+    }
+  }
+}

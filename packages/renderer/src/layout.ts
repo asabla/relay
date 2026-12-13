@@ -27,8 +27,9 @@ export function layout(diagram: Diagram) {
   let labelWidth = 0
   let lastCol = 0
   let lastRow = 0
+  const zoned = diagram.nodes.some((n) => n.zone)
   const cells = new Map<string, string>()
-  diagram.nodes.forEach(({ id, at: [col, row], label }, index) => {
+  diagram.nodes.forEach(({ id, at: [col, row], label, zone }, index) => {
     const key = `${col},${row}`
     if (cells.has(key)) {
       throw new DiagramError(diagram.id, `nodes[${index}].at`, `cell occupied by ${cells.get(key)}`)
@@ -38,6 +39,7 @@ export function layout(diagram: Diagram) {
     lastRow = Math.max(lastRow, row)
     halfWidth = Math.max(
       halfWidth,
+      Math.ceil(textWidth(zone ?? "", 12) / 2) + 16,
       Math.ceil(textWidth(label, 16) / 2) + 6,
       Math.ceil(textWidth(id, 12) / 2) + 6,
     )
@@ -56,10 +58,11 @@ export function layout(diagram: Diagram) {
   // Stagger adjacent columns more tightly when no route needs a horizontal bypass.
   const columns = new Map(diagram.nodes.map((node) => [node.id, node.at[0]]))
   const staggered =
+    !zoned &&
     diagram.nodes.every(({ at: [col, row] }) => !cells.has(`${col},${row + 1}`)) &&
     diagram.edges.every((e) => Math.abs(columns.get(e.from)! - columns.get(e.to)!) === 1)
-  const rowStep = staggered ? fullStep / 2 : fullStep
-  const height = heading + lastRow * rowStep + fullStep + 12
+  const rowStep = staggered ? fullStep / 2 : zoned ? fullStep + 42 : fullStep
+  const height = heading + lastRow * rowStep + fullStep + (zoned ? 54 : 12)
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height)) {
     throw new DiagramError(diagram.id, "nodes", "grid exceeds the renderable coordinate range")
   }
@@ -69,7 +72,10 @@ export function layout(diagram: Diagram) {
     id,
     at: [col, row],
   } of diagram.nodes) {
-    centers.set(id, [width / 2 + (2 * col - lastCol) * halfStep, heading + 100 + row * rowStep])
+    centers.set(id, [
+      width / 2 + (2 * col - lastCol) * halfStep,
+      heading + (zoned ? 135 : 100) + row * rowStep,
+    ])
   }
 
   const parallel = new Map<string, DiagramEdge[]>()
@@ -86,13 +92,47 @@ export function layout(diagram: Diagram) {
       offsets.set(edge.id, (index - (siblings.length - 1) / 2) * spacing)
     })
   }
+  // Reserve only the part of a track used by a bend. Disjoint paths can reuse it.
+  function lanes() {
+    const tracks = new Map<number, Array<[number, number]>>()
+    return (base: number, from: number, to: number, offset: number) => {
+      const left = Math.min(from, to),
+        right = Math.max(from, to)
+      const candidates = [0, -10, 10, -20, 20]
+        .map((d) => base + d + offset)
+        .filter((t) => Math.abs(t - base) <= 24)
+      const free =
+        candidates.find((t) => !(tracks.get(t) ?? []).some(([a, b]) => left < b && a < right)) ??
+        base + offset
+      const used = tracks.get(free) ?? []
+      used.push([left, right])
+      tracks.set(free, used)
+      return free
+    }
+  }
+  const horizontal = lanes(),
+    vertical = lanes()
   const routes = diagram.edges.map((edge) => {
     const a = centers.get(edge.from)!
     const b = centers.get(edge.to)!
     const offset = offsets.get(edge.id)!
-    return { edge, points: route(a, b, halfStep, centers, offset) }
+    return { edge, points: route(a, b, halfStep, centers, offset, horizontal, vertical) }
   })
-  return { width, height, centers, routes, halfWidth }
+  // Merge contiguous cells only. A hand-placed third party must stay outside the boundary.
+  const bands: { zone: string; x: number; y: number; width: number }[] = []
+  if (zoned) {
+    for (const { id, zone } of [...diagram.nodes].sort(
+      (a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0],
+    )) {
+      if (!zone) continue
+      const [x, y] = centers.get(id)!
+      const last = bands.at(-1)
+      if (last && last.zone === zone && last.y === y && last.x + last.width === x - halfStep)
+        last.width += 2 * halfStep
+      else bands.push({ zone, x: x - halfStep, y, width: 2 * halfStep })
+    }
+  }
+  return { width, height, centers, routes, halfWidth, bands }
 }
 
 function route(
@@ -101,6 +141,8 @@ function route(
   halfStep: number,
   centers: Map<string, Point>,
   offset: number,
+  horizontal: (y: number, a: number, b: number, offset: number) => number,
+  vertical: (x: number, a: number, b: number, offset: number) => number,
 ): Point[] {
   const [x, y] = a
   const [toX, toY] = b
@@ -146,10 +188,15 @@ function route(
     if (!blocked) return [start, end]
   }
 
-  const first = x + dx * halfStep + offset
-  const last = toX - dx * halfStep + offset
-  if (first === last) return [start, [first, start[1]], [first, end[1]], end]
+  const exit = x + dx * halfStep,
+    entry = toX - dx * halfStep
+  if (exit === entry) {
+    const bend = vertical(exit, start[1], end[1], offset)
+    return [start, [bend, start[1]], [bend, end[1]], end]
+  }
 
-  const track = y + (dy > 0 ? bottom + 32 : -top - 32) + offset / 2
+  const track = horizontal(y + (dy > 0 ? bottom + 32 : -top - 32), exit, entry, offset / 2)
+  const first = vertical(exit, start[1], track, offset)
+  const last = vertical(entry, track, end[1], offset)
   return [start, [first, start[1]], [first, track], [last, track], [last, end[1]], end]
 }

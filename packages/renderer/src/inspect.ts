@@ -13,11 +13,20 @@ function inside(value: number, a: number, b: number) {
 
 /** Report crowded labels and interior crossings, excluding shared endpoints and bends. */
 export function inspectDiagram(input: Diagram): DiagramIssue[] {
-  const { width, height, centers, routes, halfWidth } = layout(defineDiagram(input))
+  const { width, height, centers, routes, halfWidth, bands } = layout(defineDiagram(input))
   const issues: DiagramIssue[] = []
-  placeLabels(routes, centers, halfWidth, width, height, undefined, (id) => {
-    issues.push({ code: "LABEL_COLLISION", edges: [id] })
-  })
+  placeLabels(
+    routes,
+    centers,
+    halfWidth,
+    width,
+    height,
+    undefined,
+    (id) => {
+      issues.push({ code: "LABEL_COLLISION", edges: [id] })
+    },
+    bands,
+  )
   type Segment = { from: Point; to: Point; id: string }
   const vertical: Segment[] = []
   const horizontal: Segment[] = []

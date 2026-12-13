@@ -1,7 +1,6 @@
 {
   "name": "@relay/cli",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "Build and inspect portable Relay diagrams",
   "type": "module",
   "bin": {
@@ -17,12 +16,24 @@
     "test:browser": "node --test test/browser.mjs"
   },
   "devDependencies": {
-    "@relay/core": "0.0.0",
-    "@relay/renderer": "0.0.0",
+    "@relay/core": "0.1.0",
+    "@relay/renderer": "0.1.0",
     "@types/node": "24.19.5",
     "ajv": "8.20.0",
     "esbuild": "0.28.2",
     "fflate": "0.8.4",
-    "playwright-core": "1.53.2"
+    "playwright-core": "1.53.2",
+    "@relay/otlp": "0.1.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/asabla/relay.git",
+    "directory": "packages/cli"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

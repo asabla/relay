@@ -7,6 +7,8 @@ export interface DiagramNode {
   readonly symbol: string
   readonly at: GridPosition
   readonly description?: string
+  /** Group components into a labelled infrastructure or service boundary. */
+  readonly zone?: string
   /** ID of a separate diagram that describes this node. */
   readonly detail?: string
 }

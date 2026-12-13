@@ -7,11 +7,21 @@ npm ci
 npm run preview:pages
 ```
 
-Open [the showcase](http://127.0.0.1:8080/relay/). The preview serves only the generated site. The four views use relative URLs so the same files work at the project path on GitHub Pages. The simulator generates its data locally. Use `npm run demo:otel` separately to test an OpenTelemetry sender.
+Open [the showcase](http://127.0.0.1:8080/relay/). The preview serves only the generated site. The five views use relative URLs so the same files work at the project path on GitHub Pages. The simulator generates its data locally. Use `npm run demo:otel` separately to test an OpenTelemetry sender.
+
+## Replay a local recording
+
+Open [Flight lab](http://127.0.0.1:8080/relay/lab.html). Select a component. Open **Edit**, change its label or zone and choose **Apply**. Use **Undo** to reverse the edit. Open **Project** and choose **Save project** to keep the source. Open **Map tools** to save an SVG. If the view has component descriptions, select **Include notes** to print them. Follow the [recording example](../docs/exploration.md) to load data from the SDK.
 
 ## Follow a frame
 
 Choose **Play** on the system map. Each segment above a stage represents one connection. The taller orange segment marks the current step. The counter shows the step number and the source and destination IDs. Select **Decode** to pause at the first worker, then use **Step** to compare the two workers. **Slow decode** moves the latency reading past the white limit marker.
+
+## Compare retries
+
+Open [Simulation](http://127.0.0.1:8080/relay/simulation.html) and select **Orbit EXT #1** in the trace. The clock stops and frame 02 stays selected. Compare the retry delays for **Orbit EXT #1** and **Orbit EXT #2**. Select **Complete** to see the third call succeed. On a phone, use the event menu beside **Step**. Choose **Follow** in the trace menu to track the active frame again.
+
+To return to an earlier error after recovery, open the issue menu beside **Trace** and choose **Frame 02 · Orbit EXT #1**. Select **T+0.265 s** to rewind to the failure. Expand **Trace and span IDs** and select **Copy replay link** to share this point in the simulation. On narrow screens, **Trace** and **Map** move between the two panels.
 
 ## Inspect an export
 

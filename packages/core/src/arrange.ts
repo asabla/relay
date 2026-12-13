@@ -9,6 +9,7 @@ export type LayoutInput = Omit<Diagram, "nodes"> & {
 export function arrangeDiagram(
   input: LayoutInput,
   direction: "horizontal" | "vertical" = "horizontal",
+  previous?: Diagram,
 ): Diagram {
   if (direction !== "horizontal" && direction !== "vertical")
     throw new DiagramError(input.id, "direction", "expected horizontal or vertical")
@@ -29,6 +30,17 @@ export function arrangeDiagram(
     occupied.set(key, id)
     positions.set(id, at)
   })
+
+  // Explicit pins take priority. Preserve surviving positions when editing a live map.
+  if (previous?.id === diagram.id) {
+    const prior = new Map(previous.nodes.map((n) => [n.id, n.at]))
+    for (const { id } of diagram.nodes) {
+      const cell = prior.get(id)
+      if (!cell || occupied.has(cell.join()) || positions.has(id)) continue
+      positions.set(id, cell)
+      occupied.set(cell.join(), id)
+    }
+  }
 
   const ids = diagram.nodes.map((n) => n.id)
   const incoming = new Map(ids.map((id) => [id, new Set<string>()]))
@@ -66,7 +78,27 @@ export function arrangeDiagram(
   const order = new Map<string, number>()
   const widest = layers.reduce((size, layer) => Math.max(size, layer.length), 0)
   // The renderer uses half-height tracks for staggered adjacent columns.
+  const zones = new Map(diagram.nodes.map((n) => [n.id, n.zone]))
+  // Reserve a band for each zone, sized by its busiest layer.
+  const bands = new Map<string | undefined, number>()
+  if (diagram.nodes.some((n) => n.zone)) {
+    for (const layer of layers) {
+      const counts = new Map<string | undefined, number>()
+      for (const id of layer) {
+        const zone = zones.get(id)
+        const count = (counts.get(zone) ?? 0) + 1
+        counts.set(zone, count)
+        bands.set(zone, Math.max(count, bands.get(zone) ?? 0))
+      }
+    }
+    let start = 0
+    for (const [zone, size] of bands) {
+      bands.set(zone, start)
+      start += size
+    }
+  }
   const stagger =
+    !bands.size &&
     direction === "horizontal" &&
     positions.size === 0 &&
     diagram.edges.every((e) => Math.abs((rank.get(e.from) ?? 0) - (rank.get(e.to) ?? 0)) === 1)
@@ -79,7 +111,10 @@ export function arrangeDiagram(
     }
     layer.sort((a, b) => scores.get(a)! - scores.get(b)! || inputOrder.get(a)! - inputOrder.get(b)!)
     let slot = Math.floor((widest - layer.length) * (stagger ? 1 : 0.5))
+    const cursors = new Map(bands)
     for (const id of layer) {
+      const zone = zones.get(id)
+      slot = cursors.get(zone) ?? slot
       let at = positions.get(id)
       if (!at) {
         const cell = (): GridPosition =>
@@ -89,6 +124,7 @@ export function arrangeDiagram(
         positions.set(id, at)
         occupied.set(at.join(), id)
         slot += stagger ? 2 : 1
+        if (bands.size) cursors.set(zone, slot)
       }
       order.set(id, at[direction === "horizontal" ? 1 : 0])
     }

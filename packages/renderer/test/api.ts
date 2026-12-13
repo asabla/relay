@@ -1,5 +1,11 @@
 import { defineDiagram } from "@relay/core"
-import { renderSvg, type Theme, type RenderOptions } from "@relay/renderer"
+import {
+  renderSvg,
+  type Theme,
+  type RenderOptions,
+  type DependencyDirection,
+  type SvgOptions,
+} from "@relay/renderer"
 
 const diagram = defineDiagram({
   id: "image-path",
@@ -42,6 +48,12 @@ const animated: boolean = display.pulse("frames")
 const accepted: boolean = display.update({ key: "decode.p95", value: 0, unit: "ms", observedAt: 0 })
 // @ts-expect-error A measurement requires an observation time.
 display.update({ key: "decode.p95", value: 10, unit: "ms" })
+const direction: DependencyDirection = "upstream"
+const drawing: SvgOptions = { target: "decoder", notes: true, direction }
+renderSvg(diagram, drawing)
+display.exportSvg(drawing)
+// @ts-expect-error Only upstream and downstream are valid dependency directions.
+renderSvg(diagram, { target: "decoder", direction: "left" })
 display.destroy()
 
 import { isSymbolName, renderSymbol, symbols, symbolGroups, type SymbolName } from "@relay/renderer"

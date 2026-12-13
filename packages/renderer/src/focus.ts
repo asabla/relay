@@ -14,3 +14,34 @@ export function neighborhood(diagram: Diagram, target: string) {
   if (nodes.length === 0) throw new RangeError("Unknown target " + target)
   return { nodes, edges }
 }
+
+export type DependencyDirection = "upstream" | "downstream"
+
+/** Follow all reachable senders or receivers, including cycles, exactly once. */
+export function dependencies(diagram: Diagram, target: string, direction: DependencyDirection) {
+  if (direction !== "upstream" && direction !== "downstream")
+    throw new RangeError("Expected upstream or downstream")
+  const upstream = direction === "upstream"
+  const edge = diagram.edges.find((e) => e.id === target)
+  const queue = new Set([edge ? (upstream ? edge.from : edge.to) : target])
+  if (!edge && !diagram.nodes.some((n) => n.id === target))
+    throw new RangeError("Unknown target " + target)
+  const byNode = new Map<string, Diagram["edges"][number][]>()
+  for (const e of diagram.edges) {
+    const key = upstream ? e.to : e.from
+    const list = byNode.get(key) ?? []
+    list.push(e)
+    byNode.set(key, list)
+  }
+  const links = new Set(edge ? [edge] : [])
+  for (const id of queue)
+    for (const e of byNode.get(id) ?? []) {
+      links.add(e)
+      queue.add(upstream ? e.from : e.to)
+    }
+  if (edge) {
+    queue.add(edge.from)
+    queue.add(edge.to)
+  }
+  return { nodes: diagram.nodes.filter((n) => queue.has(n.id)), edges: [...links] }
+}

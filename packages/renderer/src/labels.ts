@@ -20,8 +20,14 @@ export function placeLabels(
   height: number,
   live?: ReadonlySet<string>,
   onCollision?: (id: string) => void,
+  bands: readonly { zone: string; x: number; y: number }[] = [],
 ) {
-  const obstacles: Box[] = []
+  const obstacles: Box[] = bands.map(({ zone, x, y }) => ({
+    left: x + 24,
+    right: x + 36 + textWidth(zone, 12),
+    top: y - 110,
+    bottom: y - 88,
+  }))
   for (const [x, y] of centers.values()) {
     obstacles.push({ left: x - 54, right: x + 54, top: y - 54, bottom: y + 48 })
     obstacles.push({ left: x - halfWidth, right: x + halfWidth, top: y + 48, bottom: y + 96 })
@@ -88,6 +94,21 @@ export function placeLabels(
         if (x === u) {
           consider(x + radius + 7, (y + v) / 2)
           consider(x - radius - 7, (y + v) / 2)
+        }
+      }
+    }
+    // A long orthogonal segment may still have a clear interval off centre.
+    if (fewest > 0) {
+      for (let i = 1; i < points.length && fewest; i++) {
+        const [x, y] = points[i - 1]!,
+          [u, v] = points[i]!
+        const length = Math.abs(x - u) + Math.abs(y - v)
+        const margin = x === u ? halfHeight + extra : radius
+        for (let d = margin; d <= length - margin && fewest; d += Math.max(8, length / 48)) {
+          for (const sign of [-1, 1]) {
+            if (x === u) consider(x + sign * (radius + 7), y + Math.sign(v - y) * d)
+            else consider(x + Math.sign(u - x) * d, y + sign * (15 + extra))
+          }
         }
       }
     }

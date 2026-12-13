@@ -1,4 +1,7 @@
-import { context, groups, matches, points, readLog, readSpan } from "./decode.js"
+export * from "./history.js"
+export { discoverServices } from "./topology.js"
+import { filterHistory, type TimeRange } from "./history.js"
+import { aggregates, context, groups, matches, points, readLog, readSpan } from "./decode.js"
 
 type Attributes = Readonly<Record<string, string>>
 
@@ -9,6 +12,7 @@ export interface Route {
   readonly unit: string
   readonly attributes?: Attributes
   readonly operation: string
+  readonly statistic?: "gauge" | "counter" | "rate" | "p50" | "p95" | "p99"
 }
 
 export type Signal = "metrics" | "traces" | "logs"
@@ -43,6 +47,7 @@ export interface OtlpStore {
   ingest(signal: Signal, input: unknown): void
   /** Read gauges and spans across the current observation window. */
   snapshot(): Snapshot
+  history(range: TimeRange): Snapshot
   /** Return matching spans in start order, with their most recent correlated log. */
   trace(traceId: string): TraceSpan[]
   /** Drop retained data while keeping route definitions. */
@@ -91,9 +96,13 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): Ot
     )
       throw new TypeError("Expected a key, metric, unit, operation and service name")
     if (keys.has(route.key)) throw new RangeError("Duplicate route key: " + route.key)
+    if (!["gauge", "counter", "rate", "p50", "p95", "p99"].includes(route.statistic ?? "gauge"))
+      throw new TypeError("Unknown metric statistic")
     keys.add(route.key)
     return {
       route: { ...route, resource: { ...route.resource }, attributes: { ...route.attributes } },
+      samples: new Map<string, Measurement>(),
+      counters: new Map<string, { end: bigint; start: bigint | undefined; value: number }>(),
       sample: undefined as Measurement | undefined,
       spans: new Map<string, Span>(),
       logs: new Map<string, Log>(),
@@ -103,6 +112,10 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): Ot
   function prune(now: number) {
     const from = now - windowMs
     for (const channel of channels) {
+      for (const [key, item] of channel.samples)
+        if (item.observedAt < from) channel.samples.delete(key)
+      for (const [key, item] of channel.counters)
+        if (Number(item.end / 1000000n) < from) channel.counters.delete(key)
       if (channel.sample && channel.sample.observedAt < from) channel.sample = undefined
       for (const [key, item] of channel.spans) if (item.endedAt < from) channel.spans.delete(key)
       for (const [key, item] of channel.logs) if (item.observedAt < from) channel.logs.delete(key)
@@ -118,14 +131,49 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): Ot
       if (!targets.length) continue
       for (const record of records) {
         if (signal === "metrics") {
-          for (const { observedAt, value, labels } of points(record)) {
-            if (!recent(observedAt)) continue
-            for (const channel of targets) {
-              const { key, unit, metric, attributes } = channel.route
-              if (record.name !== metric || record.unit !== unit || !matches(labels, attributes))
+          for (const channel of targets) {
+            const { key, unit, metric, attributes, statistic = "gauge" } = channel.route
+            if (record.name !== metric || record.unit !== unit) continue
+            const accept = (value: number, observedAt: number) => {
+              if (!Number.isFinite(value)) return
+              const sample = {
+                key,
+                unit: statistic === "rate" ? unit + "/s" : unit,
+                value,
+                observedAt,
+              }
+              remember(channel.samples, String(observedAt), sample, (s) => s.observedAt)
+              if (!channel.sample || observedAt > channel.sample.observedAt) channel.sample = sample
+            }
+            if (statistic === "gauge") {
+              for (const p of points(record))
+                if (recent(p.observedAt) && matches(p.labels, attributes))
+                  accept(p.value, p.observedAt)
+              continue
+            }
+            for (const p of [...aggregates(record, statistic)].sort(
+              (a, b) => a.observedAt - b.observedAt,
+            )) {
+              if (!recent(p.observedAt) || !matches(p.labels, attributes)) continue
+              if (statistic !== "rate") {
+                accept(p.value, p.observedAt)
                 continue
-              if (!channel.sample || observedAt > channel.sample.observedAt)
-                channel.sample = { key, unit, value, observedAt }
+              }
+              if (p.temporality === 1 && p.start && p.start < p.end) {
+                accept((p.value * 1e9) / Number(p.end - p.start), p.observedAt)
+              } else if (p.temporality === 2 && p.series.length <= 4096) {
+                const series = identity + p.series
+                const last = channel.counters.get(series)
+                if (last && p.end <= last.end) continue
+                remember(
+                  channel.counters,
+                  series,
+                  { end: p.end, start: p.start, value: p.value },
+                  (s) => Number(s.end / 1000000n),
+                )
+                if (last && p.start === last.start && p.value >= last.value)
+                  accept(((p.value - last.value) * 1e9) / Number(p.end - last.end), p.observedAt)
+              }
             }
           }
           continue
@@ -182,10 +230,19 @@ export function createOtlpStore(routes: readonly Route[], windowMs = 60_000): Ot
   function clear() {
     for (const channel of channels) {
       channel.sample = undefined
+      channel.samples.clear()
+      channel.counters.clear()
       channel.spans.clear()
       channel.logs.clear()
     }
   }
 
-  return { ingest, snapshot, trace, clear }
+  function history(range: TimeRange) {
+    prune(Date.now())
+    return filterHistory(
+      { samples: channels.flatMap((c) => [...c.samples.values()]), spans: spansFor() },
+      range,
+    )
+  }
+  return { ingest, snapshot, trace, clear, history }
 }

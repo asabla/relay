@@ -13,11 +13,21 @@ export const invocation =
       : "relay"
 
 export const commands = {
+  discover: {
+    options: ["output", "external"],
+    usage: "discover <directory|file|-> [--external] [-o file]",
+    description: "Build a project from package manifests, Compose JSON or OTLP traces.",
+    notes: [
+      "Use --external to include third-party package dependencies. Existing outputs are protected.",
+    ],
+    example: "discover . -o packages.relay.json",
+  },
   mcp: {
-    options: ["output-dir"],
-    usage: "mcp [file] [--output-dir directory]",
+    options: ["output-dir", "workspace"],
+    usage: "mcp [file] [--output-dir directory] [--workspace directory-or-file]",
     description: "Serve Relay tools to an MCP client over standard input and output.",
     notes: [
+      "Use --workspace to allow discovery from one directory or export file.",
       "Supply an existing --output-dir to enable new JSON, SVG and HTML files.",
       "Use a separate process for each project. Close stdin to stop.",
     ],
@@ -47,15 +57,17 @@ export const commands = {
     example: "init --template microservices -o checkout.relay.json",
   },
   render: {
-    options: ["output", "force", "theme", "format", "view", "target"],
+    options: ["output", "force", "theme", "format", "view", "target", "direction", "notes"],
     usage:
-      "render <file> [-o file] [--view id] [--target id] [--format svg|html] [--theme mission-control|manual]",
+      "render <file> [-o file] [--view id] [--target id [--direction upstream|downstream]] [--notes] [--format svg|html] [--theme mission-control|manual]",
     description: "Export a documentation SVG or interactive offline HTML.",
     notes: [
       input,
       write,
       "The .svg or .html extension sets the format. Without an output path, stdout defaults to SVG.",
       "Use --target to highlight a component or link. Other items remain visible.",
+      "For SVG, add --direction upstream or --direction downstream to follow all dependencies of the target.",
+      "For SVG, use --notes to print component descriptions below the map.",
       "Use --view to start at a detail diagram. SVG contains only this view. --theme overrides the project theme.",
     ],
     example: "render architecture.relay.json -o architecture.html",

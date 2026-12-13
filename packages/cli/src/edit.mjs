@@ -31,7 +31,7 @@ export const actions = {
     description:
       "Change component fields or the label and endpoints of a link. The ID stays the same.",
     required: ["id"],
-    optional: ["label", "symbol", "description", "at", "from", "to"],
+    optional: ["label", "symbol", "zone", "description", "at", "from", "to"],
   },
   connect: {
     description: "Connect components in flow order.",
@@ -42,7 +42,7 @@ export const actions = {
     description:
       "Add a component. Use from for an existing sender or to for an existing receiver. Use via for the link label.",
     required: ["id", "label", "symbol"],
-    optional: ["description", "at", "from", "to", "via"],
+    optional: ["zone", "description", "at", "from", "to", "via"],
   },
 }
 

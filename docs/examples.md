@@ -24,13 +24,17 @@ The [browser example](../packages/renderer/examples/interactive.mjs) runs locall
 
 Run `npm run demo` and select **Simulation**, or open [the local simulator](http://127.0.0.1:8080/simulation). The browser generates OTLP JSON for 18 image frames per cycle. No receiver or external service is required.
 
-1. **API outage** opens during a retry delay. Select either failed **Orbit EXT** call in the trace to pin frame 02. Select its parent span to inspect the resolver.
+1. **API outage** opens during a retry delay. Select **Orbit EXT #1** in the trace to pause playback and pin frame 02. The log shows a 220 ms retry delay. Select **Orbit EXT #2** to see the 440 ms delay. Use **Parent · Resolver** to inspect the caller. Expand **Trace and span IDs** to see the identifiers.
 2. Select **Play** to watch the retries and recovery. Each cycle starts again automatically. Use **Pause** to hold the current time. Use **Step** to advance to the next start or completion. Select a speed from 0.05× to 1×.
 3. Select **Slow worker** and open **Processor**. Compare the two workers. The merger must wait for both tiles.
 4. Select **Traffic burst** to see the queue grow while all external services stay available. Compare it with **Cascade**, where a burst coincides with failed orbit requests and a slow tile.
-5. Select **Nominal** for a healthy cycle. Select a timestamped event or drag the slider to pause at a specific point.
+5. Select **Nominal** for a healthy cycle. Select an event or drag the slider to pause at a specific point. On a phone, use the event menu beside **Step**.
 
 A pinned trace stays on its frame while the clock runs. Select **Follow** to track new work. Each new cycle clears the pin and starts at the first completed frame.
+
+To investigate a failure after recovery, select **Complete**. Open the issue menu beside **Trace**. Choose **Frame 02 · Orbit EXT #1**. The map shows the latest measurement and the trace shows the first failed call. Select **T+0.265 s** in the span details to see the map at the time of the error. The issue menu only lists errors and delays observed up to the replay time. It disappears when there are none.
+
+Expand **Trace and span IDs** and select **Copy replay link**. The link opens the simulator paused with the same scenario, time and span. It contains only the scenario name, the time offset in milliseconds and the simulated span ID. If clipboard access is unavailable, copy the selected address. Links from the local demo require a running local server.
 
 A dashed outline marks work in progress. Durations show elapsed time during a call and the last duration after completion. **EXT** marks external dependencies. The status code comes from the caller.
 
