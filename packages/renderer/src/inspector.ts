@@ -22,6 +22,9 @@ const roles = new Map<string, string>(
 )
 const messaging = new Set<string>([...symbolGroups.Messaging, "stream"])
 
+// Matches the round arrow badge on the map. The stylesheet colors it.
+const badgeGlyph = `<svg viewBox="0 0 24 24" width="22" height="22" focusable="false"><circle cx="12" cy="12" r="11"/><path d="M8 16l8-8M10 8h6v6"/></svg>`
+
 /** Describe the built-in symbol as a role, such as Services · Worker. */
 export function symbolRole(symbol: string) {
   const name = isSymbolName(symbol) ? symbols[symbol] : symbol
@@ -136,17 +139,21 @@ export function createInspector(context: InspectorContext) {
       return undefined
     }
 
+    const title = context.detailTitle?.(id)
     const actions = element("div", "", "actions")
-    const open = element("button", "Open detail", "open")
+    const open = element("button", "", "open")
     open.type = "button"
     open.onclick = () => context.enter(id)
-    const title = context.detailTitle?.(id)
-    const hint = element(
-      "span",
-      (title ? "Opens " + title : "Opens a detail view") + " · or double-click",
-      "hint",
-    )
-    actions.append(open, hint)
+    open.append(element("span", "Explore inside", "actionLabel"))
+    if (title) {
+      open.append(element("span", title, "destination"))
+    }
+
+    const glyph = element("span", "", "glyph")
+    glyph.setAttribute("aria-hidden", "true")
+    glyph.innerHTML = badgeGlyph
+    open.append(glyph)
+    actions.append(open, element("span", "Or double-click the component on the map", "hint"))
     return actions
   }
 
@@ -164,9 +171,9 @@ export function createInspector(context: InspectorContext) {
         ["Role", symbolRole(node.symbol)],
         ["Zone", node.zone],
       ]),
+      detailAction(node.id) ?? "",
       description,
       context.readings,
-      detailAction(node.id) ?? "",
       connectionList("Incoming", incoming, true),
       connectionList("Outgoing", outgoing, false),
     )
@@ -199,7 +206,8 @@ export function createInspector(context: InspectorContext) {
     name.textContent = "Select a component or connection"
     const hints = element("ul", "", "hints")
     for (const text of [
-      "Click to inspect. Double-click a service with a corner arrow to open its detail.",
+      "Click to inspect. A round arrow badge marks a component with a nested diagram.",
+      "Click the badge or double-click the component to explore inside.",
       "Hover to see direct connections.",
       "Scroll over the map to zoom. Drag to pan.",
       "Press ? on the map for keyboard shortcuts.",

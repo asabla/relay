@@ -128,7 +128,7 @@ display.updateMany([
 
 Set `showNavigator` to enable **Find component or link**. The picker selects a component or connection in the current diagram. Use the link ID to distinguish calls that share a protocol and endpoints. **Fit** appears when the diagram is wider than its viewport. Select it again to return to the selected component at the usual scale.
 
-Select a component to see its incoming and outgoing connections. Select a connection to inspect its endpoints. Use **Open detail** to enter a service from the selection panel. Each live reading shows its signal key and the observation time in UTC.
+Select a component to see its incoming and outgoing connections. Select a connection to inspect its endpoints. Use **Explore inside** to enter a service from the selection panel. Each live reading shows its signal key and the observation time in UTC.
 
 Use **Save SVG** to download the open view. Call `display.exportSvg()` to get the same SVG as a string, or `display.exportSvg({ theme: "manual" })` for a light background. The export includes the title, descriptions and connection labels. It excludes other diagrams, controls and live values.
 
@@ -146,7 +146,7 @@ if (target !== null) {
 
 Use `dependencies(diagram, target, direction)` for the nodes and edges on the path or `neighborhood(diagram, target)` for direct connections. The type `DependencyDirection` accepts `"upstream"` and `"downstream"`. A direction without a target or an unknown target throws a `RangeError`.
 
-With `explorer: true` or `explorer: "links"`, click a component to inspect it. Use **Open detail**, the corner arrow or a double-click to enter a service. From the keyboard, press Enter to inspect a component and Enter again to open its detail. Use the arrow keys to move between components and [ or ] to focus a connection. Use the inspector to follow a connection to either endpoint or highlight an upstream or downstream path. Scroll the mouse wheel over the canvas to zoom around the pointer. Drag the map to pan and use **Fit map** to return to the overview. Choose `"links"` for a standalone page where Relay can manage the URL fragment and browser history.
+With `explorer: true` or `explorer: "links"`, click a component to inspect it. A round arrow marks a component with a nested diagram. Click the arrow, double-click the component or choose **Explore inside** in the inspector. Use **Views** to open the diagram list and the chevrons to expand or collapse branches. From the keyboard, press Enter to inspect a component and Enter again to open its detail. Use the arrow keys to move between components and [ or ] to focus a connection. Use the inspector to follow a connection to either endpoint or highlight an upstream or downstream path. Scroll the mouse wheel over the canvas to zoom around the pointer. Drag the map to pan and use **Fit map** to return to the overview. Choose `"links"` for a standalone page where Relay can manage the URL fragment and browser history.
 
 Set `themeToggle: true` with the explorer to let readers switch between Manual (light) and Mission Control (dark). A saved choice takes precedence over `theme`. With neither, the viewer follows the system setting. The theme control is optional for embedded maps. The Manual palette omits live telemetry.
 

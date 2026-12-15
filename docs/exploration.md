@@ -24,9 +24,15 @@ The built-in demo repeats until paused. An imported recording stops at the last 
 
 ## Navigate an offline export
 
-Open a CLI HTML export. Select a component once to inspect its description and connections. Select a connection to see its endpoints. Click an empty part of the map to clear the selection. Choose **Open detail** or double-click a component with a corner arrow to explore its internal diagram. Follow the path above the diagram to return to a parent.
+Open a CLI HTML export. Select a component once to inspect its description and connections. Select a connection to see its endpoints. Click an empty part of the map to clear the selection.
 
-Search across views by name, ID, zone or a phrase from a component description. Use the up and down arrows to preview matches. Press Enter to visit a match or Escape to cancel. To jump between branches, choose a diagram in the view list.
+A round arrow marks a component with its own diagram. Click the arrow to open that diagram, or select the component to see the diagram title in the inspector and choose **Explore inside**. You can also double-click the component. Follow the path above the diagram to return to a parent.
+
+Search across views by name, ID, zone or a phrase from a component description. Use the up and down arrows to preview matches. Press Enter to visit a match or Escape to cancel.
+
+Choose **Inspector** to hide or show the selection panel. It starts open. You can keep selecting components and connections while it is hidden. Reopen it to see the current selection.
+
+For maps with more than one diagram, choose **Views** to open the sidebar. It starts closed. Use the chevron beside a diagram to expand or collapse its branch without leaving the current diagram. Choose a diagram name to go there.
 
 To trace a signal in the [telemetry example](../packages/cli#run-in-another-repository), select **Logs**.
 

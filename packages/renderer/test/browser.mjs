@@ -596,7 +596,7 @@ test("inspect the latest observation and follow a connection by keyboard", async
   assert.equal(await focus(), "UI-01")
   await host.getByRole("button", { name: /To Decoder/ }).click()
   assert.equal(await focus(), "DC-01")
-  await host.getByRole("button", { name: "Open detail", exact: true }).click()
+  await host.getByRole("button", { name: /^Explore inside/ }).click()
   assert.equal(await host.locator("svg").getAttribute("data-diagram"), "frame-decoder")
   await host.locator('[data-node="DC-A"]').click()
   await host.getByRole("button", { name: "Clear selection" }).press("Escape")

@@ -303,7 +303,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
 
     function related(id: string) {
       if (options.hasDetail(id)) {
-        const open = action("Open detail", () => options.enter(id))
+        const open = action(explore(options.detailTitle?.(id)), () => options.enter(id))
         open.style.background = color.trace
         open.style.color = color.board
       }
@@ -465,12 +465,12 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
 
   function markDetail(group: SVGGElement, id: string, description: string) {
     group.dataset.detail = ""
-    const marker = doc.createElementNS(SVG_NS, "path")
-    marker.setAttribute("d", "M33 -43h13v13M46 -43l-12 12")
-    marker.setAttribute("stroke", color.text)
-    marker.setAttribute("stroke-width", "2")
-    marker.setAttribute("fill", "none")
     if (!options.compact) {
+      const marker = doc.createElementNS(SVG_NS, "path")
+      marker.setAttribute("d", "M33 -43h13v13M46 -43l-12 12")
+      marker.setAttribute("stroke", color.text)
+      marker.setAttribute("stroke-width", "2")
+      marker.setAttribute("fill", "none")
       group.append(marker)
       group.setAttribute("aria-keyshortcuts", "Enter Space Shift+Enter")
       group.setAttribute(
@@ -480,16 +480,9 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       return
     }
 
-    // The corner arrow is an explicit way into the detail view.
-    const opener = doc.createElementNS(SVG_NS, "g")
-    const area = doc.createElementNS(SVG_NS, "rect")
-    opener.dataset.open = ""
-    area.setAttribute("x", "28")
-    area.setAttribute("y", "-48")
-    area.setAttribute("width", "24")
-    area.setAttribute("height", "24")
-    area.setAttribute("fill", "transparent")
-    opener.append(area, marker)
+    // The badge is an explicit way into the nested diagram.
+    const destination = options.detailTitle?.(id)
+    const opener = createBadge(doc, color, explore(destination))
     opener.addEventListener(
       "click",
       (event) => {
@@ -505,7 +498,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     group.setAttribute("aria-keyshortcuts", "Enter Space")
     group.setAttribute(
       "aria-description",
-      (description + " Press Enter to inspect. Press Enter again to open the detail view.").trim(),
+      `${description} Press Enter to inspect. Press Enter again to explore inside ${destination ?? "its nested diagram"}.`.trim(),
     )
   }
 
@@ -572,7 +565,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     const expandable = options.hasDetail(id)
     if (expandable) {
       markDetail(group, id, description)
-      title += " · Open detail"
+      title += " · " + explore(options.detailTitle?.(id))
     }
 
     if (group.hasAttribute("data-edge") && description) {
@@ -607,7 +600,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       if (label) {
         group.setAttribute(
           "aria-label",
-          `${label} ${text} · ${id}${expandable ? " · Open detail" : ""}`,
+          `${label} ${text} · ${id}${expandable ? " · " + explore(options.detailTitle?.(id)) : ""}`,
         )
         group.setAttribute("aria-description", `${describe(reading)} ${action}`.trim())
       } else {
@@ -810,6 +803,51 @@ function resolveTheme(theme: ViewOptions["theme"] = "mission-control") {
 
 function ink(r: Reading, color: Palette) {
   return r.state === "warning" ? color.warning : r.state === "nominal" ? color.trace : color.muted
+}
+
+/** The action that opens a nested diagram, named by its destination when known. */
+function explore(destination: string | undefined) {
+  return destination ? "Explore inside " + destination : "Explore inside"
+}
+
+function svgElement(doc: Document, tag: string, attributes: Record<string, string>) {
+  const element = doc.createElementNS(SVG_NS, tag)
+  for (const [name, value] of Object.entries(attributes)) {
+    element.setAttribute(name, value)
+  }
+
+  return element
+}
+
+// Grow the badge outward so it stays clear of the icon and the wire label above it.
+function createBadge(doc: Document, color: Palette, label: string) {
+  const opener = svgElement(doc, "g", { "data-open": "", transform: "translate(36 -30)" })
+  const badge = svgElement(doc, "g", { "data-badge": "" })
+  const tooltip = svgElement(doc, "title", {})
+  tooltip.textContent = label
+  badge.append(
+    svgElement(doc, "circle", { cx: "16", cy: "-16", r: "16", fill: "transparent" }),
+    svgElement(doc, "circle", {
+      "data-disc": "",
+      cx: "16",
+      cy: "-16",
+      r: "11",
+      fill: color.background,
+      stroke: color.shade,
+      "stroke-width": "1.25",
+    }),
+    svgElement(doc, "path", {
+      "data-arrow": "",
+      d: "M11.5 -11.5l9 -9M14.5 -20.5h6v6",
+      fill: "none",
+      stroke: color.muted,
+      "stroke-width": "2.4",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+    }),
+  )
+  opener.append(tooltip, badge)
+  return opener
 }
 
 function svgParts(svg: SVGSVGElement) {

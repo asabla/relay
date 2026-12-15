@@ -10,7 +10,7 @@ import { createViewTree } from "./tree.js"
 
 type Location = { view: string; target: string | null; direction?: DependencyDirection | "" }
 
-// The view list opens beside the map only from this width.
+// The view list closes when the window or map becomes narrower than this.
 const sidebarBreakpoint = 1100
 // On-screen width in pixels below which a selected component is too small to read.
 const legibleWidth = 80
@@ -23,6 +23,9 @@ export interface ExplorerState {
   readonly direction: string
   readonly query: string
   readonly sidebar: boolean
+  readonly inspector: boolean
+  /** Views whose child views are shown in the view list. */
+  readonly expanded?: readonly string[]
   readonly history: readonly Location[]
   readonly cursor: number
 }
@@ -62,6 +65,7 @@ export function createExplorer(
   const direction = () => ui.mode.value as DependencyDirection | ""
   const sync = createUrlSync(win, options.links, history, events.signal)
   const scrolls = rememberScroll(views.values(), events.signal)
+  const inspector = createInspector(doc, ui)
 
   function drawMap() {
     const view = current()
@@ -229,13 +233,37 @@ export function createExplorer(
 
   function setSidebar(open: boolean) {
     const available = tree.count > 1
-    tree.sidebar.hidden = !(open && available)
-    ui.viewsToggle.hidden = !available
-    ui.viewsToggle.setAttribute("aria-expanded", String(!tree.sidebar.hidden))
+    const shown = open && available
+    const toggle = ui.viewsToggle
+    toggle.hidden = !available
+    if (!shown && tree.sidebar.contains(doc.activeElement)) {
+      toggle.focus({ preventScroll: true })
+    }
+
+    tree.sidebar.hidden = !shown
+    toggle.setAttribute("aria-expanded", String(shown))
+    toggle.title = shown ? "Hide the view list" : "Show the view list"
+  }
+
+  // A view list toggle keeps a fitted overview fitted instead of zooming to the selection.
+  function toggleSidebar(open: boolean) {
+    follower.sidebarToggled()
+    setSidebar(open)
   }
 
   function bindToolbar() {
-    ui.viewsToggle.onclick = () => setSidebar(tree.sidebar.hidden)
+    ui.viewsToggle.onclick = () => toggleSidebar(tree.sidebar.hidden)
+    ui.inspectorToggle.onclick = () => {
+      // Like the view list, the inspector changes the map width.
+      follower.sidebarToggled()
+      inspector.set(!inspector.open, current())
+    }
+
+    tree.close.onclick = () => {
+      toggleSidebar(false)
+      ui.viewsToggle.focus({ preventScroll: true })
+    }
+
     ui.prev.onclick = () => step(-1, ui.prev)
     ui.next.onclick = () => step(1, ui.next)
     ui.mode.onchange = update
@@ -270,8 +298,8 @@ export function createExplorer(
       event.stopPropagation()
     }
 
-    // Open the view list by default only where it fits beside the map.
-    setSidebar(win.innerWidth >= sidebarBreakpoint)
+    // The view list starts closed on every screen. The Views switch opens it.
+    setSidebar(false)
     collapseWhenNarrow(win, tree.sidebar, () => setSidebar(false), events.signal)
   }
 
@@ -304,6 +332,8 @@ export function createExplorer(
   function changed() {
     const view = current()
     view.stage.append(ui.controls, minimap.mini)
+    // Before framing, so the frame uses the width the inspector leaves.
+    inspector.apply(view)
     follower.observe(view)
     if (!view.root.hasAttribute("data-framed")) {
       camera.frame(view)
@@ -325,6 +355,8 @@ export function createExplorer(
         direction: ui.mode.value,
         query: ui.input.value,
         sidebar: !tree.sidebar.hidden,
+        inspector: inspector.open,
+        expanded: tree.expanded(),
         ...history.capture(),
       }
     },
@@ -338,6 +370,10 @@ export function createExplorer(
         ui.mode.value = state.direction
         ui.input.value = state.query
         setSidebar(state.sidebar)
+        inspector.set(state.inspector, current())
+        if (state.expanded) {
+          tree.expand(state.expanded)
+        }
       }
 
       update()
@@ -391,6 +427,42 @@ function placeDirection(view: View, direction: HTMLElement, selected: boolean) {
   const body = panel?.querySelector(":scope > [data-body]")
   if (panel && body && direction.nextElementSibling !== body) {
     panel.insertBefore(direction, body)
+  }
+}
+
+/** Only the open view's inspector is in the page, so the choice is applied to each view shown. */
+function createInspector(doc: Document, ui: Toolbar) {
+  const toggle = ui.inspectorToggle
+  let open = true
+
+  function apply(view: View) {
+    const panel = view.root.querySelector<HTMLElement>(":scope > [data-inspector]")
+    if (panel) {
+      // One view is in the page at a time, so one id serves every panel.
+      panel.id ||= ui.id + "-inspector"
+      if (!open && panel.contains(doc.activeElement)) {
+        toggle.focus({ preventScroll: true })
+      }
+
+      panel.hidden = !open
+      toggle.setAttribute("aria-controls", panel.id)
+    } else {
+      toggle.removeAttribute("aria-controls")
+    }
+
+    toggle.setAttribute("aria-expanded", String(open))
+    toggle.title = open ? "Hide the inspector" : "Show the inspector"
+  }
+
+  return {
+    get open() {
+      return open
+    },
+    set(value: boolean, view: View) {
+      open = value
+      apply(view)
+    },
+    apply,
   }
 }
 
@@ -494,17 +566,21 @@ function showSelection(view: View, camera: Camera) {
   }
 
   view.center()
-  // Keep following later size changes. Only a manual zoom or pan stops that.
-  view.root.dataset.autoFrame = ""
+  // Keep following later size changes. Only a manual zoom or pan stops that. The value tells this
+  // framing apart from the whole overview, which camera.frame marks with an empty value.
+  view.root.dataset.autoFrame = "selection"
 }
 
 /**
  * Follow the viewport size until someone zooms or pans by hand. A view shown again at the same
- * size keeps its position. After a resize, a selection stays on screen and legible.
+ * size keeps its position. After a resize, a selection stays on screen and legible. Opening or
+ * closing the view list keeps a whole overview fitted instead.
  */
 function followViewport(win: Window, camera: Camera, current: () => View, drawMap: () => void) {
   const sizes = new WeakMap<HTMLElement, string>()
   let pending = 0
+  // Set from a view list toggle until the resize it causes has been handled.
+  let sidebarFrame = 0
 
   function resized() {
     const view = current()
@@ -516,6 +592,8 @@ function followViewport(win: Window, camera: Camera, current: () => View, drawMa
       camera.frame(view)
     } else if (!root.hasAttribute("data-auto-frame") || previous === size) {
       drawMap()
+    } else if (sidebarFrame && root.dataset.autoFrame === "") {
+      camera.frame(view)
     } else if (previous !== undefined && view.selected !== null) {
       // Zoom on the next frame. Scroll bars it adds would resize the viewport inside this callback.
       // A zoom or pan by hand before this frame keeps its framing.
@@ -539,10 +617,21 @@ function followViewport(win: Window, camera: Camera, current: () => View, drawMa
       observer.disconnect()
       observer.observe(view.viewport)
     },
+    /** Mark the next resize as a view list change. It arrives before the second frame. */
+    sidebarToggled() {
+      win.cancelAnimationFrame(sidebarFrame)
+      sidebarFrame = win.requestAnimationFrame(() => {
+        sidebarFrame = win.requestAnimationFrame(() => {
+          sidebarFrame = 0
+        })
+      })
+    },
     disconnect() {
       observer.disconnect()
       win.cancelAnimationFrame(pending)
+      win.cancelAnimationFrame(sidebarFrame)
       pending = 0
+      sidebarFrame = 0
     },
   }
 }
