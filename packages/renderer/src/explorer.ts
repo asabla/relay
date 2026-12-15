@@ -23,6 +23,7 @@ export interface ExplorerState {
   readonly direction: string
   readonly query: string
   readonly sidebar: boolean
+  readonly inspector: boolean
   /** Views whose child views are shown in the view list. */
   readonly expanded?: readonly string[]
   readonly history: readonly Location[]
@@ -64,6 +65,7 @@ export function createExplorer(
   const direction = () => ui.mode.value as DependencyDirection | ""
   const sync = createUrlSync(win, options.links, history, events.signal)
   const scrolls = rememberScroll(views.values(), events.signal)
+  const inspector = createInspector(doc, ui)
 
   function drawMap() {
     const view = current()
@@ -251,6 +253,12 @@ export function createExplorer(
 
   function bindToolbar() {
     ui.viewsToggle.onclick = () => toggleSidebar(tree.sidebar.hidden)
+    ui.inspectorToggle.onclick = () => {
+      // Like the view list, the inspector changes the map width.
+      follower.sidebarToggled()
+      inspector.set(!inspector.open, current())
+    }
+
     tree.close.onclick = () => {
       toggleSidebar(false)
       ui.viewsToggle.focus({ preventScroll: true })
@@ -324,6 +332,8 @@ export function createExplorer(
   function changed() {
     const view = current()
     view.stage.append(ui.controls, minimap.mini)
+    // Before framing, so the frame uses the width the inspector leaves.
+    inspector.apply(view)
     follower.observe(view)
     if (!view.root.hasAttribute("data-framed")) {
       camera.frame(view)
@@ -345,6 +355,7 @@ export function createExplorer(
         direction: ui.mode.value,
         query: ui.input.value,
         sidebar: !tree.sidebar.hidden,
+        inspector: inspector.open,
         expanded: tree.expanded(),
         ...history.capture(),
       }
@@ -359,6 +370,7 @@ export function createExplorer(
         ui.mode.value = state.direction
         ui.input.value = state.query
         setSidebar(state.sidebar)
+        inspector.set(state.inspector, current())
         if (state.expanded) {
           tree.expand(state.expanded)
         }
@@ -415,6 +427,42 @@ function placeDirection(view: View, direction: HTMLElement, selected: boolean) {
   const body = panel?.querySelector(":scope > [data-body]")
   if (panel && body && direction.nextElementSibling !== body) {
     panel.insertBefore(direction, body)
+  }
+}
+
+/** Only the open view's inspector is in the page, so the choice is applied to each view shown. */
+function createInspector(doc: Document, ui: Toolbar) {
+  const toggle = ui.inspectorToggle
+  let open = true
+
+  function apply(view: View) {
+    const panel = view.root.querySelector<HTMLElement>(":scope > [data-inspector]")
+    if (panel) {
+      // One view is in the page at a time, so one id serves every panel.
+      panel.id ||= ui.id + "-inspector"
+      if (!open && panel.contains(doc.activeElement)) {
+        toggle.focus({ preventScroll: true })
+      }
+
+      panel.hidden = !open
+      toggle.setAttribute("aria-controls", panel.id)
+    } else {
+      toggle.removeAttribute("aria-controls")
+    }
+
+    toggle.setAttribute("aria-expanded", String(open))
+    toggle.title = open ? "Hide the inspector" : "Show the inspector"
+  }
+
+  return {
+    get open() {
+      return open
+    },
+    set(value: boolean, view: View) {
+      open = value
+      apply(view)
+    },
+    apply,
   }
 }
 

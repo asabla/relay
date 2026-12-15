@@ -35,6 +35,8 @@ export const icons = {
   tools: icon("M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4"),
   // The left panel fills while the view list is open.
   views: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path data-panel d="M4 5h5v14H4z"/><path d="M4 5h16v14H4zM9 5v14"/></svg>`,
+  // The right panel fills while the inspector is open.
+  inspector: `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path data-panel d="M15 5h5v14h-5z"/><path d="M4 5h16v14H4zM15 5v14"/></svg>`,
 }
 
 /** Static explorer chrome. All dynamic text is added later with textContent. */
@@ -45,6 +47,7 @@ export function createToolbar(doc: Document) {
   bar.dataset.toolbar = ""
   bar.innerHTML = `<style>${workspaceStyle}</style>
   <button type="button" data-views-toggle aria-expanded="false" aria-controls="${id}-views" title="Show the view list" hidden>${icons.views}<span data-label>Views</span></button>
+  <button type="button" data-inspector-toggle aria-expanded="true" aria-label="Inspector" title="Hide the inspector">${icons.inspector}<span data-label>Inspector</span></button>
   <div data-search>
     <span data-field><input type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-results" placeholder="Search" aria-label="Search all views" title="Search all views (/)" autocomplete="off" spellcheck="false"></span>
     <div role="listbox" id="${id}-results" aria-label="Search results" data-results hidden></div>
@@ -116,6 +119,7 @@ function query(doc: Document, roots: readonly HTMLElement[]) {
 
   return {
     viewsToggle: get("[data-views-toggle]"),
+    inspectorToggle: get("[data-inspector-toggle]"),
     input: get<HTMLInputElement>("[data-search] input"),
     results: get<HTMLElement>("[role=listbox]"),
     mode: get<HTMLSelectElement>("select"),

@@ -30,6 +30,8 @@ A round arrow marks a component with its own diagram. Click the arrow to open th
 
 Search across views by name, ID, zone or a phrase from a component description. Use the up and down arrows to preview matches. Press Enter to visit a match or Escape to cancel.
 
+Choose **Inspector** to hide or show the selection panel. It starts open. You can keep selecting components and connections while it is hidden. Reopen it to see the current selection.
+
 For maps with more than one diagram, choose **Views** to open the sidebar. It starts closed. Use the chevron beside a diagram to expand or collapse its branch without leaving the current diagram. Choose a diagram name to go there.
 
 To trace a signal in the [telemetry example](../packages/cli#run-in-another-repository), select **Logs**.

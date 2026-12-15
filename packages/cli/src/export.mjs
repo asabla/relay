@@ -38,7 +38,8 @@ ${systemLight}
 body:has([data-relay-theme=manual]){background:#f5f2e7}
 body:has([data-relay-theme=mission-control]){background:#101b1e}
 main{max-width:1920px;margin:auto;--relay-map-height:max(320px,calc(100dvh - var(--relay-header-height,58px)))}
-@media (max-width:899px){main{--relay-map-height:clamp(230px,36dvh,370px)}}
+@media (max-width:899px){main:has([data-inspector]:not([hidden])){--relay-map-height:clamp(230px,36dvh,370px)}}
+@media (max-width:720px){main:has([data-views]:not([hidden])){--relay-map-height:clamp(230px,36dvh,370px)}}
 noscript svg{display:block;width:100%;height:auto}
 </style></head>
 <body><main><noscript>${renderSvg(diagram, { theme: project.theme, target })}</noscript></main><script type="application/json" id="project">${data}</script>

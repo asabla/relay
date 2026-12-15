@@ -324,6 +324,55 @@ function mapPosition(viewport) {
   ])
 }
 
+test("Inspector frees the map width without clearing the selected path", async (t) => {
+  const page = await openExplorer(t, { width: 1280, height: 720 })
+  const toggle = page.getByRole("button", { name: "Inspector", exact: true })
+  const panel = page.getByRole("complementary", { name: "Selection" })
+  const frame = page.getByLabel("Map viewport")
+  const orders = page.locator('[data-node="ORD"]')
+  const direction = page.getByLabel("Dependency direction")
+  assert.equal(await toggle.getAttribute("aria-expanded"), "true")
+  assert.ok(await panel.isVisible())
+  const width = (await frame.boundingBox()).width
+  await orders.click()
+  await direction.selectOption("upstream")
+  const selected = page.url()
+  await toggle.press("Enter")
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false")
+  assert.equal(await panel.isVisible(), false)
+  assert.ok((await frame.boundingBox()).width > width)
+  assert.equal(page.url(), selected)
+  assert.equal(await orders.getAttribute("aria-pressed"), "true")
+  assert.deepEqual(await visibleNodes(page), ["BUS", "DB", "GW", "ORD", "WEB"])
+
+  await page.getByRole("button", { name: "Views", exact: true }).click()
+  await page.getByRole("button", { name: "Switch to dark theme" }).click()
+  assert.equal(await panel.isVisible(), false)
+  await toggle.click()
+  assert.ok(await page.getByRole("navigation", { name: "Views" }).isVisible())
+  assert.equal(await direction.inputValue(), "upstream")
+  assert.equal(page.url(), selected)
+})
+
+test("a hidden Inspector follows navigation on a phone", async (t) => {
+  const page = await openExplorer(t, { width: 320, height: 800 }, { hasTouch: true })
+  const toggle = page.getByRole("button", { name: "Inspector", exact: true })
+  const panel = page.locator("[data-inspector]")
+  const frame = page.getByLabel("Map viewport")
+  const height = (await frame.boundingBox()).height
+  await toggle.tap()
+  assert.ok((await frame.boundingBox()).height > height)
+  await page.locator('[data-node="ORD"] [data-open]').tap()
+  await page.locator('[data-node="VAL"]').tap()
+  assert.equal(await panel.isVisible(), false)
+  assert.equal(await toggle.getAttribute("aria-controls"), await panel.getAttribute("id"))
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await toggle.tap()
+  assert.ok(await panel.isVisible())
+  assert.equal((await frame.boundingBox()).height, height)
+  assert.equal(await panel.locator("[data-name]").textContent(), "Validator")
+})
+
 test("Views folds branches independently and reveals a linked diagram", async (t) => {
   const page = await openExplorer(t, { width: 1440, height: 900 }, { nested: true })
   const toggle = page.getByRole("button", { name: "Views", exact: true })
