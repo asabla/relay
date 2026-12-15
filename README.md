@@ -1,8 +1,10 @@
 # Relay
 
-Relay is a TypeScript framework for drawing synoptic diagrams. A diagram shows how data flows between components in one service or across a distributed system.
+Relay turns a JSON project or TypeScript model into a map of how data moves through a system. Start with the services, then open a component to see how it works inside.
 
-Export the same project as an interactive HTML map for offline use and an SVG for documentation. In a TypeScript application, connect the map to OpenTelemetry data to inspect metrics, spans, and logs as you follow a request.
+Already have a Relay HTML file? Open it in your browser and [explore the map](docs/exploration.md#navigate-an-offline-export). The file works offline.
+
+Export the same project as interactive HTML for readers and a static SVG for documentation. In a TypeScript application, connect OpenTelemetry data to inspect metrics, spans and logs as you follow a request.
 
 [Create your first map](#create-your-first-map) · [Use TypeScript](docs/typescript.md) · [Explore the ground station](https://asabla.github.io/relay/) · [Replay a failure](https://asabla.github.io/relay/simulation.html)
 
@@ -54,13 +56,12 @@ npm run relay -- render orders.relay.json -o architecture.html
 npm run relay -- render orders.relay.json -o architecture.svg --theme manual
 ```
 
-1. Open `architecture.html` in a browser.
-2. Select **Order service**. Inspect the connections to the gateway, database and message broker.
-3. Choose **Explore inside** to see how **Validator** passes an order to **Transaction**.
-4. Return to **Checkout platform** using the path above the diagram.
-5. Select **Orders DB** and choose **Upstream**.
+1. Open `architecture.html` in a browser. Click the **Order service** symbol once. The inspector lists the incoming call from **Gateway** and the outgoing connections to **Orders DB** and **Kafka**.
+2. Choose **Explore inside** in the inspector. Follow the order from **Validator** to **Transaction**. The round arrow on **Order service** is a shortcut to this same diagram.
+3. Choose **Checkout platform** above the map to return to the overview.
+4. Select **Orders DB**. In the inspector, set **Highlight** to **Upstream**.
 
-The map highlights the path from **Browser** through **Gateway** and **Order service** to **Orders DB**.
+The map highlights the path from **Browser** through **Gateway** and **Order service** to **Orders DB**. The status reads **Upstream · 4 components · 3 connections**. Choose **Inspector** to hide the panel and give the path more room. Click an empty part of the map to clear the selection.
 
 Use `architecture.svg` for a static overview on a light background. Keep `orders.relay.json` for future edits.
 
@@ -69,7 +70,7 @@ Use `architecture.svg` for a static overview on a light background. Keep `orders
 - [Build a diagram in TypeScript](docs/typescript.md) or [embed an interactive map](docs/exploration.md#embed-the-explorer).
 - [Run the CLI in another repository](packages/cli/README.md#run-in-another-repository) or [edit a diagram](packages/cli/README.md#edit-a-diagram).
 - [Map an existing system from npm manifests, Compose JSON, or traces](packages/cli/README.md#discover-a-system).
-- [Follow an OpenTelemetry request](docs/examples.md#follow-an-opentelemetry-request) or [replay a recording](docs/exploration.md).
+- [Follow an OpenTelemetry request](docs/examples.md#follow-an-opentelemetry-request) or [replay a recording](docs/exploration.md#explore-a-recorded-request).
 - [Install the agent skill](packages/cli/README.md#install-in-a-harness) or [connect an MCP client](packages/cli/README.md#connect-an-mcp-client).
 
 ## Reference

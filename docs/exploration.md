@@ -1,4 +1,61 @@
-# Explore a recorded request
+# Explore a Relay map
+
+[Read an HTML map](#navigate-an-offline-export) · [Replay a recording](#explore-a-recorded-request) · [Arrange and print](#arrange-and-print-a-map) · [Embed the explorer](#embed-the-explorer) · [Prepare a release](#prepare-a-local-release)
+
+## Navigate an offline export
+
+Open the `.html` file in a browser with JavaScript enabled. Everything you need is in the file. If you have an SVG, ask for the HTML export or [make one from the project](../README.md#follow-an-order).
+
+### Follow a connection
+
+Click a component once. The **Inspector** lists its incoming and outgoing connections. Choose a connection from the list or click its line on the map. **From** selects the sender and **To** selects the receiver.
+
+Try this in the [checkout example](../README.md#create-your-first-map). Select **Order service**, choose the **SQL** connection to **Orders DB**, then choose **To · Orders DB**. Under **Highlight**, choose **Upstream**. You can now see every step from **Browser** to the database in this diagram.
+
+- **Downstream** follows the arrows from your selection. Choose **All connections** to highlight only the immediate connections.
+- **Fit selection** frames the highlighted path, or the selection and its neighbours when no direction is set.
+- Click empty space or the **×** in the inspector to clear the selection. To keep the selection and hide the panel, choose **Inspector** in the toolbar.
+
+### Open a nested diagram
+
+A round arrow marks a component with its own diagram. Click the arrow or double-click the component to open that diagram. To check the destination first, select the component and look for the diagram name on the **Explore inside** button. Choose a parent in the path above the map to return to its previous position and selection.
+
+On maps with multiple diagrams, choose **Views** to open the list. The first level is expanded and deeper branches are folded. A chevron shows or hides children without moving you to another diagram. Choose a diagram name to open it.
+
+Press `/` to search across diagrams for a component, connection or view. You can also search by ID, zone or a phrase from a description. Use the up and down arrows to move through results, Enter to visit one and Escape to cancel.
+
+### Adjust the workspace
+
+**Views** and **Inspector** work independently. On a phone, the left-panel icon controls Views and the right-panel icon controls Inspector. The inspector sits below the map. Close both panels to use the available screen for the diagram.
+
+The inspector starts open on each page load. While it is hidden you can change views, switch themes and select other items. Reopen it to see the current selection.
+
+Point at the area you want to examine and scroll up to zoom in or down to zoom out. You can also pinch or use the zoom buttons. Drag the grid to pan. On large diagrams, click the minimap to jump to another area. **Fit map** shows the entire current diagram.
+
+Choose **Dark** for Mission Control or **Light** for Manual. Relay remembers your choice when browser storage is available. Until you choose, it uses the author's starting theme or follows your system setting.
+
+### Save or share a path
+
+Open **Map tools** (the sliders icon on a phone).
+
+- With a selection, **Save highlighted SVG** captures the current diagram with the selection and its highlighted connections. **Save SVG** saves the same diagram without highlights. If components have descriptions, choose **Include notes** to print them below the diagram.
+- **Link to view** gives you an address to copy. It records the diagram, selection and highlight direction. The recipient needs access to the same HTML file. A local file address works only at that path. To share an offline map, send the HTML file itself.
+- **Back** and **Forward** revisit earlier selections. You can also use browser history when the browser allows the page to update its address.
+
+### Use the keyboard
+
+Press `?` for shortcuts. Tab to the map to use these keys.
+
+| Key | Action |
+| --- | --- |
+| Arrow keys | Move between components. On a connection, Left and Right move to its endpoints. |
+| `[` or `]` | Step through the focused component's connections. |
+| Enter or Space | Inspect the focused item. Press again on a selected component to open its nested diagram if it has one. |
+| Escape | Clear the selection. With nothing selected, go up one level. |
+| `+` or `-` | Zoom in or out. |
+| `0` or `F` | Fit the whole diagram or fit the selection. |
+
+## Explore a recorded request
 
 Use Node.js 24. From a clean checkout, run these commands.
 
@@ -21,30 +78,6 @@ Choose **Trend**, **Dial** or **Level** beside the signal to change how the read
 Use the arrow keys on the playback slider to jump between recorded events. Home and End go to the start and end. Focusing a span pauses playback. An exclamation mark identifies a warning, error or fatal log. Selecting a component with no measurements clears the previous reading.
 
 The built-in demo repeats until paused. An imported recording stops at the last event. The lab accepts [Relay snapshots](../packages/otlp#read-a-recording) with `samples` and `spans`. Give each route the ID of its diagram component or connection. Use unique IDs across views for direct navigation. When an ID occurs more than once, Relay prefers the current view. It will not guess between two other views.
-
-## Navigate an offline export
-
-Open a CLI HTML export. Select a component once to inspect its description and connections. Select a connection to see its endpoints. Click an empty part of the map to clear the selection.
-
-A round arrow marks a component with its own diagram. Click the arrow to open that diagram, or select the component to see the diagram title in the inspector and choose **Explore inside**. You can also double-click the component. Follow the path above the diagram to return to a parent.
-
-Search across views by name, ID, zone or a phrase from a component description. Use the up and down arrows to preview matches. Press Enter to visit a match or Escape to cancel.
-
-Choose **Inspector** to hide or show the selection panel. It starts open. You can keep selecting components and connections while it is hidden. Reopen it to see the current selection.
-
-For maps with more than one diagram, choose **Views** to open the sidebar. It starts closed. Use the chevron beside a diagram to expand or collapse its branch without leaving the current diagram. Choose a diagram name to go there.
-
-To trace a signal in the [telemetry example](../packages/cli#run-in-another-repository), select **Logs**.
-
-1. In the inspector, choose **Upstream**. The map highlights Application → Collector → Logs. Choose **Downstream** to see where the logs go next.
-2. Use **Fit selection** on the canvas to frame the highlighted path. With all connections visible, it frames the selection and its immediate neighbours.
-3. Switch between the light and dark themes. The diagram, selection, direction and zoom stay in place. Relay starts with the system preference unless the author supplied `--theme`. It remembers your choice when browser storage is available.
-4. Open **Map tools**. Choose **Save highlighted SVG** to preserve the path or **Save SVG** for the full map without highlights. If components have descriptions, select **Include notes** to print them below the map.
-5. Use browser Back and Forward to revisit your selection. Reload the page to restore it. To share the view, choose **Link to view** in **Map tools** and copy the address. The recipient needs access to the same HTML file. A local file address works only on a machine with that path.
-
-Point at the part of the map you want to examine. Scroll up to zoom in or down to zoom out. You can also pinch or use the zoom controls on the canvas. Drag the grid to pan or click the minimap to move to another region. **Fit map** brings the whole diagram back into view.
-
-With the map focused, use `+` and `-` to zoom, `0` to fit the map, and `F` to fit the selection. Press `/` to search or `?` for keyboard shortcuts. Press Escape inside **Map tools** to close the panel.
 
 ## Arrange and print a map
 

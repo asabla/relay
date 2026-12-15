@@ -179,4 +179,4 @@ A route matches service attributes, an operation and a gauge. The map shows the 
 
 ## Recorded data
 
-The [recorder](exploration.md) writes snapshots to a local SQLite database. A history provider returns the records in a time window. Flight lab reads a JSON export of that window. The host controls storage, retention and access. Keep one route configuration per database. Use the same signal keys in the map and recording.
+The [recorder](exploration.md#explore-a-recorded-request) writes snapshots to a local SQLite database. A history provider returns the records in a time window. Flight lab reads a JSON export of that window. The host controls storage, retention and access. Keep one route configuration per database. Use the same signal keys in the map and recording.

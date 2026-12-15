@@ -17,7 +17,7 @@ node relay.mjs render pipeline.relay.json -o pipeline.svg --theme manual
 node relay.mjs render pipeline.relay.json --target LOG --direction upstream --notes --theme manual -o logs.svg
 ```
 
-Open `pipeline.html`. Follow the collector's three outgoing connections to metrics, traces and logs. This is a diagram of the pipeline. For live readings, use the [OpenTelemetry adapter](../otlp).
+Open `pipeline.html`. Select **Logs**, then set **Highlight** to **Upstream** in the inspector. Follow the path from **Application** through **Collector** to **Logs**. The [map guide](../../docs/exploration.md#navigate-an-offline-export) covers zoom, keyboard navigation and sharing. For live readings, use the [OpenTelemetry adapter](../otlp).
 
 Open `logs.svg` to see the complete path from the application through the collector to the logs. For SVG output, `--direction` follows a component or link upstream or downstream. Omit it for direct connections. Use `--notes` to print component descriptions below the diagram.
 
@@ -59,7 +59,7 @@ node relay.mjs render orders.relay.json --view inside --theme manual -o inside.s
 node relay.mjs render orders.relay.json --target edge-1 -o orders.html
 ```
 
-Open `orders.html`. The SQL link is selected. In the inspector, choose **From · Entry**, then **Explore inside** to see **Jobs**. The image in `inside.svg` shows only that detail diagram.
+Open `orders.html`. The SQL link is selected. In the inspector, choose **From · Entry**, then **Explore inside** to open **Processing** and see **Jobs**. The image in `inside.svg` shows only that detail diagram.
 
 `--from API` connects the existing sender to the new database. Use `--to` when the new component sends to an existing receiver. Set the link label with `--via`. Both changes succeed or fail together.
 
@@ -108,7 +108,7 @@ node relay.mjs render calls.relay.json -o calls.html
 
 Use `-` for JSON on stdin. The directory reader skips hidden directories, dependency trees, common build folders and symbolic links. It does not execute package scripts. Review declared dependencies separately from observed traffic. Check service names before sharing the result.
 
-Use `--zone` with `edit add` or `edit update` to group components. For the checkout template, run `node relay.mjs edit architecture.relay.json update --id DB --zone Storage -o grouped.relay.json`.
+Use `--zone` with `edit add` or `edit update` to group components. For the [microservices example](#choose-a-template), run `node relay.mjs edit orders.relay.json update --id DB --zone Storage -o grouped.relay.json`.
 
 ## Connect an MCP client
 
@@ -170,7 +170,7 @@ For user-wide Codex access, extract to `~/.agents/skills`. For other [Agent Skil
 
 > Use $relay to map this repository. Include external dependencies and a detail view of one service. Identify uncertain links and return editable JSON, a README image and an offline HTML map.
 
-The agent reads available evidence and writes the project. The CLI renders explicit diagrams. Raw OTLP imports and live replay are outside this command set.
+The agent reads available evidence and writes the project. To infer service calls from an OTLP trace export, use [discover](#discover-a-system). To step through a recording, use [Flight lab](../../docs/exploration.md#explore-a-recorded-request).
 
 ## Command reference
 
@@ -180,14 +180,19 @@ Run `node relay.mjs help render` or `node relay.mjs render --help` for examples.
 | --- | --- |
 | `discover <directory or JSON file> [--external] [-o file]` | Infer a project from packages, Compose or OTLP traces |
 | `init [--template name] [--title text] [--theme theme] [-o file]` | New editable project. Existing files are protected. |
+| `describe <file> [--view id] [--target id]` | List diagrams, component IDs and connections |
+| `edit <file> <action> [--view id] [options] [-o file]` | [Change a diagram](#edit-a-diagram) and validate the result |
+| `mcp [file] [--output-dir directory] [--workspace directory-or-file]` | [Serve tools to an MCP client](#connect-an-mcp-client) over standard input and output |
 | `symbols [search <terms>]` | All symbols or matches by ID, name, category, keyword or meaning |
 | `schema [-o file]` | Version 1.0 JSON Schema |
-| `validate <file>` | Check project structure and references |
-| `inspect <file>` | Locate diagram and edge IDs for layout warnings |
+| `validate <file> [--strict]` | Check project structure and references |
+| `inspect <file> [--view id] [--target id]` | Locate diagram and edge IDs for layout warnings |
 | `layout <file> [-o file]` | Resolved JSON with positions and edge IDs |
-| `render <file> [-o file] [--format svg\|html] [--theme theme]` | Static overview or interactive map with details |
+| `render <file> [--view id] [--target id] [-o file] [--format svg\|html] [--theme theme]` | Static overview or interactive map with details |
 
 - `-o` and `--output` select a file. Without one, render writes SVG to stdout by default. Use `--format html` to stream HTML. A file ending in `.svg` or `.html` selects that format. The extension and explicit format must agree.
+- `--view` chooses the starting diagram. An SVG contains only that diagram. HTML includes that diagram and all diagrams reachable from it. Export from the overview to let readers navigate the full project.
+- `--target` selects a component or connection in that view. For SVG, add `--direction upstream` or `--direction downstream` to highlight a path and `--notes` to print descriptions. In HTML, readers choose the direction in the inspector and notes in **Map tools**.
 - `--theme manual` selects a light background. `--theme mission-control` selects a dark background. For SVG and the HTML fallback without JavaScript, the render option overrides the project theme for that export. The interactive viewer starts with the system preference unless you supply `--theme`. Switching themes saves the reader’s choice in browser storage when available. That choice takes precedence on subsequent visits.
 - `--force` replaces an existing output for render, layout or schema. Keep generated files separate from the source.
 
@@ -206,7 +211,8 @@ Use `--json` for structured output. Avoid `--interactive` in automation. On succ
 | --- | --- |
 | Cannot find the CLI after cloning | Run `npm ci` and `npm run build` at the repository root. |
 | Unknown symbol such as `kafka` | Search for the technology and use the ID in the first column. Use `broker` for the process or `topic` for a channel. |
-| A service does not open | Export HTML. Match the node's `detail` to an ID in the root `details` array. Validate the project. |
+| A click selects a service but stays on the map | Click the round arrow on the service or choose **Explore inside** in the inspector. If neither appears, check the node's `detail` against the IDs in `details` and validate the project. |
+| The map has no toolbar | Open the HTML file with JavaScript enabled. If it predates a viewer update, render it again from the JSON project with the current CLI. |
 | A file already exists | Choose a new name. Use `--force` only if you intend to replace generated output. |
 | `LABEL_COLLISION` or `EDGE_CROSSING` | Shorten labels, rearrange siblings or move a group of components to a detail view. Run `inspect` again. |
 

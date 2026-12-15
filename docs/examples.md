@@ -9,13 +9,13 @@ Use Node.js 24 and run `npm ci` in the Relay repository. Run the commands below 
 
 ## Explore the network
 
-Run `npm run demo` and open [the local ground station](http://127.0.0.1:8080/).
+Run `npm run demo` and open [the local ground station](http://127.0.0.1:8080/). This demo opens a service on a single click. To inspect it in place, hold Shift while clicking. In an [HTML export](exploration.md#navigate-an-offline-export), a single click selects the service and its round arrow opens it.
 
 1. Select **Slow decode**. Decoder latency increases from 38 ms to 482 ms. The queue on the gRPC connection grows.
 2. Click **Decoder** on the map. The view zooms into the service. Compare the workers and read the span and log for Worker B.
 3. Select **Ground station network** above the diagram to go back. Open **Gateway** to inspect the external Policy API.
 4. Select **Play** to follow 12 steps through the network, Gateway and Decoder. The route repeats until you select **Pause**. Select **Step** to advance one connection. If you open a service manually, playback stays inside that service. Select **Pause feed** to see stale readings after five seconds.
-5. Use **Find component** to inspect a service without opening it. On a narrow screen, **Fit** shows the entire diagram. Select **Fit** again to restore the previous scale.
+5. Use **Find component or link** to inspect a service without opening it. On a narrow screen, **Fit** shows the entire diagram. Select **Fit** again to restore the previous scale.
 6. The **Decoder** tab opens the same service on its own. **Manual** hides telemetry.
 
 The [browser example](../packages/renderer/examples/interactive.mjs) runs locally. To run its Chromium tests, set `CHROMIUM_PATH` to an installed executable or run `npx playwright-core install chromium`. Then run `npm run test:browser`.
