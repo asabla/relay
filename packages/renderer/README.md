@@ -126,13 +126,33 @@ display.updateMany([
 ])
 ```
 
-Set `showNavigator` to enable **Find component or link**. The picker selects a component or connection in the current diagram. Use the link ID to distinguish calls that share a protocol and endpoints. **Fit** appears when the diagram is wider than its viewport. Select it again to return to the selected component at the usual scale.
+### Choose how readers open a service
 
-Select a component to see its incoming and outgoing connections. Select a connection to inspect its endpoints. Use **Explore inside** to enter a service from the selection panel. Each live reading shows its signal key and the observation time in UTC.
+The example above uses the default browser view. Set `explorer` in the options passed to `mount` to get the controls used in [interactive HTML exports](../../docs/exploration.md#navigate-an-offline-export).
 
-Use **Save SVG** to download the open view. Call `display.exportSvg()` to get the same SVG as a string, or `display.exportSvg({ theme: "manual" })` for a light background. The export includes the title, descriptions and connection labels. It excludes other diagrams, controls and live values.
+| Option | Click **Decoder** | Navigation |
+| --- | --- | --- |
+| Omit `explorer` | Opens **Frame decoder**. Shift+click selects **Decoder** in place. | Use the path above the diagram to return. |
+| `explorer: true` | Selects **Decoder**. Click its round arrow or choose **Explore inside** to open **Frame decoder**. | Search all views, browse **Views**, or use **Back** and **Forward** in **Map tools**. |
+| `explorer: "links"` | Same as `true`. | Also enables **Link to view** and browser history. Use this when Relay can own the URL fragment. |
 
-Choose **Save highlighted SVG** in the selection panel or in **Map tools** when the explorer is enabled. By default a component highlights its direct connections and a link highlights its endpoints. Choose **Upstream** or **Downstream** to follow the full path in the current view. Other components stay visible.
+In the explorer, **Views** starts closed and is available for maps with multiple diagrams. **Inspector** starts open. Hiding it keeps the selection and highlighted path.
+
+Add `themeToggle: true` to let readers switch between Manual (light) and Mission Control (dark) in the explorer. A saved choice takes precedence over `theme`. If both are absent, Relay follows the system setting. The Manual palette omits live telemetry.
+
+With the default view, `showNavigator: true` adds **Find component or link** for the current diagram and **Fit** when the diagram is wider than its viewport. Select **Fit** again to restore the usual scale. In either view, selecting a connection shows its endpoints. Each live reading shows its signal key and observation time in UTC.
+
+### Keyboard navigation
+
+In the explorer, Tab enters the map. Press Enter to inspect a component and Enter again to open its nested diagram. Use the arrow keys to move between components and `[` or `]` to focus a connection. Press `?` for all shortcuts.
+
+In the default view, Tab moves through components and connections. Enter or Space opens a service. Shift+Enter inspects it in place. On a connection, press Left for the sender or Right for the receiver. Home and End focus the first and last components in definition order. Escape clears a selection on a focused component or connection. Otherwise it returns one level.
+
+### Save the current diagram
+
+Set `showNavigator: true` to offer **Save SVG** and **Save highlighted SVG**. In the default view, the highlighted export appears in the selection panel. In the explorer, open **Map tools** for both actions. Use **Highlight** in the inspector to follow an upstream or downstream path before saving.
+
+Call `display.exportSvg()` for an SVG string or `display.exportSvg({ theme: "manual" })` for a light background. The export includes the current diagram's title, descriptions and connection labels. It excludes other diagrams, controls and live values.
 
 Use the same options for `display.exportSvg` and `renderSvg`. Set `notes: true` to print each component description with its ID and label below the map.
 
@@ -146,11 +166,7 @@ if (target !== null) {
 
 Use `dependencies(diagram, target, direction)` for the nodes and edges on the path or `neighborhood(diagram, target)` for direct connections. The type `DependencyDirection` accepts `"upstream"` and `"downstream"`. A direction without a target or an unknown target throws a `RangeError`.
 
-With `explorer: true` or `explorer: "links"`, click a component to inspect it. A round arrow marks a component with a nested diagram. Click the arrow, double-click the component or choose **Explore inside** in the inspector. Use **Views** to open the diagram list and the chevrons to expand or collapse branches. From the keyboard, press Enter to inspect a component and Enter again to open its detail. Use the arrow keys to move between components and [ or ] to focus a connection. Use the inspector to follow a connection to either endpoint or highlight an upstream or downstream path. Scroll the mouse wheel over the canvas to zoom around the pointer. Drag the map to pan and use **Fit map** to return to the overview. Choose `"links"` for a standalone page where Relay can manage the URL fragment and browser history.
-
-Set `themeToggle: true` with the explorer to let readers switch between Manual (light) and Mission Control (dark). A saved choice takes precedence over `theme`. With neither, the viewer follows the system setting. The theme control is optional for embedded maps. The Manual palette omits live telemetry.
-
-Without the explorer, use Tab to reach connections and components. On a connection, press Left for the sender or Right for the receiver. Home and End focus the first and last components in definition order. Use the arrow keys to move focus between components. Shift+Enter or Shift+click selects a service in place. A corner arrow marks a service with a detail diagram. Click it or press Enter or Space to open it. Use the path above the diagram to return to any parent. Relay restores the selection, horizontal scroll position and keyboard focus. Escape clears a selection on a focused component or connection. Otherwise it returns one level.
+### Control the display from your application
 
 - `display.diagramId` and `display.selected` identify the active view and selection. `onNavigate(diagramId)` runs after a view change.
 - `select(id)` inspects a node or edge in place. Use `select(null)` to clear it. An unknown ID throws a `RangeError`.
