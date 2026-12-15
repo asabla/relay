@@ -819,11 +819,7 @@ function svgElement(doc: Document, tag: string, attributes: Record<string, strin
   return element
 }
 
-/**
- * A filled round arrow beside the top-right corner of a component. At far zoom it grows to the
- * right from its left middle and lifts slightly, so it stays clear of the icon, the component
- * center, the wire label above and wires leaving the side.
- */
+// Grow the badge outward so it stays clear of the icon and the wire label above it.
 function createBadge(doc: Document, color: Palette, label: string) {
   const opener = svgElement(doc, "g", { "data-open": "", transform: "translate(36 -30)" })
   const badge = svgElement(doc, "g", { "data-badge": "" })
@@ -836,14 +832,15 @@ function createBadge(doc: Document, color: Palette, label: string) {
       cx: "16",
       cy: "-16",
       r: "11",
-      fill: color.trace,
-      stroke: color.background,
-      "stroke-width": "2",
+      fill: color.background,
+      stroke: color.shade,
+      "stroke-width": "1.25",
     }),
     svgElement(doc, "path", {
+      "data-arrow": "",
       d: "M11.5 -11.5l9 -9M14.5 -20.5h6v6",
       fill: "none",
-      stroke: color.board,
+      stroke: color.muted,
       "stroke-width": "2.4",
       "stroke-linecap": "round",
       "stroke-linejoin": "round",

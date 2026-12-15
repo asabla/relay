@@ -355,6 +355,32 @@ test("Views folds branches independently and reveals a linked diagram", async (t
   assert.ok(await toggle.evaluate((button) => button === document.activeElement))
 })
 
+test("nested map arrows stand out only on the active component", async (t) => {
+  const page = await openExplorer(t, { width: 1280, height: 720 })
+  const orders = page.locator('[data-node="ORD"]')
+  const gateway = page.locator('[data-node="GW"]')
+  const fill = () => orders.locator("[data-disc]").evaluate((disc) => getComputedStyle(disc).fill)
+
+  for (const theme of ["light", "dark"]) {
+    if (theme === "dark") {
+      await page.getByRole("button", { name: "Switch to dark theme" }).click()
+    }
+
+    const idle = await fill()
+    await orders.hover()
+    const active = await fill()
+    assert.notEqual(active, idle)
+    await gateway.hover()
+    assert.equal(await fill(), idle)
+    await orders.click()
+    await gateway.hover()
+    assert.equal(await fill(), active)
+    await page.getByRole("button", { name: "Clear selection" }).click()
+    await gateway.click()
+    assert.equal(await fill(), idle)
+  }
+})
+
 test("the corner badge opens the nested map directly at overview zoom", async (t) => {
   const page = await openExplorer(t, { width: 390, height: 844 }, { hasTouch: true, wide: true })
   const map = page.getByLabel("Map viewport")
