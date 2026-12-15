@@ -1,18 +1,35 @@
 import type { Diagram } from "@relay/core"
 import { cornerPath, draw, type RenderOptions } from "./svg.js"
 import { neighborhood } from "./focus.js"
+import { connectionKind, createInspector as createSidePanel } from "./inspector.js"
 import { textWidth } from "./layout.js"
 import { themes, type Palette } from "./themes.js"
 import { createTelemetry, type Binding, type Reading } from "./telemetry.js"
+import { compactStyle } from "./workspace-style.js"
 
 interface ViewOptions extends RenderOptions {
+  /** Explorer layout: single click inspects, focus roves and a side inspector lists connections. */
   readonly compact?: boolean
   readonly bindings?: readonly Binding[]
   readonly onSelect: (target: string | null) => void
   readonly saveTarget?: (id: string) => void
   readonly enter: (node: string) => boolean
   readonly hasDetail: (node: string) => boolean
+  readonly detailTitle?: (node: string) => string | undefined
 }
+
+type Activate = (inspectOnly: boolean, keyboard: boolean) => void
+
+interface NavigationContext {
+  readonly diagram: Diagram
+  readonly compact: boolean
+  /** The last focused component, used as the hub for connection cycling. */
+  readonly anchor: () => string | null
+  /** Focus a control and scroll it into the middle of the viewport. */
+  readonly reveal: (id: string) => void
+}
+
+const SVG_NS = "http://www.w3.org/2000/svg"
 
 const status = { unknown: "Unknown", nominal: "Nominal", warning: "Warning", stale: "Stale" }
 
@@ -41,19 +58,18 @@ function primary(r: Reading): string {
 }
 
 export function createView(doc: Document, diagram: Diagram, options: ViewOptions) {
-  const { theme = "mission-control", onSelect } = options
-  if (theme !== "manual" && theme !== "mission-control") {
-    throw new TypeError("Unknown Relay theme")
-  }
-
+  const theme = resolveTheme(options.theme)
   const color = themes[theme]
   const root = doc.createElement("section")
   const controls = new Map<string, SVGGElement>()
   const rows = new Map<Reading, () => void>()
   const paint = new Map<string, (reading: Reading) => void>()
   let selected: string | null = null
+  let rover: string | null = null
+  let anchor: string | null = null
   let disposed = false
   const events = new AbortController()
+  const { labelGroups, preview, relate } = createHighlights(root, diagram, controls)
 
   const telemetry = createTelemetry(
     diagram,
@@ -73,18 +89,28 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
 
   const live = new Set(telemetry.byTarget.keys())
   const { viewport, svg, fitWidth } = createViewport(root, diagram, options, live)
+  const stage = createStage(doc, viewport, !!options.compact)
 
   const { items, links, inspect } = createInspector()
-
-  function ink(r: Reading) {
-    return r.state === "warning" ? color.warning : r.state === "nominal" ? color.trace : color.muted
-  }
 
   function createInspector() {
     const panel = doc.createElement("div")
     const details = doc.createElement("div")
     const style = viewStyle(doc, color)
-    const { name, description, links, connections } = createSelectionPanel()
+    const { name, description, links } = createSelectionPanel()
+    const side = options.compact
+      ? createSidePanel({
+          doc,
+          diagram,
+          readings: details,
+          hasDetail: options.hasDetail,
+          detailTitle: options.detailTitle,
+          enter: options.enter,
+          follow: followTarget,
+          clear: clearSelection,
+          preview,
+        })
+      : undefined
 
     function createSelectionPanel() {
       panel.style.cssText = `border-top:1px solid ${color.grid};background:${color.header};padding:14px 20px;overflow-wrap:anywhere`
@@ -95,34 +121,15 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       name.setAttribute("aria-atomic", "true")
       const description = doc.createElement("div")
       description.style.color = color.muted
-      details.style.cssText = "display:flex;flex-wrap:wrap;gap:6px 26px;font:13px/1.6 monospace"
+      details.dataset.readings = ""
+      details.style.cssText = options.compact
+        ? "display:flex;flex-direction:column;gap:6px;font:13px/1.6 monospace"
+        : "display:flex;flex-wrap:wrap;gap:6px 26px;font:13px/1.6 monospace"
       const links = doc.createElement("div")
       links.dataset.related = ""
       links.style.cssText = "display:flex;flex-wrap:wrap;gap:8px"
-      const connections = doc.createElement("select")
-      connections.setAttribute("aria-label", "Follow a connection")
-      connections.style.cssText = `min-width:0;flex:1 1 124px;max-width:min(100%,190px);background:${color.header};color:${color.trace};border:1px solid ${color.shade};padding:4px 8px;font:600 13px Arial,sans-serif;min-height:36px;border-radius:2px;cursor:pointer`
-      connections.onchange = () => {
-        if (connections.value) {
-          followTarget(connections.value)
-        }
-      }
-
-      if (options.compact) {
-        panel.style.cssText +=
-          ";display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:13px 15px"
-        const summary = doc.createElement("div")
-        summary.style.cssText = "flex:1 1 190px;min-width:0"
-        name.style.fontSize = "16px"
-        description.style.fontSize = "13px"
-        summary.append(name, description, details)
-        links.style.cssText += ";align-items:center;min-width:0"
-        panel.append(summary, links)
-      } else {
-        panel.append(name, description, details, links)
-      }
-
-      return { name, description, links, connections }
+      panel.append(name, description, details, links)
+      return { name, description, links }
     }
 
     function clearSelection() {
@@ -135,7 +142,8 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       previous.focus({ preventScroll: true })
     }
 
-    panel.addEventListener(
+    const container = side?.panel ?? panel
+    container.addEventListener(
       "keydown",
       (event) => {
         if (event.key === "Escape" && selected !== null) {
@@ -145,7 +153,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       },
       { signal: events.signal },
     )
-    root.append(style, viewport, panel)
+    root.append(style, stage, container)
 
     function addReading(reading: Reading) {
       const { label, unit, warningAbove, warningBelow, scaleMax } = reading.binding
@@ -224,7 +232,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
         }
 
         row.dataset.reading = state
-        row.style.color = ink(reading)
+        row.style.color = ink(reading, color)
         indicator.textContent = status[state] + (state === "stale" ? ` · ${ageSeconds}s old` : "")
         separator.hidden = number.hidden = sample === undefined
         value.data = String(sample ?? "")
@@ -269,15 +277,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     }
 
     function follow(label: string, id: string) {
-      if (!options.compact) {
-        action(label, () => followTarget(id))
-        return
-      }
-
-      const option = doc.createElement("option")
-      option.textContent = label
-      option.value = id
-      connections.append(option)
+      action(label, () => followTarget(id))
     }
 
     const highlighted = new Set<SVGGElement>()
@@ -288,6 +288,19 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       highlighted.add(group)
     }
 
+    function markNeighbors(id: string) {
+      const neighbors = neighborhood(diagram, id)
+      for (const node of neighbors.nodes) {
+        if (node.id !== id) {
+          highlight(node.id)
+        }
+      }
+
+      for (const edge of neighbors.edges) {
+        highlight(edge.id)
+      }
+    }
+
     function related(id: string) {
       if (options.hasDetail(id)) {
         const open = action("Open detail", () => options.enter(id))
@@ -296,12 +309,6 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       }
 
       const neighbors = neighborhood(diagram, id)
-      for (const node of neighbors.nodes) {
-        if (node.id !== id) {
-          highlight(node.id)
-        }
-      }
-
       const captions = new Map<string, number>()
 
       function caption(edge: Diagram["edges"][number]) {
@@ -323,7 +330,6 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       }
 
       for (const edge of neighbors.edges) {
-        highlight(edge.id)
         if (edge.id === id) {
           follow("From " + names.get(edge.from) + " · " + edge.from, edge.from)
           follow("To " + names.get(edge.to) + " · " + edge.to, edge.to)
@@ -335,35 +341,9 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       }
     }
 
-    function showConnections(id: string) {
-      connections.replaceChildren()
-      related(id)
-      if (connections.length) {
-        const placeholder = doc.createElement("option")
-        placeholder.textContent =
-          connections.length === 1 ? "1 connection" : connections.length + " connections"
-        if (diagram.edges.some((e) => e.id === id)) {
-          placeholder.textContent = "Endpoints"
-        }
-
-        placeholder.value = ""
-        placeholder.selected = true
-        connections.prepend(placeholder)
-        links.append(connections)
-      }
-    }
-
-    function inspect() {
-      for (const group of highlighted) {
-        delete group.dataset.connected
-      }
-
-      highlighted.clear()
-      rows.clear()
-      details.replaceChildren()
-      links.replaceChildren()
+    function renderClassic() {
       if (selected !== null) {
-        showConnections(selected)
+        related(selected)
 
         const target = selected
         const { saveTarget } = options
@@ -377,18 +357,33 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
         clear.style.background = "transparent"
         clear.style.textDecoration = "underline"
         clear.style.textUnderlineOffset = "3px"
-        if (options.compact) {
-          clear.textContent = "×"
-          clear.title = "Clear selection"
-          clear.setAttribute("aria-label", clear.title)
-          clear.style.cssText += ";font:22px/1 Arial,sans-serif;text-decoration:none;min-width:36px"
-        }
       }
 
-      links.style.marginTop = !options.compact && links.childElementCount ? "12px" : "0"
+      links.style.marginTop = links.childElementCount ? "12px" : "0"
       const item = selected === null ? undefined : items.get(selected)
       name.textContent = item?.name ?? "Select a component or connection"
       description.textContent = item?.description ?? ""
+    }
+
+    function inspect() {
+      for (const group of highlighted) {
+        delete group.dataset.connected
+      }
+
+      highlighted.clear()
+      rows.clear()
+      details.replaceChildren()
+      links.replaceChildren()
+      if (selected !== null) {
+        markNeighbors(selected)
+      }
+
+      if (side) {
+        side.render(selected)
+      } else {
+        renderClassic()
+      }
+
       for (const reading of selected === null ? [] : (telemetry.byTarget.get(selected) ?? [])) {
         addReading(reading)
       }
@@ -413,65 +408,149 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     selected = id
     if (id !== null) {
       controls.get(id)!.setAttribute("aria-pressed", "true")
+      setRover(id)
     }
 
     inspect()
-    onSelect(id)
+    options.onSelect(id)
   }
 
-  const labels = new Map(
-    Array.from(svg.querySelectorAll<SVGTextElement>("[data-edge-label]"), (label) => [
-      label.dataset.edgeLabel!,
-      label,
-    ]),
-  )
-  const nodes = svg.querySelectorAll<SVGGElement>("[data-node]")
-  const edges = svg.querySelectorAll<SVGGElement>("[data-edge]")
-  const ns = "http://www.w3.org/2000/svg"
-
-  // Move between component centers. Keep selection independent of keyboard focus.
-  function moveFocus(id: string, key: string) {
-    const source = diagram.nodes.find((node) => node.id === id)
-    if (!source) {
-      const edge = diagram.edges.find((item) => item.id === id)
-      if (!edge || !["ArrowLeft", "ArrowRight"].includes(key)) {
-        return false
-      }
-
-      const endpoint = key === "ArrowLeft" ? edge.from : edge.to
-      controls.get(endpoint)!.focus()
-      center(endpoint)
-      return true
+  // Explorer maps expose one tab stop. Arrow keys move it between components.
+  function setRover(id: string) {
+    if (!options.compact || rover === id) {
+      return
     }
 
-    const [x, y] = source.at
-    const horizontal = key === "ArrowLeft" || key === "ArrowRight"
-    const sign = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1
-    let best = Infinity
-    let target: string | undefined
-    for (const node of diagram.nodes) {
-      const dx = node.at[0] - x
-      const dy = node.at[1] - y
-      const forward = sign * (horizontal ? dx : dy)
-      if (forward <= 0) {
-        continue
-      }
-
-      const lateral = Math.abs(horizontal ? dy : dx)
-      const score = forward + 2 * lateral
-      if (score < best) {
-        best = score
-        target = node.id
-      }
+    if (rover !== null) {
+      controls.get(rover)?.setAttribute("tabindex", "-1")
     }
 
-    if (!target) {
-      return false
+    rover = id
+    controls.get(id)?.setAttribute("tabindex", "0")
+  }
+
+  const { labels, nodes, edges } = svgParts(svg)
+  const navigate = createNavigation({
+    diagram,
+    compact: !!options.compact,
+    anchor: () => anchor,
+    reveal: (id) => {
+      controls.get(id)!.focus()
+      center(id)
+    },
+  })
+
+  function onKey(event: KeyboardEvent, id: string, activate: Activate) {
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+      return
     }
 
-    controls.get(target)!.focus()
-    center(target)
-    return true
+    if (navigate(id, event.key)) {
+      event.preventDefault()
+      return
+    }
+
+    if (event.key === "Escape" && selected !== null) {
+      event.stopPropagation()
+      select(null)
+    }
+
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault()
+      if (!event.repeat) {
+        activate(event.shiftKey, true)
+      }
+    }
+  }
+
+  function markDetail(group: SVGGElement, id: string, description: string) {
+    group.dataset.detail = ""
+    const marker = doc.createElementNS(SVG_NS, "path")
+    marker.setAttribute("d", "M33 -43h13v13M46 -43l-12 12")
+    marker.setAttribute("stroke", color.text)
+    marker.setAttribute("stroke-width", "2")
+    marker.setAttribute("fill", "none")
+    if (!options.compact) {
+      group.append(marker)
+      group.setAttribute("aria-keyshortcuts", "Enter Space Shift+Enter")
+      group.setAttribute(
+        "aria-description",
+        (description + " Press Shift and Enter to inspect this service in place.").trim(),
+      )
+      return
+    }
+
+    // The corner arrow is an explicit way into the detail view.
+    const opener = doc.createElementNS(SVG_NS, "g")
+    const area = doc.createElementNS(SVG_NS, "rect")
+    opener.dataset.open = ""
+    area.setAttribute("x", "28")
+    area.setAttribute("y", "-48")
+    area.setAttribute("width", "24")
+    area.setAttribute("height", "24")
+    area.setAttribute("fill", "transparent")
+    opener.append(area, marker)
+    opener.addEventListener(
+      "click",
+      (event) => {
+        event.stopPropagation()
+        options.enter(id)
+      },
+      { signal: events.signal },
+    )
+    opener.addEventListener("dblclick", (event) => event.stopPropagation(), {
+      signal: events.signal,
+    })
+    group.append(opener)
+    group.setAttribute("aria-keyshortcuts", "Enter Space")
+    group.setAttribute(
+      "aria-description",
+      (description + " Press Enter to inspect. Press Enter again to open the detail view.").trim(),
+    )
+  }
+
+  function bindControl(group: SVGGElement, id: string, expandable: boolean) {
+    const activate: Activate = (inspectOnly, keyboard) => {
+      if (options.compact) {
+        const again = keyboard && selected === id
+        if (!inspectOnly && again && expandable && options.enter(id)) {
+          return
+        }
+
+        select(id)
+        return
+      }
+
+      if (!inspectOnly && expandable && options.enter(id)) {
+        return
+      }
+
+      select(id === selected ? null : id)
+    }
+
+    const signal = events.signal
+    group.addEventListener("click", (event) => activate(event.shiftKey, false), { signal })
+    group.addEventListener("keydown", (event) => onKey(event, id, activate), { signal })
+    if (!options.compact) {
+      return
+    }
+
+    group.addEventListener("dblclick", () => expandable && options.enter(id), { signal })
+    group.addEventListener(
+      "focus",
+      () => {
+        setRover(id)
+        if (group.hasAttribute("data-node")) {
+          anchor = id
+        }
+
+        relate(id)
+      },
+      { signal },
+    )
+    group.addEventListener("blur", () => relate(null), { signal })
+    group.addEventListener("pointerenter", () => relate(id), { signal })
+    group.addEventListener("pointerleave", () => relate(null), { signal })
   }
 
   function connect(
@@ -484,7 +563,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     items.set(id, { name: title, description })
     controls.set(id, group)
     group.setAttribute("role", "button")
-    group.setAttribute("tabindex", "0")
+    group.setAttribute("tabindex", options.compact ? "-1" : "0")
     group.setAttribute("aria-pressed", "false")
     if (description && !group.hasAttribute("data-edge")) {
       group.setAttribute("aria-description", description)
@@ -492,19 +571,8 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
 
     const expandable = options.hasDetail(id)
     if (expandable) {
-      group.dataset.detail = ""
-      const marker = doc.createElementNS(ns, "path")
-      marker.setAttribute("d", "M33 -43h13v13M46 -43l-12 12")
-      marker.setAttribute("stroke", color.text)
-      marker.setAttribute("stroke-width", "2")
-      marker.setAttribute("fill", "none")
-      group.append(marker)
+      markDetail(group, id, description)
       title += " · Open detail"
-      group.setAttribute("aria-keyshortcuts", "Enter Space Shift+Enter")
-      group.setAttribute(
-        "aria-description",
-        (description + " Press Shift and Enter to inspect this service in place.").trim(),
-      )
     }
 
     if (group.hasAttribute("data-edge") && description) {
@@ -512,53 +580,17 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     }
 
     group.setAttribute("aria-label", title)
-    const activate = (inspectOnly: boolean) => {
-      if (!inspectOnly && expandable && options.enter(id)) {
-        return
-      }
+    bindControl(group, id, expandable)
+    bindReading(group, id, title, expandable, slot)
+  }
 
-      select(id === selected ? null : id)
-    }
-
-    group.addEventListener("click", (event) => activate(event.shiftKey), { signal: events.signal })
-    group.addEventListener(
-      "keydown",
-      (event) => {
-        if (event.altKey || event.ctrlKey || event.metaKey) {
-          return
-        }
-
-        if (event.key === "Home" || event.key === "End") {
-          const end = diagram.nodes.at(event.key === "Home" ? 0 : -1)
-          if (end) {
-            event.preventDefault()
-            controls.get(end.id)!.focus()
-            center(end.id)
-          }
-
-          return
-        }
-
-        if (event.key.startsWith("Arrow") && moveFocus(id, event.key)) {
-          event.preventDefault()
-          return
-        }
-
-        if (event.key === "Escape" && selected !== null) {
-          event.stopPropagation()
-          select(null)
-        }
-
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault()
-          if (!event.repeat) {
-            activate(event.shiftKey)
-          }
-        }
-      },
-      { signal: events.signal },
-    )
-
+  function bindReading(
+    group: SVGGElement,
+    id: string,
+    title: string,
+    expandable: boolean,
+    slot?: SVGTextContentElement,
+  ) {
     const first = telemetry.byTarget.get(id)?.[0]
     if (!first) {
       return
@@ -584,7 +616,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
 
       if (slot) {
         slot.textContent = text
-        slot.setAttribute("fill", ink(reading))
+        slot.setAttribute("fill", ink(reading, color))
         const edge = group.hasAttribute("data-edge")
         if (text.length > (edge ? 8 : 15)) {
           slot.setAttribute("textLength", edge ? "62" : "110")
@@ -601,7 +633,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
 
   diagram.nodes.forEach((node, i) => {
     const group = nodes[i]!
-    const hit = doc.createElementNS(ns, "rect")
+    const hit = doc.createElementNS(SVG_NS, "rect")
     hit.setAttribute("x", "-55")
     hit.setAttribute("y", "-55")
     hit.setAttribute("width", "110")
@@ -610,7 +642,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     hit.setAttribute("fill-opacity", "0.05")
     hit.setAttribute("stroke", color.muted)
     hit.setAttribute("opacity", "0")
-    const corners = doc.createElementNS(ns, "path")
+    const corners = doc.createElementNS(SVG_NS, "path")
     corners.dataset.corners = ""
     corners.setAttribute("d", cornerPath)
     corners.setAttribute("fill", "none")
@@ -636,34 +668,16 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     hit.setAttribute("vector-effect", "non-scaling-stroke")
     group.append(hit)
     if (label) {
-      // The gap between protocol and value must be clickable too.
-      const button = doc.createElementNS(ns, "g")
-      const area = doc.createElementNS(ns, "rect")
-      const width = Math.max(68, textWidth(edge.label ?? "", 12) + 8)
-      area.setAttribute("x", String(Number(label.getAttribute("x")) - width / 2))
-      area.setAttribute("y", String(Number(label.getAttribute("y")) - 16))
-      area.setAttribute("width", String(width))
-      area.setAttribute("height", edge.label && live.has(edge.id) ? "40" : "24")
-      area.setAttribute("fill", "transparent")
-      button.dataset.edgeLabel = edge.id
-      label.removeAttribute("data-edge-label")
-      label.replaceWith(button)
-      button.append(area, label)
-      button.addEventListener(
-        "click",
-        () => {
-          group.focus({ preventScroll: true })
-          select(selected === edge.id ? null : edge.id)
-        },
-        {
-          signal: events.signal,
-        },
-      )
+      wrapLabel(edge, group, label)
+    }
+
+    if (options.compact) {
+      group.dataset.flow = connectionKind(diagram, edge)
     }
 
     let slot: SVGTextContentElement | undefined = label
     if (label && edge.label && live.has(edge.id)) {
-      slot = doc.createElementNS(ns, "tspan")
+      slot = doc.createElementNS(SVG_NS, "tspan")
       slot.setAttribute("x", label.getAttribute("x")!)
       slot.setAttribute("dy", "16")
       label.append(slot)
@@ -677,6 +691,36 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       slot,
     )
   })
+
+  // The gap between protocol and value must be clickable too.
+  function wrapLabel(edge: Diagram["edges"][number], group: SVGGElement, label: SVGTextElement) {
+    const button = doc.createElementNS(SVG_NS, "g")
+    const area = doc.createElementNS(SVG_NS, "rect")
+    const width = Math.max(68, textWidth(edge.label ?? "", 12) + 8)
+    area.setAttribute("x", String(Number(label.getAttribute("x")) - width / 2))
+    area.setAttribute("y", String(Number(label.getAttribute("y")) - 16))
+    area.setAttribute("width", String(width))
+    area.setAttribute("height", edge.label && live.has(edge.id) ? "40" : "24")
+    area.setAttribute("fill", "transparent")
+    button.dataset.edgeLabel = edge.id
+    label.removeAttribute("data-edge-label")
+    label.replaceWith(button)
+    button.append(area, label)
+    labelGroups.set(edge.id, button)
+    const signal = events.signal
+    button.addEventListener(
+      "click",
+      () => {
+        group.focus({ preventScroll: true })
+        select(options.compact || selected !== edge.id ? edge.id : null)
+      },
+      { signal },
+    )
+    if (options.compact) {
+      button.addEventListener("pointerenter", () => relate(edge.id), { signal })
+      button.addEventListener("pointerleave", () => relate(null), { signal })
+    }
+  }
 
   // Resolve the target in diagram coordinates, even during a zoom transition.
   function center(id: string | null = selected) {
@@ -705,6 +749,214 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     return true
   }
 
+  const { pulse, clearPulses } = createPulses(doc, color, controls, () => disposed)
+
+  // Start keyboard focus at the top-left component.
+  const first = [...diagram.nodes].sort((a, b) => a.at[1] - b.at[1] || a.at[0] - b.at[0])[0]
+  if (first) {
+    setRover(first.id)
+  }
+
+  inspect()
+  return {
+    diagram,
+    root,
+    stage,
+    viewport,
+    svg,
+    controls,
+    preview,
+    /** The component or link that receives focus when Tab enters the map. */
+    get rover() {
+      return rover
+    },
+    center,
+    fitWidth,
+    clearPulses,
+    pulse,
+    get selected() {
+      return selected
+    },
+    select,
+    update: telemetry.update,
+    destroy() {
+      if (disposed) {
+        return
+      }
+
+      disposed = true
+      links.replaceChildren()
+      clearPulses()
+      telemetry.stop()
+      events.abort()
+      for (const animation of root.getAnimations({ subtree: true })) {
+        animation.cancel()
+      }
+
+      root.remove()
+    },
+  }
+}
+
+export type View = ReturnType<typeof createView>
+
+function resolveTheme(theme: ViewOptions["theme"] = "mission-control") {
+  if (theme !== "manual" && theme !== "mission-control") {
+    throw new TypeError("Unknown Relay theme")
+  }
+
+  return theme
+}
+
+function ink(r: Reading, color: Palette) {
+  return r.state === "warning" ? color.warning : r.state === "nominal" ? color.trace : color.muted
+}
+
+function svgParts(svg: SVGSVGElement) {
+  const labels = new Map(
+    Array.from(svg.querySelectorAll<SVGTextElement>("[data-edge-label]"), (label) => [
+      label.dataset.edgeLabel!,
+      label,
+    ]),
+  )
+  const nodes = svg.querySelectorAll<SVGGElement>("[data-node]")
+  const edges = svg.querySelectorAll<SVGGElement>("[data-edge]")
+  return { labels, nodes, edges }
+}
+
+function createHighlights(
+  root: HTMLElement,
+  diagram: Diagram,
+  controls: ReadonlyMap<string, SVGGElement>,
+) {
+  const marks = new Set<Element>()
+  const labelGroups = new Map<string, SVGGElement>()
+  let previewed: string | null = null
+
+  function preview(id: string | null) {
+    if (previewed !== null) {
+      controls.get(previewed)?.removeAttribute("data-preview")
+    }
+
+    previewed = id !== null && controls.has(id) ? id : null
+    if (previewed !== null) {
+      controls.get(previewed)!.setAttribute("data-preview", "")
+    }
+  }
+
+  // Emphasize direct relationships while a pointer or keyboard focus rests on an item.
+  function relate(id: string | null) {
+    for (const mark of marks) {
+      mark.removeAttribute("data-related")
+    }
+
+    marks.clear()
+    root.toggleAttribute("data-hovering", id !== null)
+    if (id === null) {
+      return
+    }
+
+    const near = neighborhood(diagram, id)
+    for (const item of [...near.nodes, ...near.edges]) {
+      for (const mark of [controls.get(item.id), labelGroups.get(item.id)]) {
+        if (mark) {
+          mark.setAttribute("data-related", "")
+          marks.add(mark)
+        }
+      }
+    }
+  }
+
+  return { labelGroups, preview, relate }
+}
+
+// Pick the closest component ahead of the source, favoring straight lines.
+function nearestNode(diagram: Diagram, source: Diagram["nodes"][number], key: string) {
+  const [x, y] = source.at
+  const horizontal = key === "ArrowLeft" || key === "ArrowRight"
+  const sign = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1
+  let best = Infinity
+  let target: string | undefined
+  for (const node of diagram.nodes) {
+    const dx = node.at[0] - x
+    const dy = node.at[1] - y
+    const forward = sign * (horizontal ? dx : dy)
+    if (forward <= 0) {
+      continue
+    }
+
+    const lateral = Math.abs(horizontal ? dy : dx)
+    const score = forward + 2 * lateral
+    if (score < best) {
+      best = score
+      target = node.id
+    }
+  }
+
+  return target
+}
+
+function createNavigation({ diagram, compact, anchor, reveal }: NavigationContext) {
+  function go(id: string | undefined) {
+    if (id === undefined) {
+      return false
+    }
+
+    reveal(id)
+    return true
+  }
+
+  // Move between component centers. Keep selection independent of keyboard focus.
+  function moveFocus(id: string, key: string) {
+    const source = diagram.nodes.find((node) => node.id === id)
+    if (source) {
+      return go(nearestNode(diagram, source, key))
+    }
+
+    const edge = diagram.edges.find((item) => item.id === id)
+    if (!edge || !["ArrowLeft", "ArrowRight"].includes(key)) {
+      return false
+    }
+
+    return go(key === "ArrowLeft" ? edge.from : edge.to)
+  }
+
+  // Step through the links of the last focused component with ] and [.
+  function cycleConnection(id: string, delta: number) {
+    const hub = diagram.nodes.some((node) => node.id === id) ? id : anchor()
+    const touching = diagram.edges.filter((edge) => edge.from === hub || edge.to === hub)
+    if (!touching.length) {
+      return false
+    }
+
+    const index = touching.findIndex((edge) => edge.id === id)
+    const next = index < 0 ? (delta > 0 ? 0 : touching.length - 1) : index + delta
+    return go(touching[(next + touching.length) % touching.length]!.id)
+  }
+
+  return function navigate(id: string, key: string) {
+    if (key === "Home" || key === "End") {
+      return go(diagram.nodes.at(key === "Home" ? 0 : -1)?.id)
+    }
+
+    if (key.startsWith("Arrow")) {
+      return moveFocus(id, key)
+    }
+
+    if (compact && (key === "]" || key === "[")) {
+      return cycleConnection(id, key === "]" ? 1 : -1)
+    }
+
+    return false
+  }
+}
+
+function createPulses(
+  doc: Document,
+  color: Palette,
+  controls: ReadonlyMap<string, SVGGElement>,
+  isDisposed: () => boolean,
+) {
   const pulses = new Map<string, () => void>()
 
   function clearPulses() {
@@ -715,7 +967,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
 
   function pulse(edgeId: string) {
     const group = controls.get(edgeId)
-    if (disposed || !group?.hasAttribute("data-edge")) {
+    if (isDisposed() || !group?.hasAttribute("data-edge")) {
       return false
     }
 
@@ -754,41 +1006,8 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     return true
   }
 
-  inspect()
-  return {
-    diagram,
-    root,
-    viewport,
-    controls,
-    center,
-    fitWidth,
-    clearPulses,
-    pulse,
-    get selected() {
-      return selected
-    },
-    select,
-    update: telemetry.update,
-    destroy() {
-      if (disposed) {
-        return
-      }
-
-      disposed = true
-      links.replaceChildren()
-      clearPulses()
-      telemetry.stop()
-      events.abort()
-      for (const animation of root.getAnimations({ subtree: true })) {
-        animation.cancel()
-      }
-
-      root.remove()
-    },
-  }
+  return { pulse, clearPulses }
 }
-
-export type View = ReturnType<typeof createView>
 
 function styleRoot(root: HTMLElement, diagram: Diagram, color: Palette) {
   root.dataset.relay = ""
@@ -799,11 +1018,30 @@ function styleRoot(root: HTMLElement, diagram: Diagram, color: Palette) {
   root.style.setProperty("--relay-muted", color.muted)
   root.style.setProperty("--relay-text", color.text)
   root.style.setProperty("--relay-grid", color.grid)
+  root.style.setProperty("--relay-trace", color.trace)
+  root.style.setProperty("--relay-board", color.board)
+  root.style.setProperty("--relay-header", color.header)
+  root.style.setProperty("--relay-background", color.background)
+  root.style.setProperty("--relay-shade", color.shade)
+}
+
+function createStage(doc: Document, viewport: HTMLElement, compact: boolean) {
+  if (!compact) {
+    return viewport
+  }
+
+  // The stage hosts overlays such as the minimap above the scrolling viewport.
+  const stage = doc.createElement("div")
+  stage.dataset.stage = ""
+  stage.append(viewport)
+  return stage
 }
 
 function viewStyle(doc: Document, color: Palette) {
   const style = doc.createElement("style")
-  style.textContent = `
+  style.textContent =
+    compactStyle +
+    `
     @container (max-width:640px) { [data-relay-path] [data-counts] { display:none } }
     @container (max-width:540px) {
       [data-relay-path] [aria-current] ~ :is(button,select) { order:1 }
@@ -864,6 +1102,11 @@ function createViewport(
   const svg = viewport.querySelector("svg")!
   svg.setAttribute("role", "group")
   svg.style.cssText = "display:block;width:100%;height:auto"
+  root.toggleAttribute("data-compact", !!options.compact)
+  if (options.compact) {
+    viewport.dataset.viewport = ""
+  }
+
   const minWidth =
     Math.min(svg.viewBox.baseVal.width, Math.max(760, svg.viewBox.baseVal.width * 0.85)) + "px"
 

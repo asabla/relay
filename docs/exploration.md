@@ -24,16 +24,21 @@ The built-in demo repeats until paused. An imported recording stops at the last 
 
 ## Navigate an offline export
 
-Open a CLI HTML export. Search all views by label, ID, zone or connection. An exact ID takes priority. Use the up and down arrows to review results and Enter to select one. Use the connection count below the map to follow a link, then choose an endpoint.
+Open a CLI HTML export. Select a component once to inspect its description and connections. Select a connection to see its endpoints. Click an empty part of the map to clear the selection. Choose **Open detail** or double-click a component with a corner arrow to explore its internal diagram. Follow the path above the diagram to return to a parent.
 
-To trace a signal in the [telemetry example](../packages/cli#run-in-another-repository), select **Logs** and open **Map tools**.
+Search across views by name, ID, zone or a phrase from a component description. Use the up and down arrows to preview matches. Press Enter to visit a match or Escape to cancel. To jump between branches, choose a diagram in the view list.
 
-1. Choose **Upstream**. The map highlights Application → Collector → Logs. Choose **Downstream** to see where the logs go next.
-2. Select **Fit selection** to frame the highlighted path. **Overview** shows the whole map. The history arrows restore each selection and its direction.
-3. Choose **Save highlighted SVG** to preserve the path or **Save SVG** for the full map without highlights. If components have descriptions, select **Include notes** to print them below the map.
-4. Choose **Link to view** and copy the address. It restores the diagram, selection and direction. The recipient needs access to the same HTML file. A local file address works only on a machine with that path.
+To trace a signal in the [telemetry example](../packages/cli#run-in-another-repository), select **Logs**.
 
-Press Escape inside **Map tools** to close the panel. Drag the grid to pan or click the minimap to move to another region. With the viewport focused, use + and - to zoom and 0 for an overview. You can also pinch or use Alt and the mouse wheel to zoom.
+1. In the inspector, choose **Upstream**. The map highlights Application → Collector → Logs. Choose **Downstream** to see where the logs go next.
+2. Use **Fit selection** on the canvas to frame the highlighted path. With all connections visible, it frames the selection and its immediate neighbours.
+3. Switch between the light and dark themes. The diagram, selection, direction and zoom stay in place. Relay starts with the system preference unless the author supplied `--theme`. It remembers your choice when browser storage is available.
+4. Open **Map tools**. Choose **Save highlighted SVG** to preserve the path or **Save SVG** for the full map without highlights. If components have descriptions, select **Include notes** to print them below the map.
+5. Use browser Back and Forward to revisit your selection. Reload the page to restore it. To share the view, choose **Link to view** in **Map tools** and copy the address. The recipient needs access to the same HTML file. A local file address works only on a machine with that path.
+
+Point at the part of the map you want to examine. Scroll up to zoom in or down to zoom out. You can also pinch or use the zoom controls on the canvas. Drag the grid to pan or click the minimap to move to another region. **Fit map** brings the whole diagram back into view.
+
+With the map focused, use `+` and `-` to zoom, `0` to fit the map, and `F` to fit the selection. Press `/` to search or `?` for keyboard shortcuts. Press Escape inside **Map tools** to close the panel.
 
 ## Arrange and print a map
 

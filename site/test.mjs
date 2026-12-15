@@ -766,7 +766,7 @@ test("keyboard browsing follows the filtered grid and the selected theme", async
 test("flight lab edits, searches, navigates, rewinds and separates demo readings", async (t) => {
   const p = await open(t, "lab.html", { reducedMotion: "reduce" })
   const host = p.locator("#drawing")
-  const search = p.getByRole("searchbox", { name: "Search all views" })
+  const search = p.getByRole("combobox", { name: "Search all views" })
   await search.fill("validator")
   await search.press("Enter")
   await host.locator('[data-node="VAL"][aria-pressed=true]').waitFor()
@@ -783,15 +783,18 @@ test("flight lab edits, searches, navigates, rewinds and separates demo readings
   assert.equal(await host.getByLabel("Include notes").isVisible(), false)
   await p.getByRole("combobox", { name: "Dependency direction" }).selectOption("upstream")
   assert.equal(await host.locator("[data-node][data-faded]").count(), 2)
-  const width = () => host.locator("svg").evaluate((e) => e.clientWidth)
+  const diagram = host.locator("svg[data-diagram]")
+  const width = () => diagram.evaluate((e) => e.clientWidth)
   const initial = await width()
   await p.getByRole("button", { name: "Zoom in", exact: true }).click()
   assert.ok((await width()) > initial)
   await p.getByRole("button", { name: "Fit selection" }).click()
-  await p.getByRole("button", { name: "Overview" }).click()
+  await p.getByRole("button", { name: "Fit map" }).click()
+  assert.equal(await tools.getAttribute("aria-expanded"), "false")
+  await tools.click()
   await p.keyboard.press("Escape")
   assert.equal(await tools.getAttribute("aria-expanded"), "false")
-  assert.equal(await host.locator("svg").getAttribute("data-diagram"), "order-internals")
+  assert.equal(await diagram.getAttribute("data-diagram"), "order-internals")
   await p.getByRole("button", { name: "Edit", exact: true }).click()
   await p.locator("#caption").fill("Inspection")
   await p.locator("#apply").click()
@@ -860,9 +863,10 @@ test("the lab keeps editing, files and map tools out of the default reading view
     assert.ok(await page.locator(id).isHidden())
   }
 
-  assert.ok(await page.getByRole("searchbox", { name: "Search all views" }).isVisible())
+  assert.ok(await page.getByRole("combobox", { name: "Search all views" }).isVisible())
   assert.ok(await page.locator("#waterfall button").first().isVisible())
-  assert.ok((await page.locator('[aria-label="Map viewport"]').boundingBox()).y < 330)
+  const frame = await page.getByLabel("Map viewport").boundingBox()
+  assert.ok(frame.y < 330, `Map starts at ${frame.y}px on a phone`)
   await files.press("Enter")
   assert.ok(await page.locator("#open-project").evaluate((el) => el === document.activeElement))
   await edit.press("Space")
@@ -898,21 +902,21 @@ test("the recorder follows the selected component and clears unrelated evidence"
   assert.equal(await p.locator("#playback").textContent(), "Play")
 })
 
-test("connection picker follows endpoints and keeps the selected item on screen after resizing", async (t) => {
+test("inspector follows endpoints and keeps the selected item on screen after resizing", async (t) => {
   const p = await open(t, "lab.html", {
     viewport: { width: 1440, height: 950 },
     reducedMotion: "reduce",
   })
-  const picker = p.getByRole("combobox", { name: "Follow a connection" })
-  assert.equal(await picker.locator("option").count(), 4)
-  await picker.selectOption("edge-3")
+  const links = p.getByRole("button", { name: /^(Incoming from|Outgoing to) / })
+  assert.equal(await links.count(), 3)
+  await links.filter({ hasText: "SQL" }).click()
   assert.equal(await p.locator("[data-edge]:focus").getAttribute("data-edge"), "edge-3")
   assert.match(await p.locator("[data-edge]:focus").getAttribute("aria-label"), /SQL/)
-  await picker.selectOption("DB")
+  await p.getByRole("button", { name: "To PostgreSQL · DB" }).click()
   await p.setViewportSize({ width: 320, height: 800 })
   await p.waitForFunction(() => {
     const box = document.querySelector('[data-node="DB"]').getBoundingClientRect()
-    const frame = document.querySelector('[aria-label="Map viewport"]').getBoundingClientRect()
+    const frame = document.querySelector('[aria-label^="Map viewport"]').getBoundingClientRect()
     return (
       box.width > 75 &&
       box.x >= frame.x &&
@@ -921,7 +925,7 @@ test("connection picker follows endpoints and keeps the selected item on screen 
       box.bottom <= frame.bottom
     )
   })
-  const search = p.getByRole("searchbox", { name: "Search all views" })
+  const search = p.getByRole("combobox", { name: "Search all views" })
   await search.fill("order")
   await search.press("ArrowDown")
   await search.press("ArrowDown")

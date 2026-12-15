@@ -1,9 +1,12 @@
-import { createExplorer } from "./explorer.js"
+import { measureLabelRoom } from "./camera.js"
+import { createExplorer, type ExplorerState } from "./explorer.js"
 import { defineDiagram, DiagramError, type Diagram } from "@relay/core"
 import { renderSvg, diagramCounts, type RenderOptions, type SvgOptions } from "./svg.js"
 import type { Binding, Sample, Source } from "./telemetry.js"
-import { themes, type Palette } from "./themes.js"
+import { themes, type Palette, type Theme } from "./themes.js"
 import { createView, type View } from "./view.js"
+import { storedTheme, storeTheme, systemTheme } from "./preference.js"
+import { applyPalette } from "./workspace-style.js"
 
 export type { Binding, Sample, Source, State } from "./telemetry.js"
 
@@ -20,6 +23,11 @@ export interface MountOptions extends RenderOptions {
   readonly explorer?: boolean | "links"
   /** Add component selection and export to the diagram path. */
   readonly showNavigator?: boolean
+  /**
+   * Show a light theme switch in the explorer. Relay remembers the choice in local storage when
+   * the browser allows it. Without a stored choice or a theme option, it follows the system.
+   */
+  readonly themeToggle?: boolean
   readonly onSelect?: (target: string | null, diagramId: string) => void
   readonly onNavigate?: (diagramId: string) => void
 }
@@ -45,10 +53,178 @@ export interface Display {
   destroy(): void
 }
 
+interface ViewState {
+  readonly selected: string | null
+  readonly style: string
+  readonly attributes: Readonly<Record<string, string | null>>
+  left: number
+  top: number
+}
+
+interface MountState {
+  readonly stack: readonly string[]
+  readonly views: ReadonlyMap<string, ViewState>
+  readonly explorer: ExplorerState | undefined
+}
+
+interface Mounted {
+  readonly display: Display
+  capture(): MountState
+  focusTheme(): void
+}
+
 const mounts = new WeakMap<HTMLElement, Display>()
+const savedAttributes = ["data-fit", "data-framed", "data-auto-frame", "data-detail-level"]
+
+function resolveTheme(win: Window | null, options: MountOptions): Theme {
+  if (!options.themeToggle) {
+    return options.theme ?? "mission-control"
+  }
+
+  return storedTheme(win) ?? options.theme ?? systemTheme(win)
+}
 
 /** Mount an overview with optional detail diagrams and one shared source. */
 export function mount(host: HTMLElement, input: Diagram, options: MountOptions = {}): Display {
+  const win = host.ownerDocument.defaultView
+  const follow = !!options.themeToggle && !options.theme && !storedTheme(win)
+  const media = follow ? win?.matchMedia?.("(prefers-color-scheme: light)") : undefined
+  let theme = resolveTheme(win, options)
+  let quiet = false
+  let disposed = false
+  const settings: MountOptions = {
+    ...options,
+    onSelect: (target, diagramId) => {
+      if (!quiet) {
+        options.onSelect?.(target, diagramId)
+      }
+    },
+    onNavigate: (diagramId) => {
+      if (!quiet) {
+        options.onNavigate?.(diagramId)
+      }
+    },
+  }
+
+  function build(state?: MountState) {
+    const toggle = options.themeToggle ? () => switchTheme(other(theme), true) : undefined
+    return createDisplay(host, input, { ...settings, theme }, toggle, state)
+  }
+
+  // Rebuild with the other palette. The view, selection, zoom, pan, search and direction remain.
+  function switchTheme(next: Theme, chosen: boolean) {
+    if (disposed || next === theme) {
+      return
+    }
+
+    if (chosen) {
+      storeTheme(win, next)
+      media?.removeEventListener("change", onSystemChange)
+    }
+
+    const state = inner.capture()
+    quiet = true
+    try {
+      inner.display.destroy()
+      theme = next
+      inner = build(state)
+    } finally {
+      quiet = false
+    }
+
+    if (chosen) {
+      inner.focusTheme()
+    }
+  }
+
+  function onSystemChange() {
+    switchTheme(systemTheme(win), false)
+  }
+
+  const previous = mounts.get(host)
+  let inner = build()
+  previous?.destroy()
+  media?.addEventListener("change", onSystemChange)
+  const display: Display = {
+    get diagramId() {
+      return inner.display.diagramId
+    },
+    get path() {
+      return inner.display.path
+    },
+    get selected() {
+      return inner.display.selected
+    },
+    exportSvg: (svgOptions) => inner.display.exportSvg(svgOptions),
+    center: (target) => inner.display.center(target),
+    clearPulses: () => inner.display.clearPulses(),
+    select: (target) => inner.display.select(target),
+    open: (node) => inner.display.open(node),
+    back: () => inner.display.back(),
+    pulse: (edge) => inner.display.pulse(edge),
+    update: (sample) => inner.display.update(sample),
+    updateMany: (samples) => inner.display.updateMany(samples),
+    destroy() {
+      if (disposed) {
+        return
+      }
+
+      disposed = true
+      media?.removeEventListener("change", onSystemChange)
+      inner.display.destroy()
+      if (mounts.get(host) === display) {
+        mounts.delete(host)
+      }
+    },
+  }
+  mounts.set(host, display)
+  return display
+}
+
+function other(theme: Theme): Theme {
+  return theme === "manual" ? "mission-control" : "manual"
+}
+
+function captureView(view: View): ViewState {
+  const attributes: Record<string, string | null> = {}
+  for (const name of savedAttributes) {
+    attributes[name] = view.root.getAttribute(name)
+  }
+
+  return {
+    selected: view.selected,
+    style: view.svg.style.cssText,
+    attributes,
+    left: view.viewport.scrollLeft,
+    top: view.viewport.scrollTop,
+  }
+}
+
+function restoreView(view: View, saved: ViewState) {
+  view.svg.style.cssText = saved.style
+  for (const [name, value] of Object.entries(saved.attributes)) {
+    if (value === null) {
+      view.root.removeAttribute(name)
+    } else {
+      view.root.setAttribute(name, value)
+    }
+  }
+}
+
+function restoreScroll(view: View, saved: ViewState | undefined) {
+  if (saved) {
+    view.viewport.scrollLeft = saved.left
+    view.viewport.scrollTop = saved.top
+  }
+}
+
+function createDisplay(
+  host: HTMLElement,
+  input: Diagram,
+  options: MountOptions,
+  toggleTheme: (() => void) | undefined,
+  state: MountState | undefined,
+): Mounted {
   const { theme = "mission-control", onSelect, onNavigate } = options
   const doc = host.ownerDocument
   const wrapper = doc.createElement("div")
@@ -65,6 +241,13 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   let disposed = false
   let unsubscribe: (() => void) | undefined
 
+  function detailTitle(diagram: Diagram) {
+    return (id: string) => {
+      const detail = diagram.nodes.find((node) => node.id === id)?.detail
+      return detail === undefined ? undefined : definitions.get(detail)?.diagram.title
+    }
+  }
+
   function createViews() {
     for (const { diagram, bindings = [] } of definitions.values()) {
       const linked = new Set(
@@ -80,6 +263,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
         bindings,
         compact: !!options.explorer,
         hasDetail: (id) => linked.has(id),
+        detailTitle: detailTitle(diagram),
         enter: open,
         ...(options.showNavigator && !options.explorer ? { saveTarget: download } : {}),
         onSelect: (id) => {
@@ -88,6 +272,10 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
         },
       })
       views.set(diagram.id, view)
+      if (options.explorer) {
+        measureLabelRoom(view)
+      }
+
       if (theme === "manual") {
         continue
       }
@@ -112,6 +300,9 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
 
   const palette = themes[theme]
   const { mark, title, counts, identifier, picker, fit, save } = createHeader(doc, nav, palette)
+  const workspace = options.explorer
+    ? createWorkspace(doc, wrapper, nav, palette, theme)
+    : undefined
   let observer: ResizeObserver | undefined
 
   function download(target?: string, options: SvgOptions = {}) {
@@ -132,71 +323,89 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
   }
 
   function configureNavigator() {
-    if (options.showNavigator) {
-      if (!options.explorer) {
-        // Ignore height changes and initial layout so Back preserves the saved pan.
-        const widths = new WeakMap<Element, number>()
-        observer = new ResizeObserver(() => {
-          updateFit()
-          const viewport = active.viewport
-          const previous = widths.get(viewport)
-          const width = viewport.clientWidth
-          widths.set(viewport, width)
-          if (
-            previous !== undefined &&
-            previous !== width &&
-            !fit.hidden &&
-            !active.root.hasAttribute("data-fit")
-          ) {
-            active.center()
-          }
-        })
+    if (!options.showNavigator || options.explorer) {
+      return
+    }
+
+    // Ignore height changes and initial layout so Back preserves the saved pan.
+    const widths = new WeakMap<Element, number>()
+    observer = new ResizeObserver(() => {
+      updateFit()
+      const viewport = active.viewport
+      const previous = widths.get(viewport)
+      const width = viewport.clientWidth
+      widths.set(viewport, width)
+      if (
+        previous !== undefined &&
+        previous !== width &&
+        !fit.hidden &&
+        !active.root.hasAttribute("data-fit")
+      ) {
+        active.center()
+      }
+    })
+
+    picker.setAttribute("aria-label", "Find component or link")
+    fit.type = "button"
+    fit.textContent = "Fit"
+    fit.setAttribute("aria-label", "Fit diagram to width")
+    fit.setAttribute("aria-pressed", "false")
+    fit.title = "Fit diagram to width"
+    const style = `border:1px solid ${palette.muted};border-radius:2px;background:${palette.board};color:${palette.text};font:600 12px Arial,sans-serif;cursor:pointer;min-height:36px;padding:4px 8px`
+    picker.style.cssText = style + ";max-width:min(100%,196px);min-width:0"
+    fit.style.cssText = style
+    save.style.cssText = style
+    save.type = "button"
+    save.textContent = "Save SVG"
+    save.title = "Save this diagram without live readings"
+    save.onclick = () => download()
+    picker.onchange = () => {
+      const id = picker.value
+      picker.selectedIndex = 0
+      if (!id) {
+        return
       }
 
-      picker.setAttribute("aria-label", "Find component or link")
-      fit.type = "button"
-      fit.textContent = "Fit"
-      fit.setAttribute("aria-label", "Fit diagram to width")
-      fit.setAttribute("aria-pressed", "false")
-      fit.title = "Fit diagram to width"
-      const style = `border:1px solid ${palette.muted};border-radius:2px;background:${palette.board};color:${palette.text};font:600 12px Arial,sans-serif;cursor:pointer;min-height:36px;padding:4px 8px`
-      picker.style.cssText = style + ";max-width:min(100%,196px);min-width:0"
-      fit.style.cssText = style
-      save.style.cssText = style
-      save.type = "button"
-      save.textContent = "Save SVG"
-      save.title = "Save this diagram without live readings"
-      save.onclick = () => download()
-      picker.onchange = () => {
-        const id = picker.value
-        picker.selectedIndex = 0
-        if (!id) {
-          return
-        }
+      active.select(id)
+      active.center(id)
+    }
 
-        active.select(id)
-        active.center(id)
-      }
-
-      fit.onclick = () => {
-        const enabled = fit.getAttribute("aria-pressed") !== "true"
-        fit.setAttribute("aria-pressed", String(enabled))
-        fit.style.background = enabled ? palette.trace : palette.board
-        fit.style.color = enabled ? palette.background : palette.text
-        active.fitWidth(enabled)
-        updateFit()
-        if (!enabled) {
-          active.center()
-        }
+    fit.onclick = () => {
+      const enabled = fit.getAttribute("aria-pressed") !== "true"
+      fit.setAttribute("aria-pressed", String(enabled))
+      fit.style.background = enabled ? palette.trace : palette.board
+      fit.style.color = enabled ? palette.background : palette.text
+      active.fitWidth(enabled)
+      updateFit()
+      if (!enabled) {
+        active.center()
       }
     }
   }
 
   configureNavigator()
 
-  function show(view: View) {
-    active?.clearPulses()
-    active = view
+  function renderCrumbs() {
+    nav.replaceChildren(mark)
+    stack.forEach(({ view: parent }, i) => {
+      const button = doc.createElement("button")
+      button.type = "button"
+      button.dataset.crumb = ""
+      button.textContent = parent.diagram.title
+      button.title = "Back to " + parent.diagram.title
+      button.onclick = () => returnTo(i)
+      const separator = doc.createElement("span")
+      separator.dataset.separator = ""
+      separator.setAttribute("aria-hidden", "true")
+      separator.textContent = "›"
+      nav.append(button, separator)
+    })
+    title.textContent = active.diagram.title
+    title.title = active.diagram.title + " · " + active.diagram.id
+    nav.append(title)
+  }
+
+  function showClassic() {
     nav.replaceChildren()
     if (!stack.length) {
       nav.append(mark)
@@ -210,35 +419,34 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       button.onclick = () => returnTo(i)
       nav.append(button)
     })
-    title.textContent = view.diagram.title
-    counts.textContent = diagramCounts(view.diagram)
-    identifier.textContent = view.diagram.id
+    title.textContent = active.diagram.title
+    counts.textContent = diagramCounts(active.diagram)
+    identifier.textContent = active.diagram.id
     nav.append(title)
     if (options.showNavigator) {
-      populatePicker(doc, picker, view)
-
-      if (!options.explorer) {
-        active.fitWidth(fit.getAttribute("aria-pressed") === "true")
-      }
-
+      populatePicker(doc, picker, active)
+      active.fitWidth(fit.getAttribute("aria-pressed") === "true")
       observer?.disconnect()
       observer?.observe(active.viewport)
-      if (!options.explorer) {
-        nav.append(picker, fit, save)
-      }
-    } else if (!options.explorer) {
+      nav.append(picker, fit, save)
+    } else {
       nav.append(counts)
     }
 
-    if (!options.explorer) {
-      nav.append(identifier)
-    }
-
-    if (explorer) {
-      nav.append(explorer.bar)
-    }
-
+    nav.append(identifier)
     wrapper.replaceChildren(nav, active.root)
+  }
+
+  function show(view: View) {
+    active?.clearPulses()
+    active = view
+    if (!workspace) {
+      showClassic()
+      return
+    }
+
+    renderCrumbs()
+    workspace.place(explorer, active.root)
     explorer?.changed()
   }
 
@@ -258,7 +466,7 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     )
   }
 
-  function open(id: string) {
+  function openNode(id: string, animate: boolean) {
     if (disposed) {
       return false
     }
@@ -277,13 +485,20 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       top: active.viewport.scrollTop,
     })
     show(next)
-    nav.querySelectorAll("button")[stack.length - 1]!.focus({ preventScroll: true })
-    zoom(box.x + box.width / 2, box.y + box.height / 2, 0.2)
+    if (animate) {
+      nav.querySelectorAll("button")[stack.length - 1]!.focus({ preventScroll: true })
+      zoom(box.x + box.width / 2, box.y + box.height / 2, 0.2)
+    }
+
     onNavigate?.(active.diagram.id)
     return true
   }
 
-  function returnTo(index: number) {
+  function open(id: string) {
+    return openNode(id, true)
+  }
+
+  function returnTo(index: number, animate = true) {
     if (disposed || index < 0 || index >= stack.length) {
       return false
     }
@@ -298,10 +513,13 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
     }
 
     view.viewport.scrollTop = top
-    const control = view.controls.get(node)!
-    control.focus({ preventScroll: true })
-    const box = control.getBoundingClientRect()
-    zoom(box.x + box.width / 2, box.y + box.height / 2, 1.8)
+    if (animate) {
+      const control = view.controls.get(node)!
+      control.focus({ preventScroll: true })
+      const box = control.getBoundingClientRect()
+      zoom(box.x + box.width / 2, box.y + box.height / 2, 1.8)
+    }
+
     onNavigate?.(active.diagram.id)
     return true
   }
@@ -386,48 +604,91 @@ export function mount(host: HTMLElement, input: Diagram, options: MountOptions =
       wrapper.onkeydown = null
       explorer?.destroy()
       wrapper.remove()
-      if (mounts.get(host) === display) {
-        mounts.delete(host)
-      }
-
       unsubscribe?.()
     },
   }
 
-  function attach(): Display {
+  function capture(): MountState {
+    const saved = new Map<string, ViewState>()
+    for (const [id, view] of views) {
+      saved.set(id, captureView(view))
+    }
+
+    // Detached parents lose their scroll position. The stack keeps it.
+    for (const entry of stack) {
+      const item = saved.get(entry.view.diagram.id)!
+      item.left = entry.left
+      item.top = entry.top
+    }
+
+    return { stack: stack.map((entry) => entry.node), views: saved, explorer: explorer?.capture() }
+  }
+
+  function apply(saved: MountState) {
+    explorer?.pause()
+    for (const [id, item] of saved.views) {
+      const view = views.get(id)
+      if (view) {
+        restoreView(view, item)
+        if (item.selected !== null && view.controls.has(item.selected)) {
+          view.select(item.selected)
+        }
+      }
+    }
+
+    for (const node of saved.stack) {
+      restoreScroll(active, saved.views.get(active.diagram.id))
+      if (!openNode(node, false)) {
+        break
+      }
+    }
+
+    restoreScroll(active, saved.views.get(active.diagram.id))
+    explorer?.apply(saved.explorer)
+  }
+
+  function attach(): Mounted {
     wrapper.onkeydown = (event) => {
       if (event.key === "Escape") {
         display.back()
       }
     }
 
-    show(views.get(input.id)!)
+    active = views.get(input.id)!
+    if (!workspace) {
+      show(active)
+    }
+
     try {
       if (subscribers.size) {
         unsubscribe = options.source?.subscribe(update)
       }
 
-      mounts.get(host)?.destroy()
       host.replaceChildren(wrapper)
-      if (options.explorer) {
-        explorer = createExplorer(
-          display,
-          views,
-          input.id,
-          palette,
-          options.explorer === "links",
-          options.showNavigator ? download : undefined,
-        )
-        if (options.showNavigator) {
-          explorer.navigation.prepend(picker)
+      if (workspace) {
+        explorer = createExplorer(display, views, input.id, palette, {
+          links: options.explorer === "links",
+          download: options.showNavigator ? download : undefined,
+          theme: toggleTheme ? { current: theme, toggle: toggleTheme } : undefined,
+          // A restored address shows the view at once, without the drill animation or focus.
+          restoring: {
+            open: (id) => openNode(id, false),
+            back: () => returnTo(stack.length - 1, false),
+          },
+        })
+        show(active)
+        if (state) {
+          apply(state)
+        } else {
+          explorer.restore?.()
         }
-
-        nav.append(explorer.bar)
-        explorer.restore?.()
       }
 
-      mounts.set(host, display)
-      return display
+      return {
+        display,
+        capture,
+        focusTheme: () => explorer?.focusTheme(),
+      }
     } catch (error) {
       display.destroy()
       throw error
@@ -498,6 +759,36 @@ function indexDiagrams(input: Diagram, options: MountOptions) {
   }
 
   return definitions
+}
+
+/** Explorer layout: a header with the path and tools above the views list and the map. */
+function createWorkspace(
+  doc: Document,
+  wrapper: HTMLElement,
+  nav: HTMLElement,
+  palette: Palette,
+  theme: Theme,
+) {
+  wrapper.dataset.relayWorkspace = ""
+  wrapper.dataset.relayTheme = theme
+  // Popovers may extend below the header. Clip only the animated map area.
+  wrapper.style.overflow = "visible"
+  applyPalette(wrapper, palette)
+  nav.style.cssText = ""
+  const header = doc.createElement("div")
+  header.dataset.header = ""
+  const body = doc.createElement("div")
+  body.dataset.workspaceBody = ""
+  body.style.overflow = "clip"
+  return {
+    place(explorer: { bar: HTMLElement; sidebar: HTMLElement } | undefined, root: HTMLElement) {
+      header.replaceChildren(nav, ...(explorer ? [explorer.bar] : []))
+      body.replaceChildren(...(explorer ? [explorer.sidebar] : []), root)
+      if (wrapper.firstChild !== header || header.nextSibling !== body) {
+        wrapper.replaceChildren(header, body)
+      }
+    },
+  }
 }
 
 function createHeader(doc: Document, nav: HTMLElement, palette: Palette) {

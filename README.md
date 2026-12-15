@@ -55,11 +55,10 @@ npm run relay -- render orders.relay.json -o architecture.svg --theme manual
 ```
 
 1. Open `architecture.html` in a browser.
-2. Select **Order service** to see how **Validator** passes an order to **Transaction**.
-3. Select **Checkout platform** to return to the overview.
-4. Select **Orders DB**.
-5. Open **Map tools**.
-6. Choose **Upstream**.
+2. Select **Order service**. Inspect the connections to the gateway, database and message broker.
+3. Choose **Open detail** to see how **Validator** passes an order to **Transaction**.
+4. Return to **Checkout platform** using the path above the diagram.
+5. Select **Orders DB** and choose **Upstream**.
 
 The map highlights the path from **Browser** through **Gateway** and **Order service** to **Orders DB**.
 

@@ -12,7 +12,11 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
   t.after(() => browser.close())
-  const page = await browser.newPage({ offline: true, reducedMotion: "reduce" })
+  const page = await browser.newPage({
+    offline: true,
+    reducedMotion: "reduce",
+    colorScheme: "dark",
+  })
   page.setDefaultTimeout(5000)
   const errors = []
   page.on("pageerror", (error) => errors.push(error.message))
@@ -34,6 +38,8 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
       "-",
       "--target",
       "edge-3",
+      "--theme",
+      "manual",
       "--output",
       html,
     ],
@@ -41,6 +47,7 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
   )
   await page.goto(pathToFileURL(html).href)
   assert.equal(await page.title(), project.title)
+  assert.ok(await page.getByRole("button", { name: "Switch to dark theme" }).isVisible())
   assert.equal(await page.evaluate(() => window.injected), undefined)
   assert.equal(
     await page.locator('[data-node="WEB"] text').first().textContent(),
@@ -59,7 +66,16 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
   assert.equal(highlighted.suggestedFilename(), "checkout-edge-3.svg")
   assert.match(readFileSync(await highlighted.path(), "utf8"), /<desc>Highlighted edge-3/)
   await page.locator('[data-node="ORD"]').click()
-  assert.equal(await page.locator("svg").getAttribute("data-diagram"), "order-internals")
+  assert.equal(
+    await page.locator("[data-node][aria-pressed=true]").getAttribute("data-node"),
+    "ORD",
+  )
+  await page.getByRole("button", { name: "Open detail", exact: true }).click()
+  assert.equal(
+    await page.locator("svg[data-diagram]").getAttribute("data-diagram"),
+    "order-internals",
+  )
+  await tools.click()
   const download = page.waitForEvent("download")
   await page.getByRole("button", { name: "Save SVG" }).click()
   const file = await download
@@ -67,8 +83,8 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
   const svg = readFileSync(await file.path(), "utf8")
   assert.match(svg, /data-diagram="order-internals"/)
   assert.doesNotMatch(svg, /data-node="WEB"|<script|aria-pressed/)
-  await page.getByRole("button", { name: /Checkout platform/ }).click()
-  assert.equal(await page.locator("svg").getAttribute("data-diagram"), "checkout")
+  await page.locator("[data-crumb]").filter({ hasText: "Checkout platform" }).click()
+  assert.equal(await page.locator("svg[data-diagram]").getAttribute("data-diagram"), "checkout")
   const staticPage = await browser.newPage({ offline: true, javaScriptEnabled: false })
   await staticPage.goto(pathToFileURL(html).href)
   assert.match(await staticPage.locator("svg desc").textContent(), /^Highlighted edge-3/)
@@ -78,6 +94,292 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
     project.nodes[0].label,
   )
   assert.deepEqual(errors, [])
+})
+
+async function openExplorer(t, viewport, hasTouch = false) {
+  const dir = mkdtempSync(join(tmpdir(), "relay-explorer-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const file = join(dir, "explore.html")
+  const project = JSON.parse(
+    readFileSync(new URL("../skill/assets/checkout.relay.json", import.meta.url), "utf8"),
+  )
+  project.details[0].nodes[1].description = "Check shipping address in orders.ts"
+  project.nodes.forEach((node, column) => {
+    node.at = [column, column % 2]
+  })
+  execFileSync(
+    process.execPath,
+    [fileURLToPath(new URL("../dist/relay.mjs", import.meta.url)), "render", "-", "-o", file],
+    { input: JSON.stringify(project), cwd: dir },
+  )
+
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const page = await browser.newPage({
+    offline: true,
+    reducedMotion: "reduce",
+    viewport,
+    hasTouch,
+    colorScheme: "light",
+  })
+  page.setDefaultTimeout(4000)
+  await page.goto(pathToFileURL(file).href)
+  return page
+}
+
+async function visibleNodes(page) {
+  return page.locator("[data-node]").evaluateAll((nodes) =>
+    nodes
+      .filter((node) => {
+        const frame = node.ownerSVGElement.parentElement.getBoundingClientRect()
+        const box = node.getBoundingClientRect()
+        return (
+          box.left >= frame.left - 1 &&
+          box.right <= frame.right + 1 &&
+          box.top >= frame.top - 1 &&
+          box.bottom <= frame.bottom + 1
+        )
+      })
+      .map((node) => node.dataset.node)
+      .sort(),
+  )
+}
+
+test("clicking empty space clears the selection while dragging keeps it", async (t) => {
+  const page = await openExplorer(t, { width: 1280, height: 720 })
+  const frame = page.getByLabel("Map viewport")
+  const orders = page.locator('[data-node="ORD"]')
+  const clear = page.getByRole("button", { name: "Clear selection" })
+  await orders.click()
+  await page.getByLabel("Dependency direction").selectOption("upstream")
+  await page.getByRole("button", { name: "Zoom in" }).click()
+  const selected = page.url()
+  const box = await frame.boundingBox()
+  const x = box.x + 90
+  const y = box.y + 20
+  const before = await mapPosition(frame)
+
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 60, y, { steps: 4 })
+  assert.notEqual((await mapPosition(frame))[0], before[0])
+  await page.mouse.move(x, y, { steps: 4 })
+  await page.mouse.up()
+  assert.equal(await orders.getAttribute("aria-pressed"), "true")
+  assert.equal(page.url(), selected)
+  assert.ok(await clear.isVisible())
+
+  await page.mouse.click(x, y)
+  assert.equal(await orders.getAttribute("aria-pressed"), "false")
+  assert.equal(await clear.isVisible(), false)
+  assert.equal(await frame.locator("[data-faded],[data-dependency]").count(), 0)
+  assert.notEqual(page.url(), selected)
+  await page.goBack()
+  await page.locator('[data-node="ORD"][aria-pressed=true]').waitFor()
+  assert.equal(await page.getByLabel("Dependency direction").inputValue(), "upstream")
+})
+
+test("a background tap clears a connection selected by its label", async (t) => {
+  const page = await openExplorer(t, { width: 390, height: 844 }, true)
+  const frame = page.getByLabel("Map viewport")
+  const edge = frame.locator('[data-edge="edge-2"]')
+  await frame.locator('[data-edge-label="edge-2"]').tap()
+  assert.equal(await edge.getAttribute("aria-pressed"), "true")
+  await frame.tap({ position: { x: 20, y: 20 } })
+  assert.equal(await edge.getAttribute("aria-pressed"), "false")
+})
+
+test("the mouse wheel zooms around the cursor only over the canvas", async (t) => {
+  const page = await openExplorer(t, { width: 1280, height: 720 })
+  const frame = page.getByLabel("Map viewport")
+  const map = frame.locator("svg[data-diagram]")
+  const box = await frame.boundingBox()
+  const x = Math.round(box.x + box.width * 0.65)
+  const y = Math.round(box.y + box.height / 2)
+  await page.getByRole("button", { name: "Zoom in" }).click()
+  const before = await map.boundingBox()
+  const fraction = (x - before.x) / before.width
+
+  await page.mouse.move(x, y)
+  await page.mouse.wheel(0, -100)
+  await page.waitForFunction(
+    (width) => document.querySelector("svg[data-diagram]").getBoundingClientRect().width > width,
+    before.width,
+  )
+  const after = await map.boundingBox()
+  assert.ok(Math.abs(after.x + fraction * after.width - x) < 2)
+  await page.mouse.wheel(0, 100)
+  await page.waitForFunction(
+    (width) => document.querySelector("svg[data-diagram]").getBoundingClientRect().width < width,
+    after.width,
+  )
+  const restored = await map.boundingBox()
+  assert.ok(Math.abs(restored.width - before.width) < 2)
+
+  await frame.dispatchEvent("wheel", { deltaY: 120, shiftKey: true, clientX: x, clientY: y })
+  await frame.dispatchEvent("wheel", { deltaX: 120, deltaY: 2, clientX: x, clientY: y })
+  assert.equal((await map.boundingBox()).width, restored.width)
+  await frame.dispatchEvent("wheel", { deltaMode: 1, deltaY: -3, clientX: x, clientY: y })
+  const enlarged = await map.boundingBox()
+  assert.ok(enlarged.width > restored.width)
+
+  const views = page.getByRole("navigation", { name: "Views" })
+  await views.hover()
+  await page.mouse.wheel(0, -100)
+  await page.getByRole("button", { name: "Map tools" }).click()
+  assert.equal((await map.boundingBox()).width, enlarged.width)
+})
+
+test("map controls stay reachable beside the minimap on a phone", async (t) => {
+  const page = await openExplorer(t, { width: 320, height: 800 })
+  const viewport = page.getByLabel("Map viewport")
+  const zoom = page.getByRole("button", { name: "Zoom in" })
+  const fit = page.getByRole("button", { name: "Fit selection" })
+  const direction = page.getByLabel("Dependency direction")
+  assert.equal(await fit.isVisible(), false)
+  assert.equal(await direction.isVisible(), false)
+  await page.locator('[data-node="ORD"]').click()
+  assert.ok(await direction.isVisible())
+  await zoom.click()
+  await zoom.click()
+  const frame = await viewport.boundingBox()
+  const mini = await page.getByRole("button", { name: /Minimap/ }).boundingBox()
+  for (const control of [zoom, fit, page.getByRole("button", { name: "Fit map" })]) {
+    const rect = await control.boundingBox()
+    assert.ok(rect.x >= frame.x && rect.x + rect.width <= frame.x + frame.width)
+    assert.ok(rect.y >= frame.y && rect.y + rect.height <= frame.y + frame.height)
+    assert.ok(rect.x + rect.width <= mini.x || rect.y + rect.height <= mini.y)
+  }
+
+  await fit.click()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+})
+
+test("initial framing and focus include dependencies on a wide map", async (t) => {
+  const page = await openExplorer(t, { width: 1280, height: 720 })
+  assert.deepEqual(await visibleNodes(page), ["BUS", "DB", "GW", "ORD", "WEB"])
+  await page.locator('[data-node="ORD"]').click()
+  await page.getByRole("button", { name: "Fit selection" }).click()
+  const visible = await visibleNodes(page)
+  for (const id of ["GW", "ORD", "DB", "BUS"]) {
+    assert.ok(visible.includes(id), id)
+  }
+})
+
+test("search previews descriptions without navigating and browser history restores selection", async (t) => {
+  const page = await openExplorer(t, { width: 390, height: 844 })
+  const search = page.getByRole("combobox", { name: "Search all views" })
+  await page.locator('[data-node="GW"]').click()
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await search.fill("ORD")
+  const list = page.getByRole("listbox", { name: "Search results" })
+  const popup = await list.boundingBox()
+  assert.ok(popup.x >= 0 && popup.x + popup.width <= page.viewportSize().width)
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  const results = list.getByRole("option")
+  const total = await results.count()
+  assert.ok(total > 2)
+  for (let i = 0; i < total; i++) {
+    await search.press("ArrowDown")
+    assert.equal(await results.nth(i).getAttribute("aria-selected"), "true")
+  }
+
+  await search.press("Escape")
+  assert.equal(await search.inputValue(), "")
+  await search.press("Enter")
+  assert.equal(await page.locator("[data-node][aria-pressed=true]").getAttribute("data-node"), "GW")
+  await search.fill("orders.ts")
+  await search.press("ArrowDown")
+  assert.equal(await page.locator("[data-node][aria-pressed=true]").getAttribute("data-node"), "GW")
+  await search.press("Enter")
+  const selected = page.locator('[data-node="VAL"][aria-pressed=true]')
+  await selected.waitFor()
+  await page.reload()
+  await selected.waitFor()
+  await page.goBack()
+  await page.locator('[data-node="GW"][aria-pressed=true]').waitFor()
+  await page.goForward()
+  await selected.waitFor()
+})
+
+function mapPosition(viewport) {
+  return viewport.evaluate((frame) => [
+    frame.scrollLeft,
+    frame.scrollTop,
+    frame.querySelector("svg").clientWidth,
+  ])
+}
+
+test("view navigation restores the parent zoom, pan and selection", async (t) => {
+  const page = await openExplorer(t, { width: 1440, height: 900 })
+  const toggle = page.getByRole("button", { name: "Views", exact: true })
+  if ((await toggle.getAttribute("aria-expanded")) === "false") {
+    await toggle.click()
+  }
+
+  const views = page.getByRole("navigation", { name: "Views" })
+  const orders = page.locator('[data-node="ORD"]')
+  await orders.click()
+  await page.getByRole("button", { name: "Zoom in" }).click()
+  const viewport = page.getByLabel("Map viewport")
+  await viewport.evaluate((frame) => {
+    frame.scrollLeft = 47
+  })
+  const original = await mapPosition(viewport)
+  assert.equal(original[0], 47)
+  await views.getByRole("button", { name: /Order service/ }).click()
+  await page.locator('svg[data-diagram="order-internals"]').waitFor()
+  await page.goBack()
+  await orders.waitFor()
+  assert.equal(await orders.getAttribute("aria-pressed"), "true")
+  assert.deepEqual(await mapPosition(viewport), original)
+})
+
+test("theme follows the system until changed and preserves the current map", async (t) => {
+  const page = await openExplorer(t, { width: 1280, height: 720 })
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+  const light = "rgb(245, 242, 231)"
+  const dark = "rgb(16, 27, 30)"
+  assert.equal(await background(), light)
+  await page.locator('[data-node="ORD"]').click()
+  const direction = page.getByLabel("Dependency direction")
+  await direction.selectOption("upstream")
+  const zoom = page.getByRole("button", { name: "Zoom in" })
+  await zoom.click()
+  await zoom.click()
+  const viewport = page.getByLabel("Map viewport")
+  await viewport.evaluate((frame) => {
+    frame.scrollLeft = 83
+  })
+  const before = await mapPosition(viewport)
+  assert.equal(before[0], 83)
+  const url = page.url()
+  const toggle = page.getByRole("button", { name: /Switch to (light|dark) theme/i })
+  await toggle.click()
+  assert.equal(await background(), dark)
+  assert.equal(page.url(), url)
+  assert.deepEqual(await mapPosition(viewport), before)
+  assert.equal(await direction.inputValue(), "upstream")
+  assert.equal(await page.locator('[data-node="ORD"]').getAttribute("aria-pressed"), "true")
+  await page.reload()
+  assert.equal(await background(), dark)
+  await toggle.click()
+  assert.equal(await background(), light)
+})
+
+test("keyboard users can inspect, follow a connection and open a detail", async (t) => {
+  const page = await openExplorer(t, { width: 1280, height: 720 })
+  const orders = page.locator('[data-node="ORD"]')
+  const focused = page.locator("[data-node]:focus, [data-edge]:focus")
+  assert.equal(await page.locator('[data-diagram] [tabindex="0"]').count(), 1)
+  await orders.press("Enter")
+  assert.equal(await orders.getAttribute("aria-pressed"), "true")
+  await page.keyboard.press("]")
+  assert.equal(await focused.getAttribute("data-edge"), "edge-2")
+  await page.keyboard.press("ArrowRight")
+  assert.equal(await focused.getAttribute("data-node"), "ORD")
+  await page.keyboard.press("Enter")
+  await page.locator('svg[data-diagram="order-internals"]').waitFor()
 })
 
 test("standalone links restore nested selections without a server", async (t) => {
@@ -96,15 +398,23 @@ test("standalone links restore nested selections without a server", async (t) =>
   const p = await browser.newPage({ offline: true, reducedMotion: "reduce" })
   p.setDefaultTimeout(3000)
   await p.goto(pathToFileURL(file).href)
-  await p.locator('[data-node="ORD"]').click()
+  await p.locator('[data-node="ORD"]').dblclick()
   await p.locator('[data-node="VAL"]').click()
   const tools = p.getByRole("button", { name: "Map tools" })
   await tools.click()
   await p.getByRole("button", { name: "Link to view" }).click()
   const url = await p.getByLabel("View address").inputValue()
   await p.goto("about:blank")
+  await p.emulateMedia({ reducedMotion: "no-preference" })
   await p.goto(url)
   await p.locator('[data-node="VAL"][aria-pressed=true]').waitFor()
+  const scale = await p.getByLabel("Map viewport").evaluate(async (frame) => {
+    await Promise.all(frame.getAnimations().map((animation) => animation.finished))
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const svg = frame.querySelector("svg[data-diagram]")
+    return svg.clientWidth / svg.viewBox.baseVal.width
+  })
+  assert.ok(scale <= 1.5, `Restored selection zoomed to ${Math.round(scale * 100)}%`)
   await tools.click()
   await p.getByRole("button", { name: "Previous selection" }).click()
   await p.locator('[data-node="ORD"]').waitFor()
@@ -119,6 +429,7 @@ test("offline map tools frame, share and export the complete dependency path", a
     offline: true,
     reducedMotion: "reduce",
     viewport: { width: 1440, height: 1000 },
+    colorScheme: "dark",
   })
   page.setDefaultTimeout(4000)
   const project = JSON.parse(
@@ -143,7 +454,6 @@ test("offline map tools frame, share and export the complete dependency path", a
   await page.goto(pathToFileURL(html).href)
   const click = (name) => page.getByRole("button", { name, exact: true }).click()
   const direction = page.getByLabel("Dependency direction")
-  await click("Map tools")
   await direction.selectOption("upstream")
   await click("Zoom in")
   await click("Zoom in")
@@ -164,15 +474,16 @@ test("offline map tools frame, share and export the complete dependency path", a
   )
   assert.deepEqual(visible.sort(), ["DB", "GW", "ORD", "WEB"])
   assert.equal(await page.locator('[data-node="BUS"][data-faded]').count(), 1)
+  await click("Map tools")
   await click("Link to view")
   const url = await page.getByLabel("View address").inputValue()
   await page.goto("about:blank")
   await page.goto(url)
-  await click("Map tools")
   assert.equal(await direction.inputValue(), "upstream")
   assert.equal(await page.locator('[data-edge="edge-1"][data-dependency]').count(), 1)
   await page.locator('[data-node="GW"]').click()
   await direction.selectOption("downstream")
+  await click("Map tools")
   await click("Previous selection")
   assert.equal(await direction.inputValue(), "upstream")
   await click("Next selection")
