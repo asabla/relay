@@ -1,4 +1,5 @@
 import { build } from "esbuild"
+import { execFileSync } from "node:child_process"
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import { renderSymbol, renderSvg, symbolGroups, symbols } from "@relay/renderer"
@@ -46,11 +47,14 @@ function header(active) {
       <a class="wordmark" href="./" aria-label="Relay home">${wordmark}</a>
       <nav aria-label="Showcase">${modes
         .map(
-          ([mode, url, label, path], index) =>
-            `<a href="${url}" data-index="0${index + 1}" ${active === mode ? 'aria-current="page"' : ""}>${icon(path)}${label}</a>`,
+          ([mode, url, label, path]) =>
+            `<a href="${url}" ${active === mode ? 'aria-current="page"' : ""}>${icon(path)}${label}</a>`,
         )
         .join("")}</nav>
-      <a class="repository" href="${repo}">GitHub ${icon("M6 18 18 6 M7 6h11v11")}</a>
+      <div class="links">
+        <a class="docs" href="${repo}#guides">Docs</a>
+        <a class="repository" href="${repo}">GitHub ${icon("M6 18 18 6 M7 6h11v11")}</a>
+      </div>
     </div>
   </div>`
 }
@@ -58,8 +62,11 @@ function header(active) {
 function footer(source) {
   return `<div class="colophon" role="contentinfo">
     <span>Relay <b>/</b> Synoptic diagrams for TypeScript</span>
-    <a href="./relay-skill.zip" download>Download agent skill ${icon("M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5")}</a>
-    <a href="${repo}/blob/main/${source}">View source ${icon("M6 18 18 6 M7 6h11v11")}</a>
+    <nav aria-label="Resources">
+      <a href="./relay-skill.zip" download>Download agent skill ${icon("M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5")}</a>
+      <a href="${repo}/tree/main/packages/cli#install-in-a-harness">Skill install guide</a>
+      <a href="${repo}/blob/main/${source}">View source ${icon("M6 18 18 6 M7 6h11v11")}</a>
+    </nav>
   </div>`
 }
 
@@ -151,6 +158,13 @@ for (const file of ["showcase.css", "exports.mjs", "symbols.mjs", "keywords.mjs"
 }
 
 await copyFile(new URL("../dist/relay-skill.zip", site), new URL("relay-skill.zip", output))
+
+// Render the skill's sample with the built CLI so the page is the real offline explorer.
+const cli = fileURLToPath(new URL("../packages/cli/dist/relay.mjs", site))
+const sample = fileURLToPath(new URL("../packages/cli/skill/assets/checkout.relay.json", site))
+const checkout = fileURLToPath(new URL("checkout.html", output))
+execFileSync(process.execPath, [cli, "render", sample, "-o", checkout], { stdio: "inherit" })
+
 await emit(
   "index.html",
   page("map", await text(new URL("map.html", site)), "packages/renderer/examples/interactive.mjs"),
