@@ -92,6 +92,20 @@ test("all five views offer the same downloadable Relay skill", async (t) => {
   )
 })
 
+test("the showcase opens the standalone checkout map under the project prefix", async (t) => {
+  const page = await open(t, "", { viewport: { width: 320, height: 800 }, reducedMotion: "reduce" })
+  const sample = page.getByRole("link", { name: "Explore sample map" })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await sample.press("Enter")
+  await page.waitForURL(base + "checkout.html")
+  await page.locator('[data-node="ORD"]').click()
+  const panel = page.getByRole("complementary", { name: "Selection" })
+  await panel.getByRole("button", { name: "Explore inside Order service" }).click()
+  await page.locator('[data-node="VAL"]').waitFor()
+  await page.goBack()
+  await page.locator('[data-node="ORD"][aria-pressed=true]').waitFor()
+})
+
 test("map navigation, service details and replay work under the project prefix", async (t) => {
   const page = await open(t)
   const map = page.locator("#host svg")
