@@ -59,7 +59,7 @@ node relay.mjs render orders.relay.json --view inside --theme manual -o inside.s
 node relay.mjs render orders.relay.json --target edge-1 -o orders.html
 ```
 
-Open `orders.html`. The SQL link is selected. In the inspector, choose **From · Entry**, then **Open detail** to see **Jobs**. The image in `inside.svg` shows only that detail diagram.
+Open `orders.html`. The SQL link is selected. In the inspector, choose **From · Entry**, then **Explore inside** to see **Jobs**. The image in `inside.svg` shows only that detail diagram.
 
 `--from API` connects the existing sender to the new database. Use `--to` when the new component sends to an existing receiver. Set the link label with `--via`. Both changes succeed or fail together.
 

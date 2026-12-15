@@ -12,6 +12,11 @@ const readableLine = 1.1
 const largestNameBoost = 3
 const largestLineBoost = 2.5
 const labelGap = 14
+// The detail badge is 22 units wide inside a 32 unit hit circle. Far views keep it about 17 CSS
+// pixels wide with a hit circle near 24. The boost stops growing below about 12% zoom.
+const badgeSize = 22
+const readableBadge = 17
+const largestBadgeBoost = 6
 
 interface Bounds {
   left: number
@@ -71,8 +76,10 @@ export function measureLabelRoom(view: View) {
 function applyReadability(view: View, scale: number) {
   const name = clamp(readableName / (16 * scale), 1, largestNameBoost)
   const line = clamp(readableLine / (1.75 * scale), 1, largestLineBoost)
+  const badge = clamp(readableBadge / (badgeSize * scale), 1, largestBadgeBoost)
   view.svg.style.setProperty("--relay-label-boost", name.toFixed(3))
   view.svg.style.setProperty("--relay-line-boost", line.toFixed(3))
+  view.svg.style.setProperty("--relay-badge-boost", badge.toFixed(3))
 }
 
 /**

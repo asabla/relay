@@ -29,6 +29,7 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
     readFileSync(new URL("../skill/assets/checkout.relay.json", import.meta.url), "utf8"),
   )
   project.nodes[0].label = "</script><script>window.injected=true</script>"
+  project.details[0].title = "Order processing"
   const html = join(dir, "checkout.html")
   execFileSync(
     process.execPath,
@@ -70,7 +71,9 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
     await page.locator("[data-node][aria-pressed=true]").getAttribute("data-node"),
     "ORD",
   )
-  await page.getByRole("button", { name: "Open detail", exact: true }).click()
+  const inspector = page.locator("[data-inspector]")
+  assert.ok(await inspector.getByText("Order processing", { exact: false }).isVisible())
+  await inspector.getByRole("button", { name: /^Explore inside/ }).click()
   assert.equal(
     await page.locator("svg[data-diagram]").getAttribute("data-diagram"),
     "order-internals",
@@ -96,7 +99,7 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
   assert.deepEqual(errors, [])
 })
 
-async function openExplorer(t, viewport, hasTouch = false) {
+async function openExplorer(t, viewport, { hasTouch = false, nested = false, wide = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "relay-explorer-"))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const file = join(dir, "explore.html")
@@ -104,8 +107,18 @@ async function openExplorer(t, viewport, hasTouch = false) {
     readFileSync(new URL("../skill/assets/checkout.relay.json", import.meta.url), "utf8"),
   )
   project.details[0].nodes[1].description = "Check shipping address in orders.ts"
+  if (nested) {
+    project.details[0].nodes[1].detail = "validation"
+    project.details.push({
+      id: "validation",
+      title: "Validation rules",
+      nodes: [{ id: "RULE", label: "Address check", symbol: "function" }],
+      edges: [],
+    })
+  }
+
   project.nodes.forEach((node, column) => {
-    node.at = [column, column % 2]
+    node.at = [wide ? column * 2 : column, column % 2]
   })
   execFileSync(
     process.execPath,
@@ -180,7 +193,7 @@ test("clicking empty space clears the selection while dragging keeps it", async 
 })
 
 test("a background tap clears a connection selected by its label", async (t) => {
-  const page = await openExplorer(t, { width: 390, height: 844 }, true)
+  const page = await openExplorer(t, { width: 390, height: 844 }, { hasTouch: true })
   const frame = page.getByLabel("Map viewport")
   const edge = frame.locator('[data-edge="edge-2"]')
   await frame.locator('[data-edge-label="edge-2"]').tap()
@@ -224,6 +237,7 @@ test("the mouse wheel zooms around the cursor only over the canvas", async (t) =
   assert.ok(enlarged.width > restored.width)
 
   const views = page.getByRole("navigation", { name: "Views" })
+  await page.getByRole("button", { name: "Views", exact: true }).click()
   await views.hover()
   await page.mouse.wheel(0, -100)
   await page.getByRole("button", { name: "Map tools" }).click()
@@ -310,18 +324,64 @@ function mapPosition(viewport) {
   ])
 }
 
+test("Views folds branches independently and reveals a linked diagram", async (t) => {
+  const page = await openExplorer(t, { width: 1440, height: 900 }, { nested: true })
+  const toggle = page.getByRole("button", { name: "Views", exact: true })
+  const views = page.getByRole("navigation", { name: "Views" })
+  const branch = views.getByRole("button", { name: /^(Expand|Collapse) Order service/ })
+  const child = views.getByRole("button", { name: /^Validation rules/ })
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false")
+  assert.equal(await views.isVisible(), false)
+  await toggle.click()
+  assert.equal(await branch.getAttribute("aria-expanded"), "false")
+  assert.equal(await child.isVisible(), false)
+  const overview = page.url()
+  await branch.press("Enter")
+  assert.ok(await child.isVisible())
+  assert.equal(page.url(), overview)
+  await page.getByRole("button", { name: "Switch to dark theme" }).click()
+  assert.ok(await child.isVisible())
+  await child.click()
+  await page.locator('svg[data-diagram="validation"]').waitFor()
+  await page.reload()
+  await toggle.click()
+  assert.equal(await branch.getAttribute("aria-expanded"), "true")
+  assert.equal(await child.getAttribute("aria-current"), "true")
+  await branch.click()
+  assert.equal(await child.isVisible(), false)
+  assert.ok(await page.locator('svg[data-diagram="validation"]').isVisible())
+  await views.getByRole("button", { name: /Close views/i }).click()
+  assert.equal(await views.isVisible(), false)
+  assert.ok(await toggle.evaluate((button) => button === document.activeElement))
+})
+
+test("the corner badge opens the nested map directly at overview zoom", async (t) => {
+  const page = await openExplorer(t, { width: 390, height: 844 }, { hasTouch: true, wide: true })
+  const map = page.getByLabel("Map viewport")
+  const badge = map.locator('[data-node="ORD"] [data-open]')
+  assert.equal(await map.locator("[data-open]").count(), 1)
+  const box = await badge.boundingBox()
+  assert.ok(box.width >= 19 && box.height >= 19, `Badge target is ${box.width}px wide`)
+  const disc = await badge.locator("[data-disc]").boundingBox()
+  assert.ok(disc.width >= 13, `Visible arrow is ${disc.width}px wide`)
+  await badge.tap()
+  await page.locator('svg[data-diagram="order-internals"]').waitFor()
+})
+
 test("view navigation restores the parent zoom, pan and selection", async (t) => {
   const page = await openExplorer(t, { width: 1440, height: 900 })
   const toggle = page.getByRole("button", { name: "Views", exact: true })
-  if ((await toggle.getAttribute("aria-expanded")) === "false") {
-    await toggle.click()
-  }
-
   const views = page.getByRole("navigation", { name: "Views" })
   const orders = page.locator('[data-node="ORD"]')
-  await orders.click()
-  await page.getByRole("button", { name: "Zoom in" }).click()
   const viewport = page.getByLabel("Map viewport")
+  await orders.click()
+  await toggle.click()
+  await page.waitForFunction(() => {
+    const frame = document.querySelector("[data-viewport]")
+    return frame.scrollWidth <= frame.clientWidth + 1
+  })
+  assert.deepEqual(await visibleNodes(page), ["BUS", "DB", "GW", "ORD", "WEB"])
+  await page.getByRole("button", { name: "Zoom in" }).click()
   await viewport.evaluate((frame) => {
     frame.scrollLeft = 47
   })
