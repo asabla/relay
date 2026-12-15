@@ -63,7 +63,7 @@ function assetFile(path, receive) {
     file = "simulation.html"
   } else if (assets.has(path)) {
     file = path.slice(1)
-  } else if (/^\/(core|renderer|otlp)\/[a-z]+\.js$/.test(path)) {
+  } else if (/^\/(core|renderer|otlp)\/[a-z]+(?:-[a-z]+)*\.js$/.test(path)) {
     const [, pkg, name] = path.split("/")
     file = `../../${pkg}/dist/${name}`
   }

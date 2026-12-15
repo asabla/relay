@@ -85,6 +85,13 @@ const modules = {
   core: ["index", "arrange"],
   renderer: [
     "explorer",
+    "explorer-ui",
+    "camera",
+    "inspector",
+    "preference",
+    "search",
+    "tree",
+    "workspace-style",
     "browser",
     "xml",
     "panel",

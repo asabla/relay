@@ -7,6 +7,7 @@ Start from an existing project if available. Use a single root diagram for one s
 - Select an appropriate symbol by meaning. Search for the technology or role. For Kafka use `broker` for the process, `topic` for its channel. For HTTP dependencies outside the system use `external`.
 - Set edge `from` and `to` to local node IDs. Follow the actual sender and receiver. Add a short protocol or action as `label`. Keep existing IDs stable. Omitted edge IDs are generated. Node and edge IDs share a namespace within each diagram.
 - To enable navigation, set a node's `detail` to the ID of a diagram in the root `details` array. Put deeper views in the same flat array. All views must be reachable. Detail links cannot form cycles. Data flow can.
+- Use short view titles. Reuse component names across views so readers can find the same service in search. Describe each handoff where the next step appears, including the destination view when the flow returns to an earlier stage.
 - Default to horizontal flow. Set `layout.direction` to `vertical` on individual diagrams for narrow output. Omit `at` for automatic layout. Pin individual nodes with `at: [column, row]` using zero-based integers. Set `layout.mode` to `manual` to require all positions. Run `layout` to save a separate project with resolved positions.
 - Read `assets/relay.schema.json` for the exact structure. The validator also checks references, occupied cells and navigation.
 
@@ -62,4 +63,4 @@ Trace service calls using matching trace IDs, parent spans and resource service 
 
 ## Review a result
 
-Use the reported diagram and edge IDs to locate crossings or crowded labels. Reorder siblings, simplify labels, pin nodes or move a dense subsystem into a detail view. Rerun validation after each change. Open HTML locally to check the entry node and breadcrumb. SVG contains the root view only. Keep the editable source with the deliverable.
+Use the reported diagram and edge IDs to locate crossings or crowded labels. Reorder siblings, simplify labels, pin nodes or move a dense subsystem into a detail view. Rerun validation after each change. Open HTML locally. Check the initial framing and follow a complete path through the map. Select a component to inspect its connections, use Open detail to enter its view and return through the breadcrumb. Verify labels and highlighted paths on both light and dark backgrounds. SVG contains the root view unless you select another view. Keep the editable source with the deliverable.

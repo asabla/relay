@@ -21,16 +21,24 @@ function subtree(project, view) {
   return { ...view, details: [...included] }
 }
 
-function html(project, target) {
+// The interactive page follows the system theme unless the export chose one.
+function html(project, target, chosenTheme) {
   // Keep data inert even if a label contains a closing script tag.
   const { $schema, ...diagram } = project
-  const data = JSON.stringify({ ...diagram, target }).replaceAll("<", "\\u003c")
+  const data = JSON.stringify({ ...diagram, target, chosenTheme }).replaceAll("<", "\\u003c")
+  const systemLight = chosenTheme
+    ? ""
+    : "@media (prefers-color-scheme:light){body{background:#f5f2e7}}"
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Relay</title><style>
 body{margin:0;background:${project.theme === "manual" ? "#f5f2e7" : "#101b1e"}}
-main{max-width:1600px;margin:auto}
+${systemLight}
+body:has([data-relay-theme=manual]){background:#f5f2e7}
+body:has([data-relay-theme=mission-control]){background:#101b1e}
+main{max-width:1920px;margin:auto;--relay-map-height:max(320px,calc(100dvh - var(--relay-header-height,58px)))}
+@media (max-width:899px){main{--relay-map-height:clamp(230px,36dvh,370px)}}
 noscript svg{display:block;width:100%;height:auto}
 </style></head>
 <body><main><noscript>${renderSvg(diagram, { theme: project.theme, target })}</noscript></main><script type="application/json" id="project">${data}</script>
@@ -40,8 +48,9 @@ noscript svg{display:block;width:100%;height:auto}
 export function render(
   { project, issues },
   format,
-  { view: id, target, theme = project.theme, direction, notes } = {},
+  { view: id, target, theme: chosenTheme, direction, notes } = {},
 ) {
+  const theme = chosenTheme ?? project.theme
   if (format !== "svg" && (notes || direction !== undefined)) {
     throw new Problem(
       "ARGUMENT",
@@ -76,7 +85,7 @@ export function render(
   return {
     content:
       format === "html"
-        ? html({ ...output, theme }, target)
+        ? html({ ...output, theme }, target, chosenTheme)
         : renderSvg(view, { theme, target, direction, notes }),
     issues: issues.filter((issue) => included.has(issue.diagram)),
   }

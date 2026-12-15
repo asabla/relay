@@ -59,7 +59,7 @@ node relay.mjs render orders.relay.json --view inside --theme manual -o inside.s
 node relay.mjs render orders.relay.json --target edge-1 -o orders.html
 ```
 
-Open `orders.html`. The SQL link is selected. Choose **From Entry · API** and then **Open detail** to see **Jobs**. The image in `inside.svg` shows only that detail diagram.
+Open `orders.html`. The SQL link is selected. In the inspector, choose **From · Entry**, then **Open detail** to see **Jobs**. The image in `inside.svg` shows only that detail diagram.
 
 `--from API` connects the existing sender to the new database. Use `--to` when the new component sends to an existing receiver. Set the link label with `--via`. Both changes succeed or fail together.
 
@@ -188,7 +188,7 @@ Run `node relay.mjs help render` or `node relay.mjs render --help` for examples.
 | `render <file> [-o file] [--format svg\|html] [--theme theme]` | Static overview or interactive map with details |
 
 - `-o` and `--output` select a file. Without one, render writes SVG to stdout by default. Use `--format html` to stream HTML. A file ending in `.svg` or `.html` selects that format. The extension and explicit format must agree.
-- `--theme manual` selects a light background. `--theme mission-control` selects a dark background. A render option overrides the project theme for that export only.
+- `--theme manual` selects a light background. `--theme mission-control` selects a dark background. For SVG and the HTML fallback without JavaScript, the render option overrides the project theme for that export. The interactive viewer starts with the system preference unless you supply `--theme`. Switching themes saves the reader’s choice in browser storage when available. That choice takes precedence on subsequent visits.
 - `--force` replaces an existing output for render, layout or schema. Keep generated files separate from the source.
 
 ## Automation

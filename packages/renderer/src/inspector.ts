@@ -1,0 +1,255 @@
+import type { Diagram } from "@relay/core"
+import { isSymbolName, symbolGroups, symbols } from "./symbols.js"
+
+type Edge = Diagram["edges"][number]
+type Node = Diagram["nodes"][number]
+
+export interface InspectorContext {
+  readonly doc: Document
+  readonly diagram: Diagram
+  /** Live readings for the selection. The view fills this element. */
+  readonly readings: HTMLElement
+  readonly hasDetail: (id: string) => boolean
+  readonly detailTitle?: ((id: string) => string | undefined) | undefined
+  readonly enter: (id: string) => boolean
+  readonly follow: (id: string) => void
+  readonly clear: () => void
+  readonly preview: (id: string | null) => void
+}
+
+const roles = new Map<string, string>(
+  Object.entries(symbolGroups).flatMap(([group, ids]) => ids.map((id) => [id, group] as const)),
+)
+const messaging = new Set<string>([...symbolGroups.Messaging, "stream"])
+
+/** Describe the built-in symbol as a role, such as Services · Worker. */
+export function symbolRole(symbol: string) {
+  const name = isSymbolName(symbol) ? symbols[symbol] : symbol
+  return (roles.get(symbol) ?? "Custom") + " · " + name
+}
+
+/**
+ * Visual style hint: "message" when either endpoint uses a messaging symbol, otherwise "call".
+ * Derived from symbols only, so it says nothing about the authored relation, protocol or timing.
+ */
+export function connectionKind(diagram: Diagram, edge: Edge): "message" | "call" {
+  const touches = diagram.nodes.some(
+    (node) => (node.id === edge.from || node.id === edge.to) && messaging.has(node.symbol),
+  )
+  return touches ? "message" : "call"
+}
+
+/** Build the side inspector for explorer views. Untrusted text only reaches textContent. */
+export function createInspector(context: InspectorContext) {
+  const { doc, diagram } = context
+  const nodes = new Map(diagram.nodes.map((node) => [node.id, node]))
+  const edges = new Map(diagram.edges.map((edge) => [edge.id, edge]))
+  const { panel, kind, close, name, body } = createFrame(doc)
+  close.onclick = () => context.clear()
+
+  function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", key = "") {
+    const item = doc.createElement(tag)
+    item.textContent = text
+    if (key) {
+      item.dataset[key] = ""
+    }
+
+    return item
+  }
+
+  function meta(entries: readonly (readonly [string, string | undefined])[]) {
+    const list = element("dl", "", "meta")
+    for (const [term, value] of entries) {
+      if (value) {
+        list.append(element("dt", term), element("dd", value))
+      }
+    }
+
+    return list
+  }
+
+  function row(label: string, detail: string, id: string, aria: string) {
+    const item = element("li")
+    const button = element("button", "", "connection")
+    button.type = "button"
+    button.append(element("span", label, "primary"), element("span", detail, "secondary"))
+    button.setAttribute("aria-label", aria)
+    button.onclick = () => context.follow(id)
+    button.onpointerenter = button.onfocus = () => context.preview(id)
+    button.onpointerleave = button.onblur = () => context.preview(null)
+    item.append(button)
+    return item
+  }
+
+  /** The authored label, with the ID only when it is missing or needed to tell repeats apart. */
+  function edgeCaption(edge: Edge, duplicates: Set<string>) {
+    if (edge.label === undefined) {
+      return edge.id
+    }
+
+    return duplicates.has(edge.label) ? `${edge.label} · ${edge.id}` : edge.label
+  }
+
+  function repeatedLabels(list: readonly Edge[]) {
+    const seen = new Set<string>()
+    const repeated = new Set<string>()
+    for (const { label } of list) {
+      if (label === undefined) {
+        continue
+      }
+
+      if (seen.has(label)) {
+        repeated.add(label)
+      }
+
+      seen.add(label)
+    }
+
+    return repeated
+  }
+
+  function connectionList(title: string, list: readonly Edge[], incoming: boolean) {
+    const section = element("section", "", "list")
+    const heading = element("h3", `${title} · ${list.length}`)
+    section.append(heading)
+    if (!list.length) {
+      section.append(element("p", incoming ? "No incoming links" : "No outgoing links", "empty"))
+      return section
+    }
+
+    const items = element("ul")
+    const duplicates = repeatedLabels(list)
+    for (const edge of list) {
+      const other = nodes.get(incoming ? edge.from : edge.to)!
+      const arrow = incoming ? "← " : "→ "
+      const caption = edgeCaption(edge, duplicates)
+      const aria = `${incoming ? "Incoming from" : "Outgoing to"} ${other.label} · ${caption}`
+      items.append(row(arrow + other.label, caption, edge.id, aria))
+    }
+
+    section.append(items)
+    return section
+  }
+
+  function detailAction(id: string) {
+    if (!context.hasDetail(id)) {
+      return undefined
+    }
+
+    const actions = element("div", "", "actions")
+    const open = element("button", "Open detail", "open")
+    open.type = "button"
+    open.onclick = () => context.enter(id)
+    const title = context.detailTitle?.(id)
+    const hint = element(
+      "span",
+      (title ? "Opens " + title : "Opens a detail view") + " · or double-click",
+      "hint",
+    )
+    actions.append(open, hint)
+    return actions
+  }
+
+  function renderNode(node: Node) {
+    kind.textContent = "Component"
+    kind.dataset.kind = "node"
+    name.textContent = node.label
+    const id = element("code", node.id, "id")
+    const description = node.description ? element("p", node.description, "description") : ""
+    const incoming = diagram.edges.filter((edge) => edge.to === node.id)
+    const outgoing = diagram.edges.filter((edge) => edge.from === node.id)
+    body.append(
+      id,
+      meta([
+        ["Role", symbolRole(node.symbol)],
+        ["Zone", node.zone],
+      ]),
+      description,
+      context.readings,
+      detailAction(node.id) ?? "",
+      connectionList("Incoming", incoming, true),
+      connectionList("Outgoing", outgoing, false),
+    )
+  }
+
+  function endpoint(title: string, id: string) {
+    const node = nodes.get(id)!
+    return row(
+      `${title} · ${node.label}`,
+      symbolRole(node.symbol) + " · " + node.id,
+      id,
+      `${title} ${node.label} · ${node.id}`,
+    )
+  }
+
+  function renderEdge(edge: Edge) {
+    kind.textContent = "Connection"
+    kind.dataset.kind = "edge"
+    name.textContent = edge.label ?? `${nodes.get(edge.from)!.label} → ${nodes.get(edge.to)!.label}`
+    const ends = element("section", "", "list")
+    const items = element("ul")
+    items.append(endpoint("From", edge.from), endpoint("To", edge.to))
+    ends.append(element("h3", "Endpoints"), items)
+    body.append(element("code", edge.id, "id"), context.readings, ends)
+  }
+
+  function renderEmpty() {
+    kind.textContent = "Inspector"
+    kind.dataset.kind = ""
+    name.textContent = "Select a component or connection"
+    const hints = element("ul", "", "hints")
+    for (const text of [
+      "Click to inspect. Double-click a service with a corner arrow to open its detail.",
+      "Hover to see direct connections.",
+      "Scroll over the map to zoom. Drag to pan.",
+      "Press ? on the map for keyboard shortcuts.",
+    ]) {
+      hints.append(element("li", text))
+    }
+
+    body.append(hints)
+  }
+
+  function render(selected: string | null) {
+    body.replaceChildren()
+    close.hidden = selected === null
+    const node = selected === null ? undefined : nodes.get(selected)
+    const edge = selected === null ? undefined : edges.get(selected)
+    if (node) {
+      renderNode(node)
+    } else if (edge) {
+      renderEdge(edge)
+    } else {
+      renderEmpty()
+    }
+  }
+
+  return { panel, render }
+}
+
+function createFrame(doc: Document) {
+  const panel = doc.createElement("aside")
+  panel.dataset.inspector = ""
+  panel.setAttribute("aria-label", "Selection")
+
+  const head = doc.createElement("div")
+  head.dataset.head = ""
+  const kind = doc.createElement("span")
+  kind.dataset.kind = ""
+  const close = doc.createElement("button")
+  close.type = "button"
+  close.textContent = "×"
+  close.title = "Clear selection"
+  close.setAttribute("aria-label", "Clear selection")
+  head.append(kind, close)
+
+  // Keep the name element in place so screen readers announce each new selection.
+  const name = doc.createElement("strong")
+  name.dataset.name = ""
+  name.setAttribute("role", "status")
+  name.setAttribute("aria-atomic", "true")
+  const body = doc.createElement("div")
+  body.dataset.body = ""
+  panel.append(head, name, body)
+  return { panel, kind, close, name, body }
+}
