@@ -13,6 +13,10 @@ Start from an existing project if available. Use a single root diagram for one s
 
 ## Describe connections
 
+Use `relay_connect` or `relay_update` with `kind` set to `call`, `event`, `stream`, `replication`, `optional` or `fallback`. Choose a type only when the source supports it. Keep port selection automatic unless the route is unclear. Use `fromPort` and `toPort` to select `left`, `right`, `top` or `bottom`. Fixed ports prevent a delivery from joining a shared trunk.
+
+A `waypoint` marks a step on the connection. Choose `encrypt`, `authenticate`, `compress`, `transform`, `retry` or `decision`. For example, try `relay_update` with `{"id":"DEC-DB","fromPort":"bottom","toPort":"top","waypoint":"compress"}` in the [routing example](../assets/routing.relay.json). If `relay_review` reports a waypoint collision, change the route and check again. A line jump crosses another wire without connecting to it.
+
 For a short note use `relay_annotate` with `{"id":"frame-ARC","annotation":"Retain 30 d","marker":"clock"}`. Optional markers are `lock`, `clock`, `refresh` and `limit`. Keep the meaning in the note.
 
 Use one `relay_connect` call with `direction: "both"` for a shared channel. Give independent requests, replies or protocols separate IDs if their measurements or meaning differ. Use `kind: "event"` for a one-way message. The [distribution project](../assets/distribution.relay.json) shows simulated values. Never copy those values into a real map.

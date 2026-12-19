@@ -205,6 +205,6 @@ The [example](examples/interactive.mjs) supplies simulated measurements and uses
 
 ## Layout limits
 
-The renderer estimates text width so it can run without font measurements. Text appearance depends on the viewer. Dense connections can share a path or leave insufficient space for labels. In that case, spread the components across more rows or columns.
+The renderer estimates text width so it can run without font measurements. Text appearance depends on the viewer. Relay draws a line jump where two independent connections cross and there is room for the arc. See [routing and inline steps](../../docs/relationships.md#route-a-signal-through-a-station). Dense connections can share a path or leave insufficient space for labels. In that case, spread the components across more rows or columns.
 
 Invalid definitions and duplicate cell positions throw a `DiagramError`. An unsupported theme throws a `TypeError`.

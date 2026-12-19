@@ -31,6 +31,7 @@ The examples below use `node relay.mjs`. In a built Relay checkout you can subst
 | --- | --- |
 | `simple` (default) | An application and a database connected by SQL |
 | `microservices` | A browser, gateway, order service, database and broker. Open the order service to see its internals. |
+| `routing` | [Route a signal through a station](../../docs/relationships.md#route-a-signal-through-a-station) with explicit ports, processing steps and line jumps. |
 | `distribution` | [Follow a simulated telemetry frame](../../docs/relationships.md) from a satellite to three subscribers. |
 | `telemetry` | A collector sending three signals to a dashboard through separate paths |
 

@@ -779,3 +779,62 @@ test("check the manual at publication size and download the reviewed SVG offline
   assert.equal(await page.locator("dialog").isVisible(), false)
   assert.equal(await page.locator("[data-edge][data-in-trace]").count(), 2)
 })
+
+test("the routing template keeps the steps clear and selectable in both themes", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "relay-routing-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const cli = fileURLToPath(new URL("../dist/relay.mjs", import.meta.url))
+  const run = (...args) => execFileSync(process.execPath, [cli, ...args], { cwd: dir })
+  run("init", "--template", "routing", "-o", "radio.json")
+  run("render", "radio.json", "--preset", "documentation", "-o", "radio.html")
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ offline: true, viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(4000)
+  await page.goto(pathToFileURL(join(dir, "radio.html")).href)
+  const click = (name) => page.getByRole("button", { name, exact: true }).click()
+  const step = page.locator('[data-waypoint="encrypt"]')
+  const diagram = page.locator("svg[data-diagram]")
+  for (const theme of ["manual", "mission-control"]) {
+    assert.equal(
+      await page.locator("[data-relay-workspace]").getAttribute("data-relay-theme"),
+      theme,
+    )
+    await page.evaluate(() => document.fonts.ready)
+    assert.equal(await page.locator("[data-legend] span").count(), 6)
+    assert.equal(await diagram.locator("[data-waypoint]").count(), 3)
+    const overlaps = await diagram.evaluate((svg) => {
+      const labels = [...svg.querySelectorAll("text")].map((e) => e.getBoundingClientRect())
+      return [...svg.querySelectorAll("[data-waypoint]")].some((el) => {
+        const a = el.getBoundingClientRect()
+        return labels.some(
+          (b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top,
+        )
+      })
+    })
+    assert.equal(overlaps, false)
+    if (theme === "manual") {
+      await click("Switch to dark theme")
+    }
+  }
+
+  await step.evaluate((el) => el.closest("[data-edge]").focus())
+  await page.keyboard.press("Enter")
+  await click("Inspect")
+  assert.match(await page.locator("[data-inspector]").textContent(), /Encryption/)
+  await click("Export")
+  const sheet = page.locator("[data-paper]")
+  for (const profile of ["manual", "minimal", "monochrome"]) {
+    await page.locator("[data-profile]").selectOption(profile)
+    for (const width of ["960", "1120", "1440", "1920"]) {
+      await page.locator("[data-width]").selectOption(width)
+      await page.evaluate(() => document.fonts.ready)
+      assert.equal(await sheet.locator("[data-waypoint]").count(), 3)
+      assert.match(
+        await page.locator("[data-checks] section").textContent(),
+        /Ready to export/,
+        profile + " " + width,
+      )
+    }
+  }
+})

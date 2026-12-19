@@ -61,6 +61,8 @@ export function indexSearch(diagrams: readonly Diagram[]): SearchEntry[] {
           edge.from,
           edge.to,
           edge.annotation,
+          edge.kind,
+          edge.waypoint,
           edge.bundle,
           edge.metric?.label,
           edge.span?.traceId,

@@ -130,18 +130,22 @@ export const data = {
     oval(45, 41, 27, 11) +
     line("M18 57A27 11 0 0 0 72 57") +
     trace("M19 24L36 12V24M36 12H23M101 68L84 80V68M84 80H97M48 75L59 73"),
-  storage: ({ side, top, board, detail, box, line, lamp }) =>
-    side("M14 29L39 15H105V67L81 81H14Z") +
-    top("M14 29L39 15H105L81 29Z") +
-    board("M14 29H81V81H14Z") +
-    detail("M32 23L40 19H68M87 42L99 35M87 49L99 42M87 56L99 49M87 63L99 56") +
-    box(20, 35, 14, 39, "side", 1) +
-    box(40, 35, 14, 39, "side", 1) +
-    box(60, 35, 14, 39, "side", 1) +
-    line("M24 41V57H30V41M44 41V57H50V41M64 41V57H70V41") +
-    lamp(27, 66) +
-    lamp(47, 66) +
-    lamp(67, 66),
+  storage: ({ side, top, board, detail, box, line, lamp, indicator, trace }) =>
+    side("M14 28L38 13H106V65L82 81H14Z") +
+    top("M14 28L38 13H106L82 28Z") +
+    board("M14 28H82V81H14Z") +
+    detail("M86 42L101 33M86 49L101 40M86 56L101 47M86 63L101 54M34 23L42 18H69") +
+    [20, 40, 60]
+      .map(
+        (x) =>
+          box(x, 35, 16, 34, "side", 1) +
+          box(x + 4, 39, 8, 19, "top", 1) +
+          trace(`M${x + 4} 64h8`, 2.5),
+      )
+      .join("") +
+    line("M20 75H35M40 75H45") +
+    lamp(62, 75, 2.2) +
+    indicator(70, 75, 2.2),
   cache: ({ side, oval, line, detail, lamp, board, trace }) =>
     side("M22 22V72A32 11 0 0 0 86 72V22Z") +
     oval(54, 22, 32, 11) +

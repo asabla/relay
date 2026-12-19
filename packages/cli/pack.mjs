@@ -23,6 +23,7 @@ for (const name of [
   "references/authoring.md",
   "assets/checkout.relay.json",
   "assets/distribution.relay.json",
+  "assets/routing.relay.json",
 ]) {
   await add(name, await readFile(new URL("skill/" + name, src)))
 }

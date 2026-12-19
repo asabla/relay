@@ -1,3 +1,4 @@
+import routing from "../skill/assets/routing.relay.json" with { type: "json" }
 import distribution from "../skill/assets/distribution.relay.json" with { type: "json" }
 import { createInterface } from "node:readline/promises"
 import checkout from "../skill/assets/checkout.relay.json" with { type: "json" }
@@ -19,6 +20,7 @@ const templates = {
   },
   microservices: checkout,
   distribution,
+  routing,
   telemetry: {
     version: "1.0",
     ...telemetry,

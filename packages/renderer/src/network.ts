@@ -134,12 +134,14 @@ export const network = {
     node(60, 14, 10) +
     node(100, 62, 10) +
     node(60, 47),
-  gateway: ({ base, top, side, line, trace, node }) =>
+  gateway: ({ base, top, side, line, trace, node, indicator, detail }) =>
     base() +
-    top("M31 60V23L42 15H85L91 21V60L80 67H71V33H51V60L40 67Z") +
-    side("M31 60V29L37 23H74L80 29V67L70 63V35H41V63L40 67Z") +
-    line("M74 23L85 15M80 29L91 21") +
-    trace("M20 49H102L93 40M102 49L93 58", 3.5) +
-    node(17, 49, 6) +
-    trace("M46 29H54M60 29H64", 2),
+    side("M30 66V21L44 11H85L91 17V59L77 69L66 64V35H52V60L40 68Z") +
+    top("M28 66V26L34 20H72L78 26V69H66V34H40V68Z") +
+    line("M34 20L47 11M72 20L85 11M78 26L91 17M40 43L52 35") +
+    detail("M32 57V62M36 57V62M70 57V62M74 57V62M82 34L88 30M82 39L88 35") +
+    trace("M19 48H105L96 39M105 48L96 57", 4) +
+    node(16, 48, 6) +
+    indicator(39, 27) +
+    trace("M48 27H65", 3),
 } satisfies Drawings

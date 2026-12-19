@@ -279,12 +279,11 @@ ${printFonts}
   [data-relay][data-layered] [data-map-controls]{left:auto;right:2%;box-shadow:none;background:var(--relay-background)}
   [data-relay][data-layered] [data-minimap]{bottom:65px}
   [data-relay][data-layered] [data-summary]:not([hidden])~[data-legend]{display:none}
-  [data-relay][data-layered] [data-legend]{position:absolute;bottom:0;left:2.2%;display:flex;align-items:center;gap:28px;height:60px;font:14px Inter,Arial,sans-serif;color:var(--relay-muted)}
+  [data-relay][data-layered] [data-legend]{position:absolute;bottom:0;left:2.2%;right:202px;display:flex;flex-wrap:wrap;align-content:center;align-items:center;gap:6px 24px;pointer-events:none;height:60px;font:14px Inter,Arial,sans-serif;color:var(--relay-muted)}
   [data-relay][data-layered] [data-legend] span{display:flex;align-items:center;gap:11px}
-  [data-relay][data-layered] [data-legend] i{position:relative;width:45px;border-top:2px solid var(--relay-trace)}
-  [data-relay][data-layered] [data-legend] i::after,[data-relay][data-layered] [data-legend] span:nth-child(2) i::before{content:"";position:absolute;top:-5px;right:-2px;border:4px solid transparent;border-left:9px solid var(--relay-trace);border-right:none}
-  [data-relay][data-layered] [data-legend] span:nth-child(2) i::before{transform:rotate(180deg);left:-2px;right:auto}
-  [data-relay][data-layered] [data-legend] span:last-child i{border-top-style:dashed}
+  [data-relay][data-layered] [data-legend] svg{width:46px;height:14px}
+  [data-relay][data-compact] [data-edge][data-twin] > path:nth-of-type(2){stroke-width:6.25px!important}
+  @container relay (max-width:1070px){[data-relay][data-layered] [data-legend]{gap:6px 14px;font-size:12px}}
   [data-relay-workspace] [data-relay][data-layered] :is([data-edge-label] text,[data-bundle] text){font-size:var(--relay-link-size,16px);font-family:Inter,Arial,sans-serif;opacity:1}
   [data-relay-workspace] [data-relay][data-layered] [data-edge-label] tspan{font-size:var(--relay-link-size,16px);font-weight:400;font-family:'DM Mono',monospace}
   [data-relay-workspace] [data-relay][data-layered][data-layer=metrics] [data-edge-label] tspan{fill:var(--relay-trace)}

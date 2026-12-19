@@ -68,6 +68,7 @@ Use `architecture.svg` for a static overview on a light background. Keep `orders
 ## Guides
 
 - [Show two-way traffic, event deliveries and latency on a connection](docs/relationships.md).
+- [Route a stream, mark an inline operation or show a fallback path](docs/relationships.md#route-a-signal-through-a-station).
 - [Check an SVG at the width of your document](docs/relationships.md#check-an-svg-at-publication-size).
 - [Build a diagram in TypeScript](docs/typescript.md) or [embed an interactive map](docs/exploration.md#embed-the-explorer).
 - [Run the CLI in another repository](packages/cli/README.md#run-in-another-repository) or [edit a diagram](packages/cli/README.md#edit-a-diagram).

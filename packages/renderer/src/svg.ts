@@ -1,4 +1,6 @@
 import { headers, legend, noteMarker, paperPalette, printFonts, type PrintPlan } from "./paper.js"
+import { bridges } from "./routing.js"
+import { wire, waypoint, jumpPath, steps } from "./connections.js"
 import { xml } from "./xml.js"
 import { glyph, type Glyph } from "./panel.js"
 import { sheetIndex } from "./sheet.js"
@@ -62,6 +64,7 @@ function nodeMarkup(
   marked = false,
   selected = false,
   artwork?: string,
+  size = 16,
 ): string {
   const name = xml(node.label)
   const id = xml(node.id)
@@ -71,24 +74,19 @@ function nodeMarkup(
   return `<g data-node="${id}" transform="translate(${x} ${y})">
     <title>${name}${node.description ? " — " + xml(node.description) : ""}</title>
     ${corners}${artwork ?? drawSymbol(node.symbol, color)}
-    <text y="66" font-size="16" font-weight="bold">${name}</text>
-    <text y="86" fill="${color.muted}" font-size="12" font-family="monospace">${id}</text>
+    <text y="66" font-size="${size}" font-weight="bold">${name}</text>
+    <text y="87" fill="${color.muted}" font-size="${size === 16 ? 12 : 14}" font-family="DM Mono,monospace">${id}</text>
   </g>`
 }
 
-function edgeMarkup(
-  { edge, points, joined }: Route,
-  color: Palette,
-  marked = false,
-  warning = false,
-): string {
+function edgeMarkup(route: Route, color: Palette, marked = false, warning = false): string {
+  const { edge, points, joined } = route
   const ink = warning ? color.warning : marked ? color.accent : color.trace
   const [x, y] = points[0]!
   const [endX, endY] = points.at(-1)!
   const [prevX, prevY] = points.at(-2)!
   const angle = endY === prevY ? (endX > prevX ? 0 : 180) : endY > prevY ? 90 : -90
-  const path = roundedPath(points)
-  const dash = edge.kind === "event" || edge.bundle ? ' stroke-dasharray="7 5"' : ""
+  const path = roundedPath(points, route.jumps)
   const start =
     edge.direction === "both"
       ? reverseArrow(points)
@@ -97,10 +95,10 @@ function edgeMarkup(
         : `<rect x="${x - 2.5}" y="${y - 2.5}" width="5" height="5" fill="${color.background}" stroke="${ink}" stroke-width="1.5"/>`
   return `<g data-edge="${xml(edge.id)}" fill="${ink}">
     <title>${xml(edge.from)} ${arrow(edge)} ${xml(edge.to)}${edge.label ? " · " + xml(edge.label) : ""}</title>
-    <path d="${path}" fill="none" stroke="${color.background}" stroke-width="7"/>
-    <path d="${path}" fill="none" stroke="${ink}" stroke-width="${marked ? 3 : 1.75}" stroke-linejoin="round"${dash}/>
+    ${wire(route, path, ink, color, marked)}
     ${start}
-    <path d="M0 0L-9 -4.5V4.5Z" transform="translate(${endX} ${endY}) rotate(${angle})"/>
+    <path d="M0 0L-11 -5.5V5.5Z" transform="translate(${endX} ${endY}) rotate(${angle})"/>
+   ${waypoint(route, color)}
   </g>`
 }
 
@@ -202,13 +200,13 @@ export function draw(
   }: SvgOptions,
   live?: ReadonlySet<string>,
   print?: PrintPlan,
+  drawing = layout(diagram),
 ): string {
   const focused = focusTarget(diagram, target, direction)
   const marked = new Set(focused ? [...focused.nodes, ...focused.edges].map((item) => item.id) : [])
   const color = paletteForDrawing(theme, print)
   const trace = traceId === undefined ? undefined : traceTargets(diagram, traceId)
-  const { width, height, centers, routes, halfWidth, bands, bundles, columnsLayout } =
-    layout(diagram)
+  const { width, height, centers, routes, halfWidth, bands, bundles, columnsLayout } = drawing
   const labels = placeLabels(
     routes,
     centers,
@@ -223,6 +221,11 @@ export function draw(
   // Paint emphasized connections last so that they stay visible at crossings.
   if (focused) {
     routes.sort((a, b) => Number(marked.has(a.edge.id)) - Number(marked.has(b.edge.id)))
+  }
+
+  const report = bridges(routes)
+  if (print) {
+    print.crossings = report
   }
 
   // Mounted views put the title in the fixed path bar, outside the scrolling SVG.
@@ -269,7 +272,7 @@ export function draw(
   <g text-anchor="middle">
     ${routes.map((r) => edgeMarkup(r, color, (trace ?? marked).has(r.edge.id), !live && !trace && layer === "metrics" && aboveLimit(r.edge))).join("\n    ")}
     ${bundles.map((b) => bundleMarkup(b, color, trace ?? marked, print?.size)).join("")}
-    ${diagram.nodes.map((n) => nodeMarkup(n, centers.get(n.id)!, color, (trace ?? marked).has(n.id), n.id === target, glyphs && Object.hasOwn(glyphs, n.symbol) ? glyph(glyphs[n.symbol]!, theme) : undefined)).join("\n    ")}
+    ${diagram.nodes.map((n) => nodeMarkup(n, centers.get(n.id)!, color, (trace ?? marked).has(n.id), n.id === target, glyphs && Object.hasOwn(glyphs, n.symbol) ? glyph(glyphs[n.symbol]!, theme) : undefined, print ? Math.min(20, print.size) : 16)).join("\n    ")}
     ${labels.map((label) => labelMarkup(label, color, layer, live, trace, print?.size)).join("")}
   </g>
   ${markup}${footer}
@@ -284,14 +287,10 @@ function reverseArrow(points: Point[]) {
   const [x, y] = points[0]!
   const [u, v] = points[1]!
   const angle = y === v ? (x > u ? 0 : 180) : y > v ? 90 : -90
-  return `<path d="M0 0L-9 -4.5V4.5Z" transform="translate(${x} ${y}) rotate(${angle})"/>`
+  return `<path d="M0 0L-11 -5.5V5.5Z" transform="translate(${x} ${y}) rotate(${angle})"/>`
 }
 
-function roundedPath(points: Point[]) {
-  if (points.length === 2) {
-    return "M" + points.map((p) => p.join(" ")).join(" L")
-  }
-
+function roundedPath(points: Point[], jumps: Route["jumps"]) {
   let path = "M" + points[0]!.join(" ")
   for (let i = 1; i < points.length - 1; i++) {
     const [x, y] = points[i]!,
@@ -302,9 +301,11 @@ function roundedPath(points: Point[]) {
       (Math.abs(x - a) + Math.abs(y - b)) / 2,
       (Math.abs(x - c) + Math.abs(y - d)) / 2,
     )
+    path += jumpPath(points[i - 1]!, points[i]!, jumps?.get(i - 1))
     path += ` L${x + Math.sign(a - x) * r} ${y + Math.sign(b - y) * r} Q${x} ${y} ${x + Math.sign(c - x) * r} ${y + Math.sign(d - y) * r}`
   }
 
+  path += jumpPath(points.at(-2)!, points.at(-1)!, jumps?.get(points.length - 2))
   return path + " L" + points.at(-1)!.join(" ")
 }
 
@@ -314,6 +315,12 @@ function bundleMarkup(bundle: Bundle, c: Palette, marked: Set<string>, size = 13
   const positions = ends.map((p) => p[1]).concat(y)
   const emphasized = ids.some((id) => marked.has(id))
   const ink = emphasized ? c.accent : c.trace
+  const room = Math.abs(x - start[0]) - 20
+  const natural = textWidth(label, size * 0.82)
+  const fit =
+    natural > room
+      ? `textLength="${Math.max(natural * 0.8, room)}" lengthAdjust="spacingAndGlyphs"`
+      : ""
   const branches = ends.map((end, i) => {
     const id = ids[i]!
     return `<path data-delivery="${xml(id)}" d="M${x} ${y}V${end[1]}" stroke="${marked.has(id) ? c.accent : c.trace}" stroke-width="3" stroke-dasharray="7 5" visibility="${marked.has(id) ? "visible" : "hidden"}"/>`
@@ -324,7 +331,7 @@ function bundleMarkup(bundle: Bundle, c: Palette, marked: Set<string>, size = 13
  ${branches.join("")}
  ${incoming ? reverseArrow([start, joint]) : ""}
  <circle cx="${x}" cy="${y}" r="5" stroke="${c.background}" stroke-width="1.5"/>
- <text x="${(x + start[0]) / 2}" y="${y - 15}" font-size="${size}" fill="${c.text}" font-weight="bold" stroke="${c.background}" stroke-width="4" paint-order="stroke">${xml(label)}</text></g>`
+ <text ${fit} x="${(x + start[0]) / 2}" y="${y - 15}" font-size="${size}" fill="${c.text}" font-weight="bold" stroke="${c.background}" stroke-width="4" paint-order="stroke">${xml(label)}</text></g>`
 }
 
 export function traceTargets(diagram: Diagram, traceId: string) {
@@ -392,7 +399,7 @@ function labelMarkup(
   const dy = lineSpacing(!!live, size, !!text)
   const noteX = x + Number(marker) * size * 0.64
   const note = secondary
-    ? `<tspan x="${noteX}" ${noteWidth ? 'textLength="' + noteWidth + '" lengthAdjust="spacingAndGlyphs"' : ""} dy="${dy}" fill="${ink}" font-family="DM Mono,monospace" font-size="${size}">${xml(secondary)}</tspan>`
+    ? `<tspan x="${noteX}" ${noteWidth ? 'textLength="' + noteWidth + '" lengthAdjust="spacingAndGlyphs"' : ""} dy="${dy}" fill="${ink}" font-family="DM Mono,monospace" font-weight="400" font-size="${size}">${xml(secondary)}</tspan>`
     : ""
   const icon = labelIcon(marker, layer, live, edge, noteX, y + dy, size, c, noteWidth)
   return `${icon}<text${extra} x="${x}" y="${y}" font-size="${Math.max(13, size)}" font-weight="bold" fill="${c.text}" stroke="${c.background}" stroke-width="5" paint-order="stroke">${xml(text)}${live?.has(id) ? "" : note}</text>`
@@ -406,7 +413,7 @@ function describeDrawing(diagram: Diagram, target?: string, direction?: Dependen
     ...diagram.nodes.map((n) => `${n.id}: ${n.label}${n.description ? " — " + n.description : ""}`),
     ...diagram.edges.map(
       (e) =>
-        `${e.from} ${arrow(e)} ${e.to}${e.label ? " (" + e.label + ")" : ""}${e.bundle ? " · " + e.bundle : ""}${e.kind ? " · " + e.kind : ""}`,
+        `${e.from} ${arrow(e)} ${e.to}${e.label ? " (" + e.label + ")" : ""}${e.bundle ? " · " + e.bundle : ""}${e.kind ? " · " + e.kind : ""}${e.waypoint ? " · " + steps[e.waypoint] : ""}`,
     ),
   ].join(". ")
 }
@@ -419,7 +426,7 @@ function printLegend(
   print?: PrintPlan,
 ) {
   return print && print.profile !== "minimal" && diagram.edges.length
-    ? legend(width, height, color)
+    ? legend(diagram, width, height, color)
     : ""
 }
 

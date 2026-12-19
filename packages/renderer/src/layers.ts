@@ -1,4 +1,5 @@
 import type { Diagram, DiagramEdge, ConnectionMetric } from "@relay/core"
+import { keys, sample } from "./connections.js"
 import { aboveLimit, arrow, layerText, traceTargets, type Layer } from "./svg.js"
 import type { View } from "./view.js"
 
@@ -52,7 +53,7 @@ export function createLayers(
   summary.append(caption, inside, show, clear)
   const key = doc.createElement("div")
   key.dataset.legend = ""
-  key.innerHTML = `<span><i></i>One-way</span><span><i></i>Two-way</span><span><i></i>Event delivery</span>`
+
   const context = doc.createElement("span")
   context.dataset.layerInfo = ""
   let previous: View | undefined
@@ -79,8 +80,19 @@ export function createLayers(
       bar.append(button)
     }
 
-    current.root.toggleAttribute("data-layered", !bar.hidden)
-    key.hidden = context.hidden = bar.hidden
+    const entries = keys(current.diagram)
+    const hasPatterns = entries.some(
+      ({ kind }) => kind !== "call" && kind !== "both" && kind !== "event",
+    )
+    current.root.toggleAttribute("data-layered", !bar.hidden || hasPatterns)
+    key.innerHTML = entries
+      .map(
+        ({ kind, label }) =>
+          `<span><svg aria-hidden="true" width="46" height="14" viewBox="0 -8 56 16">${sample(kind, "var(--relay-trace)", "var(--relay-background)")}</svg>${label}</span>`,
+      )
+      .join("")
+    context.hidden = bar.hidden
+    key.hidden = bar.hidden && !hasPatterns
     current.stage.append(bar, summary, key, context)
   }
 

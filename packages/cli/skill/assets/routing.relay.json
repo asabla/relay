@@ -1,0 +1,198 @@
+{
+  "version": "1.0",
+  "title": "Range telemetry · Signal routing",
+  "id": "GS-04",
+  "nodes": [
+    {
+      "id": "SAT",
+      "label": "Orbiter",
+      "symbol": "satellite",
+      "at": [
+        0,
+        0
+      ],
+      "zone": "Acquisition"
+    },
+    {
+      "id": "RX",
+      "label": "Ground station",
+      "symbol": "antenna",
+      "at": [
+        1,
+        0
+      ],
+      "zone": "Ground segment"
+    },
+    {
+      "id": "DEC",
+      "label": "Frame decoder",
+      "symbol": "processor",
+      "at": [
+        2,
+        0
+      ],
+      "zone": "Processing"
+    },
+    {
+      "id": "DSP",
+      "label": "Flight console",
+      "symbol": "monitor",
+      "at": [
+        3,
+        0
+      ],
+      "zone": "Consumers"
+    },
+    {
+      "id": "ANT",
+      "label": "Tracking array",
+      "symbol": "array",
+      "at": [
+        0,
+        1
+      ],
+      "zone": "Acquisition"
+    },
+    {
+      "id": "BUS",
+      "label": "Event relay",
+      "symbol": "bus",
+      "at": [
+        1,
+        1
+      ],
+      "zone": "Ground segment"
+    },
+    {
+      "id": "ALM",
+      "label": "Alert engine",
+      "symbol": "alert",
+      "at": [
+        3,
+        1
+      ],
+      "zone": "Consumers"
+    },
+    {
+      "id": "SIM",
+      "label": "Simulator",
+      "symbol": "server",
+      "at": [
+        0,
+        2
+      ],
+      "zone": "Acquisition"
+    },
+    {
+      "id": "BUF",
+      "label": "Replay queue",
+      "symbol": "queue",
+      "at": [
+        1,
+        2
+      ],
+      "zone": "Ground segment"
+    },
+    {
+      "id": "DB",
+      "label": "Frame archive",
+      "symbol": "database",
+      "at": [
+        2,
+        2
+      ],
+      "zone": "Processing"
+    },
+    {
+      "id": "DR",
+      "label": "Mirror site",
+      "symbol": "storage",
+      "at": [
+        3,
+        2
+      ],
+      "zone": "Consumers"
+    }
+  ],
+  "edges": [
+    {
+      "id": "SAT-RX",
+      "from": "SAT",
+      "to": "RX",
+      "label": "Downlink",
+      "kind": "stream",
+      "annotation": "X-band"
+    },
+    {
+      "id": "RX-DEC",
+      "from": "RX",
+      "to": "DEC",
+      "label": "Frames",
+      "kind": "call",
+      "annotation": "Encrypted",
+      "waypoint": "encrypt"
+    },
+    {
+      "id": "DEC-DSP",
+      "from": "DEC",
+      "to": "DSP",
+      "label": "Telemetry",
+      "kind": "stream",
+      "annotation": "60 Hz"
+    },
+    {
+      "id": "ANT-BUS",
+      "from": "ANT",
+      "to": "BUS",
+      "label": "Tracking",
+      "kind": "call",
+      "annotation": "Azimuth + elevation"
+    },
+    {
+      "id": "BUS-ALM",
+      "from": "BUS",
+      "to": "ALM",
+      "label": "Loss of signal",
+      "kind": "event",
+      "annotation": "After 3 s"
+    },
+    {
+      "id": "DEC-DB",
+      "from": "DEC",
+      "to": "DB",
+      "label": "Store",
+      "kind": "call",
+      "annotation": "Lossless",
+      "waypoint": "compress",
+      "fromPort": "bottom",
+      "toPort": "top"
+    },
+    {
+      "id": "SIM-BUF",
+      "from": "SIM",
+      "to": "BUF",
+      "label": "Test feed",
+      "kind": "optional",
+      "annotation": "Lab only"
+    },
+    {
+      "id": "BUF-DB",
+      "from": "BUF",
+      "to": "DB",
+      "label": "Replay",
+      "kind": "fallback",
+      "annotation": "On timeout",
+      "waypoint": "retry"
+    },
+    {
+      "id": "DB-DR",
+      "from": "DB",
+      "to": "DR",
+      "label": "Replica",
+      "kind": "replication",
+      "annotation": "Async",
+      "fromPort": "right",
+      "toPort": "left"
+    }
+  ]
+}

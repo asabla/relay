@@ -27,7 +27,7 @@ export function placeLabels(
 
   const labels = []
   for (const route of routes) {
-    const { edge, points } = route
+    const { edge, points, step } = route
     const dimensions = labelSize(route, size, live)
     if (!dimensions) {
       continue
@@ -80,9 +80,9 @@ export function placeLabels(
               continue
             }
 
-            const clearance = Math.max(15, halfHeight + 7) + extra
+            const clearance = Math.max(15, halfHeight + 7) + extra + stepPadding(step, y)
             // Start outside a pair of opposed channels.
-            const sign = points.length === 2 && y > centers.get(edge.from)![1] ? 1 : -1
+            const sign = labelSide(route, y, centers)
             consider(x + offset, y + sign * clearance)
             consider(x + offset, y - sign * clearance)
           }
@@ -95,8 +95,9 @@ export function placeLabels(
         const [x, y] = points[i - 1]!
         const [u, v] = points[i]!
         if (x === u) {
-          consider(x + radius + 7, (y + v) / 2)
-          consider(x - radius - 7, (y + v) / 2)
+          const anchor = verticalAnchor(x, y, v, step)
+          consider(x - radius - anchor.gap, anchor.y)
+          consider(x + radius + anchor.gap, anchor.y)
         }
       }
     }
@@ -123,24 +124,38 @@ export function placeLabels(
     tryHorizontalSegments()
     tryVerticalSegments()
     tryRemainingIntervals()
+    if (!best) {
+      // A caption wider than every segment must still be visible to the author.
+      const [x, y] = points[0]!,
+        [u, v] = points[1]!
+      const cx = Math.max(radius + 2, Math.min(width - radius - 2, (x + u) / 2))
+      const cy = Math.max(
+        60 + halfHeight + extra,
+        Math.min(height - halfHeight - extra - 2, (y + v) / 2 - halfHeight - extra - 9),
+      )
+      best = {
+        left: cx - radius,
+        right: cx + radius,
+        top: cy - halfHeight - extra,
+        bottom: cy + halfHeight + extra,
+      }
+    }
 
     if (fewest > 0) {
       onCollision?.(edge.id)
     }
 
-    if (best) {
-      const box: Box = best
-      labels.push({
-        id: edge.id,
-        text: caption,
-        marker,
-        noteWidth,
-        edge,
-        x: box.left + radius,
-        y: box.top + halfHeight + Math.round(size * 0.32),
-      })
-      obstacles.push(box)
-    }
+    const box: Box = best
+    labels.push({
+      id: edge.id,
+      text: caption,
+      marker,
+      noteWidth,
+      edge,
+      x: box.left + radius,
+      y: box.top + halfHeight + Math.round(size * 0.32),
+    })
+    obstacles.push(box)
   }
 
   return labels
@@ -163,7 +178,12 @@ function labelObstacles(
     obstacles.push({ left: x - halfWidth, right: x + halfWidth, top: y + 48, bottom: y + 96 })
   }
 
-  for (const { points } of routes) {
+  for (const { points, step } of routes) {
+    if (step) {
+      const [x, y] = step
+      obstacles.push({ left: x - 23, right: x + 23, top: y - 23, bottom: y + 23 })
+    }
+
     for (let i = 1; i < points.length; i++) {
       const [x, y] = points[i - 1]!
       const [u, v] = points[i]!
@@ -187,6 +207,38 @@ export function lineSpacing(live: boolean, size: number, caption: boolean) {
   return live ? 26 : Math.ceil(size * 0.7) * 2
 }
 
+function labelSide({ edge, joined, points }: Route, y: number, centers: Map<string, Point>) {
+  const start = centers.get(edge.from)![1]
+  // Separate the note on a straight delivery from the title above its shared trunk.
+  if (joined && start === centers.get(edge.to)![1]) {
+    return 1
+  }
+
+  return points.length === 2 && y > start ? 1 : -1
+}
+
+function stepPadding(step: Point | undefined, y: number) {
+  return step && step[1] === y ? 24 : 0
+}
+
+function verticalAnchor(x: number, y: number, v: number, step: Point | undefined) {
+  if (step && step[0] === x && step[1] >= Math.min(y, v) && step[1] <= Math.max(y, v)) {
+    return { gap: 30, y: step[1] }
+  }
+
+  return { gap: 8, y: (y + v) / 2 }
+}
+
+function labelRoom(points: Point[], joined?: boolean) {
+  if (points.length !== 2 || points[0]![1] !== points[1]![1]) {
+    return Infinity
+  }
+
+  const length = Math.abs(points[0]![0] - points[1]![0])
+  // Long channel notes can extend into the component names below the wire.
+  return joined ? length : length - 60
+}
+
 function labelSize({ edge, joined, points }: Route, size: number, live?: ReadonlySet<string>) {
   const bound = live?.has(edge.id)
   const caption = edge.label ?? (joined ? "" : edge.bundle) ?? ""
@@ -198,13 +250,7 @@ function labelSize({ edge, joined, points }: Route, size: number, live?: Readonl
   // Keep a second line under the protocol for live values, even before the first sample.
   const extra = lineSpacing(!!live, size, !!caption && !!(bound || secondary)) / 2
   const halfHeight = Math.max(live ? 12 : 9, Math.ceil(size * 0.58))
-  const width = measureLabel(
-    edge,
-    caption,
-    size,
-    !!live,
-    joined ? Math.abs(points[0]![0] - points[1]![0]) : Infinity,
-  )
+  const width = measureLabel(edge, caption, size, !!live, labelRoom(points, joined))
   return { caption, extra, halfHeight, ...width }
 }
 
@@ -224,7 +270,7 @@ function measureLabel(
     }
   }
 
-  const max = Math.max(0, room - 22)
+  const max = Math.max(0, room - 24)
   const natural = textWidth(edge.annotation ?? "", size * 0.8)
   const marker = !!edge.marker && natural + size * 1.35 <= max
   const noteWidth = natural > max ? Math.max(natural * 0.8, max) : 0

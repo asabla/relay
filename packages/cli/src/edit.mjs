@@ -1,7 +1,16 @@
 import { broadcast } from "@relay/core"
 import { Problem, findView, readProject } from "./project.mjs"
 
-const connectionFields = ["kind", "direction", "annotation", "marker", "bundle"]
+const connectionFields = [
+  "kind",
+  "fromPort",
+  "toPort",
+  "waypoint",
+  "direction",
+  "annotation",
+  "marker",
+  "bundle",
+]
 export const actions = {
   broadcast: {
     description: "Publish one event to distinct receiving components. Choose a stable ID prefix.",

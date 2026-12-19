@@ -313,3 +313,25 @@ test("review requires no write access and uses the same profile as export", (t) 
   const svg = readFileSync(join(dir, saved.file), "utf8")
   assert.ok(svg.includes('width="1440"') && !svg.includes("Retain 30 d"))
 })
+
+test("edit port sides and processing steps without replacing the project", () => {
+  const route = {
+    id: "edge-1",
+    kind: "stream",
+    fromPort: "right",
+    toPort: "left",
+    waypoint: "transform",
+  }
+  const [changed, rejected, current] = session(
+    [example],
+    ["update", route],
+    ["update", { ...route, waypoint: "unknown" }],
+    ["project"],
+  )
+  assert.equal(changed.error, undefined)
+  assert.ok(rejected.error)
+  const edge = current.project.edges[0]
+  for (const [key, value] of Object.entries(route).filter(([field]) => field !== "id")) {
+    assert.equal(edge[key], value)
+  }
+})

@@ -126,6 +126,8 @@ const modules = {
     "mission",
     "drawing",
     "layout",
+    "routing",
+    "connections",
     "labels",
   ],
   otlp: ["index", "decode", "history", "topology"],

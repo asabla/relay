@@ -427,7 +427,18 @@ function configureFields(name, properties) {
     return
   }
 
-  for (const key of ["kind", "direction", "bundle", "annotation", "marker", "metric", "span"]) {
+  for (const key of [
+    "kind",
+    "fromPort",
+    "toPort",
+    "waypoint",
+    "direction",
+    "bundle",
+    "annotation",
+    "marker",
+    "metric",
+    "span",
+  ]) {
     if (properties[key]) {
       properties[key] = schema.definitions.edge.properties[key]
     }

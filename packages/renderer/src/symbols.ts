@@ -749,7 +749,7 @@ function artwork(name: string, color: Palette): string {
           plate(y, 14) +
           `<g transform="translate(23 ${y})">
  <path d="M4 5l27 12m-27 -9 16 7" stroke="${color.shade}" stroke-width="1"/>
- <path d="M43 20l5 -2m4 -2 2 -1" stroke-width="3" stroke="${color.trace}"/>
+ <path d="M43 20l7 -3" stroke-width="3" stroke="${k === 2 ? color.accent : color.trace}"/>
  ${repeat(5, (j) => `<path d="M${60 + j * 2.6} ${11 - j * 1.16}v5" stroke="${color.shade}" stroke-width="1.2"/>`)}
  </g>`
         )
@@ -789,21 +789,23 @@ function artwork(name: string, color: Palette): string {
       plate(44, 6, 32) +
       plate(27, 11, 32, color.side) +
       `<path d="M36 27 60 15 84 27 60 39Z" fill="${color.top}" stroke="${color.trace}"/>
- <path d="M45 27l6 3 12 -6 6 3 6 -3M55 32l7 -4 5 2" stroke="${color.trace}" stroke-width="2"/>
+ <path d="M45 27L60 20L75 27L60 34Z" fill="${color.trace}" stroke="${color.trace}"/>
  ${repeat(6, (j) => `<path d="M${33 + j * 4} ${34 + j * 2.1}v4M${87 - j * 4} ${34 + j * 2.1}v4" stroke="${color.trace}" stroke-width="1.6"/>`)}`
     )
   }
 
   function queue() {
     return (
-      plate(63, 5, 43) +
-      repeat(
-        5,
-        (j) => `<g transform="translate(${22 + j * 12} ${46 - j * 5.5})">
-  <path d="M0 -10l25 12v29l-25 -12Z" fill="${color.side}"/>
-  <path d="M0 -10l5 -2 25 12 -5 2ZM25 2l5 -2v29l-5 2Z" fill="${color.top}"/>
-  <path d="M4 -2l16 8m-16 -2 12 6m-12 0 16 8" stroke-width="1.3" stroke="${color.trace}"/></g>`,
-      )
+      plate(64, 7, 43) +
+      repeat(4, (i) => {
+        const x = 65 - i * 15,
+          y = 15 + i * 7
+        return `<g transform="translate(${x} ${y}) skewY(24)">
+      <rect width="37" height="27" rx="2" fill="${i === 3 ? color.top : color.side}"/>
+      <path d="M1 2L18 16L36 2M1 26L13 13M36 26L24 13" stroke="${color.trace}"/>
+      </g>`
+      }) +
+      `<path d="M68 76L90 66M82 64L90 66L87 73" stroke="${color.accent}" stroke-width="3"/>`
     )
   }
 
@@ -883,13 +885,14 @@ function artwork(name: string, color: Palette): string {
 
   function collector() {
     return (
-      plate(65, 7, 39) +
-      `<path d="M51 50V68L60 73L69 68V50Z" fill="${color.side}"/>
-      <path d="M24 24L49 53Q60 61 71 53L96 24Z" fill="${color.top}"/>
-      <path d="M39 29L55 52M81 29L65 52" stroke="${color.shade}"/>
-      <ellipse cx="60" cy="24" rx="36" ry="13" fill="${color.board}"/>
-      <ellipse cx="60" cy="24" rx="26" ry="8" stroke="${color.trace}"/>
-      <path d="M47 24H49M59 24H61M71 24H73M60 61V67" stroke="${color.trace}" stroke-width="4"/>`
+      plate(67, 7, 37) +
+      `<path d="M52 51V68L60 72L68 68V51Z" fill="${color.side}"/>
+     <path d="M24 32L49 56Q60 64 71 56L96 32Z" fill="${color.top}"/>
+     <path d="M40 37L55 56M80 37L65 56" stroke="${color.shade}"/>
+     <ellipse cx="60" cy="32" rx="36" ry="11" fill="${color.board}"/>
+     <ellipse cx="60" cy="32" rx="27" ry="7" stroke="${color.shade}"/>
+     <path d="M27 11L43 31M34 29L43 31V22M60 6V33M54 26L60 33L66 26M93 11L77 31M86 29L77 31V22" stroke="${color.trace}" stroke-width="3"/>
+     <path d="M60 63V68" stroke="${color.accent}" stroke-width="4"/>`
     )
   }
 
