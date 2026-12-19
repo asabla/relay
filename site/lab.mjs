@@ -1,3 +1,4 @@
+import { examples } from "./examples.mjs"
 import { mount } from "@relay/renderer/browser"
 import { symbols, renderInstrument } from "@relay/renderer"
 import { replay, waterfall } from "@relay/otlp"
@@ -135,6 +136,7 @@ function select(id, view) {
     el("component").value = id
   }
 
+  connectionOptions(view, id)
   clearEvidence()
   if (id && data?.samples.length) {
     followSignal(id)
@@ -177,6 +179,7 @@ function draw(next, remember = true) {
     theme: project.theme,
     explorer: true,
     showNavigator: true,
+    layer: project.edges.some((edge) => edge.annotation) ? "notes" : "map",
     details: project.details.map((diagram) => ({ diagram })),
     onSelect: select,
     onNavigate: (id) => select(display.selected, id),
@@ -302,6 +305,9 @@ function load(dataSet, demo = false) {
   seek.max = last - first
   seek.value = demo ? 20000 - first : last - first
   el("filter-log").value = ""
+  el("lab-help").textContent = demo
+    ? "Inspect the checkout recording or open your own Relay project."
+    : "Select a span to inspect the recording."
   el("origin").textContent = demo ? "Demo · 30 s" : "Recording"
   el("origin").title = demo
     ? "Simulated checkout"
@@ -415,7 +421,9 @@ function renderWaterfall(spans, filter) {
       mark = document.createElement("i")
     const name = document.createElement("span"),
       duration = document.createElement("span")
-    const warning = /^(warn|error|fatal)/i.test(span.log?.severity ?? "")
+    const status = Number.isInteger(span.httpStatus) ? span.httpStatus : undefined
+    const response = status ? "HTTP " + status : ""
+    const warning = /^(warn|error|fatal)/i.test(span.log?.severity ?? "") || status >= 400
     name.textContent = span.name
     duration.textContent = Number(span.durationMs.toFixed(2)) + " ms"
     track.className = "interval"
@@ -427,7 +435,7 @@ function renderWaterfall(spans, filter) {
     button.setAttribute("aria-pressed", "false")
     if (warning) {
       button.dataset.warning = ""
-      button.setAttribute("aria-description", span.log.severity)
+      button.setAttribute("aria-description", span.log?.severity || response)
     }
 
     button.title = span.name + " · " + duration.textContent + (log ? " · " + log : "")
@@ -447,7 +455,9 @@ function renderWaterfall(spans, filter) {
       const logBox = el("evidence-log")
       logBox.toggleAttribute("data-warning", warning)
       const title = document.createElement("strong")
-      title.textContent = span.key + " · " + (span.log?.severity || "Span")
+      title.textContent = [span.key, response, span.log?.severity, duration.textContent]
+        .filter(Boolean)
+        .join(" · ")
       const ref = document.createElement("small")
       ref.textContent = "Span " + span.spanId
       logBox.append(title, " ", span.log?.message || "No matching log", " ", ref)
@@ -496,6 +506,7 @@ function detach() {
   el("record").dataset.empty = ""
   el("origin").textContent = "Choose Project and Load history to replay a recording."
   el("origin").title = ""
+  el("lab-help").textContent = "Choose Edit to change the diagram. Save a copy from Project."
   el("waterfall").replaceChildren()
   el("evidence-log").textContent = ""
 }
@@ -512,20 +523,25 @@ el("component").onchange = () => {
   fields()
 }
 
+function updateComponent(view) {
+  const id = el("component").value
+  const n = view.nodes.find((n) => n.id === id)
+  n.label = el("caption").value
+  n.symbol = el("symbol").value
+  if (el("boundary").value.trim()) {
+    n.zone = el("boundary").value.trim()
+  } else {
+    delete n.zone
+  }
+
+  return id
+}
+
 el("apply").onclick = () =>
   run(() => {
-    const view = display.diagramId,
-      id = el("component").value
     const next = structuredClone(source)
-    const n = findView(next, view).nodes.find((n) => n.id === id)
-    n.label = el("caption").value
-    n.symbol = el("symbol").value
-    if (el("boundary").value.trim()) {
-      n.zone = el("boundary").value.trim()
-    } else {
-      delete n.zone
-    }
-
+    const view = findView(next, display.diagramId)
+    const id = el("edge-fields").hidden ? updateComponent(view) : updateConnection(view)
     const path = display.path
     draw(next)
     for (const dest of path.slice(1)) {
@@ -634,5 +650,120 @@ request.onchange = () => {
   paint()
 }
 
-draw(sample)
-load(fixture, true)
+const ports = ["left", "right", "top", "bottom"]
+const choices = {
+  kind: ["call", "event", "stream", "replication", "optional", "fallback"],
+  direction: ["forward", "both"],
+  waypoint: ["encrypt", "authenticate", "compress", "transform", "retry", "decision"],
+  fromPort: ports,
+  toPort: ports,
+}
+for (const [id, values] of Object.entries(choices)) {
+  const label = id === "waypoint" ? "None" : "Automatic"
+  el(id).replaceChildren(option(label, ""), ...values.map((v) => option(v, v)))
+}
+
+function editConnection(enabled) {
+  el("node-fields").hidden = enabled
+  el("edge-fields").hidden = !enabled
+  el("edges").setAttribute("aria-pressed", String(enabled))
+  el("nodes").setAttribute("aria-pressed", String(!enabled))
+}
+
+el("nodes").onclick = () => editConnection(false)
+el("edges").onclick = () => editConnection(true)
+el("edge").onchange = () => {
+  display.select(el("edge").value)
+  display.center()
+}
+
+function connectionOptions(view, id) {
+  // Match the source by position. The reader assigns IDs to unnamed connections.
+  const edges = findView(model, view).edges
+  el("edge").replaceChildren(
+    ...edges.map((e) => option(e.from + " → " + e.to + " · " + e.id, e.id)),
+  )
+  el("edges").disabled = !edges.length
+  const selected = edges.some((e) => e.id === id)
+  editConnection(selected)
+  if (!edges.length) {
+    return
+  }
+
+  if (selected) {
+    el("edge").value = id
+  }
+
+  const edge = findView(source, view).edges[el("edge").selectedIndex]
+  el("edge-label").value = edge.label ?? ""
+  el("annotation").value = edge.annotation ?? ""
+  for (const key of Object.keys(choices)) {
+    el(key).value = edge[key] ?? ""
+  }
+}
+
+function updateConnection(view) {
+  const edge = view.edges[el("edge").selectedIndex]
+  for (const key of ["label", "annotation", ...Object.keys(choices)]) {
+    const value = el(key === "label" ? "edge-label" : key).value.trim()
+    if (value) {
+      edge[key] = value
+    } else {
+      delete edge[key]
+    }
+  }
+
+  return el("edge").value
+}
+
+async function startLab() {
+  const slug = new URLSearchParams(location.search).get("example")
+  if (!slug) {
+    draw(sample)
+    load(fixture, true)
+    return
+  }
+
+  const allowed = Object.keys(examples).some((name) => slug === name || slug === name + "-edited")
+  if (!allowed) {
+    throw new Error("Unknown example. Choose a project from the skill demo.")
+  }
+
+  const response = await fetch("./examples/" + slug + ".relay.json")
+  if (!response.ok) {
+    throw new Error("Could not load the example. Choose Project to open a local file.")
+  }
+
+  draw(await response.json())
+  if (slug === "traces" || slug === "traces-edited") {
+    const recording = await fetch("./examples/recording.json")
+    if (!recording.ok) {
+      throw new Error("Could not load the payment trace.")
+    }
+
+    display.select("payments")
+    load(await recording.json())
+    el("origin").textContent = "Synthetic trace"
+    el("lab-help").textContent =
+      "Select each payment span to compare HTTP status and duration. The trace has no logs."
+    return
+  }
+
+  detach()
+}
+
+// Do not let a delayed response overwrite a visitor's project or edits.
+const lab = document.querySelector("main")
+lab.inert = true
+lab.setAttribute("aria-busy", "true")
+el("lab-help").textContent = "Loading project…"
+startLab()
+  .catch((error) => {
+    draw(sample)
+    load(fixture, true)
+    message(error.message)
+  })
+  .finally(() => {
+    lab.inert = false
+    lab.removeAttribute("aria-busy")
+  })

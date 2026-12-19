@@ -4,6 +4,9 @@ import { pathToFileURL } from "node:url"
 
 const root = new URL("../dist/pages/", import.meta.url)
 const types = {
+  json: "application/json",
+  woff2: "font/woff2",
+  txt: "text/plain",
   zip: "application/zip",
   html: "text/html",
   js: "text/javascript",
@@ -21,7 +24,10 @@ export function preview() {
       return
     }
 
-    const match = /^\/relay\/((?:[a-z-]+\/)?[a-z-]+\.(?:html|css|m?js|svg|zip))?$/.exec(path)
+    const match =
+      /^\/relay\/((?:[a-z-]+\/)?[a-z0-9-]+\.(?:html|css|m?js|svg|zip|woff2|txt|json|relay\.json))?$/.exec(
+        path,
+      )
     const name = match && (match[1] || "index.html")
     const body = name && (await readFile(new URL(name, root)).catch(() => undefined))
     if (!body) {
@@ -31,7 +37,7 @@ export function preview() {
 
     response.setHeader(
       "Content-Type",
-      types[name.split(".").at(-1)] + (name.endsWith(".zip") ? "" : "; charset=utf-8"),
+      types[name.split(".").at(-1)] + (/\.(?:zip|woff2)$/.test(name) ? "" : "; charset=utf-8"),
     )
     response.end(body)
   })

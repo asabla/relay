@@ -1,4 +1,6 @@
 const diagram = document.querySelector("#diagram")
+const width = document.querySelector("#width")
+const profile = document.querySelector("#profile")
 const themes = document.querySelectorAll("[data-theme]")
 const preview = document.querySelector(".paper img")
 const copy = document.querySelector("#copy")
@@ -14,7 +16,12 @@ function show() {
     button.setAttribute("aria-pressed", button.dataset.theme === theme)
   }
 
-  const file = diagram.value + "-" + theme + ".svg"
+  restore(width, params.get("width"))
+  restore(profile, params.get("profile"))
+  document.querySelector("#profile-control").hidden = !width.value
+  document.querySelector(".switches").hidden = !!width.value
+  const style = width.value ? profile.value + "-" + width.value : theme
+  const file = diagram.value + "-" + style + ".svg"
   document.querySelector("#file").textContent = file
   preview.src = "./svg/" + file
   preview.alt = diagram.selectedOptions[0].text
@@ -27,11 +34,26 @@ function show() {
 }
 
 function select(theme) {
-  location.hash = new URLSearchParams({ diagram: diagram.value, theme })
+  const params = new URLSearchParams({ diagram: diagram.value, theme })
+  if (width.value) {
+    params.set("width", width.value)
+    params.set("profile", profile.value)
+  }
+
+  location.hash = params.toString()
 }
 
-diagram.onchange = () =>
-  select(document.querySelector("[data-theme][aria-pressed=true]").dataset.theme)
+function restore(select, value) {
+  select.value = value ?? ""
+  if (select.selectedIndex < 0) {
+    select.selectedIndex = 0
+  }
+}
+
+diagram.onchange =
+  width.onchange =
+  profile.onchange =
+    () => select(document.querySelector("[data-theme][aria-pressed=true]").dataset.theme)
 for (const button of themes) {
   button.onclick = () => select(button.dataset.theme)
 }

@@ -1,0 +1,70 @@
+<main>
+  <noscript
+    ><h1>Relay skill examples</h1>
+    <p>Choose an example to explore the generated files.</p>
+    <!-- static-examples --></noscript
+  >
+  <div class="demo">
+    <div class="examples">
+      <span class="tag">Examples</span>
+      <div class="row" role="group" aria-label="Examples">
+        <button data-key="routing">Signal routing</button
+        ><button data-key="checkout">Checkout service</button
+        ><button data-key="distribution">Event delivery</button>
+        <button data-key="traces">OTLP traces</button><button data-key="compose">Compose</button
+        ><button data-key="packages">Repository</button>
+      </div>
+    </div>
+    <section class="example">
+      <article>
+        <h1 id="heading"></h1>
+        <div class="request">
+          <span class="tag" id="phase" aria-live="polite"></span>
+          <p id="prompt"></p>
+          <button class="copy" id="copy">
+            <svg><path d="M5 5h9v10H5zM2 11V2h9" /></svg><span aria-live="polite">Copy prompt</span>
+          </button>
+          <a id="input" download hidden></a>
+        </div>
+        <button class="pager" id="next">
+          <span><span class="small" id="direction"></span><span id="change"></span></span
+          ><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" /></svg>
+        </button>
+        <p class="note" id="context"></p>
+      </article>
+      <figure>
+        <button class="diagram" id="enlarge" aria-label="Expand SVG">
+          <img id="image" alt="" />
+        </button>
+        <figcaption class="tools">
+          <button id="open" class="open">
+            <svg viewBox="0 0 18 18"><path d="M3 2h12v14H3zM3 6h12M7 6v10" /></svg>Explore
+            interactive map
+          </button>
+          <div class="row">
+            <span class="tag">Download</span><a id="svg">SVG<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6l4 4 4-4M2 11v3h12v-3"/></svg></a><a id="html">Offline HTML<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6l4 4 4-4M2 11v3h12v-3"/></svg></a
+            ><a id="json">Project JSON<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9M4 6l4 4 4-4M2 11v3h12v-3"/></svg></a>
+          </div>
+        </figcaption>
+      </figure>
+    </section>
+    <div class="tip">
+      <span class="tag"
+        ><svg viewBox="0 0 18 18">
+          <circle cx="9" cy="9" r="6.8" />
+          <path d="M9 8v5M9 5v.1" /></svg
+        >Try it</span
+      >
+      <p id="tip"></p>
+      <a id="lab">Edit in Lab →</a>
+    </div>
+  </div>
+</main>
+<dialog id="view" aria-label="Diagram preview">
+  <div class="align">
+    <button class="close">← Back to example</button><span id="info"></span
+    ><button id="zoom">Actual size</button>
+  </div>
+  <div id="content"></div>
+</dialog>
+<script type="module" src="./demo.mjs"></script>

@@ -1,7 +1,9 @@
+import { generateExamples } from "./generate.mjs"
+import { examples as demos } from "./examples.mjs"
 import { build } from "esbuild"
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
-import { renderSymbol, renderSvg, symbolGroups, symbols } from "@relay/renderer"
+import { preparePublication, renderSymbol, renderSvg, symbolGroups, symbols } from "@relay/renderer"
 import { station, gateway, decoder } from "../packages/renderer/examples/station.mjs"
 import { telemetry } from "../packages/renderer/examples/telemetry.mjs"
 import { diagrams } from "../packages/renderer/examples/mission.mjs"
@@ -15,42 +17,31 @@ const text = (url) => readFile(url, "utf8")
 const emit = (name, content) => writeFile(new URL(name, output), content)
 
 const modes = [
-  ["map", "./", "System map", "M3 4h6v5H3z M15 15h6v5h-6z M3 15h6v5H3z M6 9v6m0-3h12v3"],
-  ["simulation", "./simulation.html", "Simulation", "M2 12h5l3-9 4 18 3-9h5"],
-  ["symbols", "./symbols.html", "Symbols", "M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10"],
-  ["exports", "./exports.html", "SVG exports", "M5 3h10l4 4v14H5z M14 3v6h5 M9 13h6m-6 4h4"],
-  ["lab", "./lab.html", "Lab", "M9 3h6M10 3v7L4 20h16l-6-10V3M8 14h8"],
+  ["skill", "./", "Skill demo"],
+  ["map", "./map.html", "System map"],
+  ["simulation", "./simulation.html", "Simulation"],
+  ["lab", "./lab.html", "Lab"],
+  ["symbols", "./symbols.html", "Symbols"],
+  ["exports", "./exports.html", "SVG exports"],
 ]
+const setup = await text(new URL("setup.html", site))
 
 function icon(d) {
   return `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`
 }
 
-// Keep the lettering as paths so the mark also works offline.
-const wordmark = `<svg aria-hidden="true" width="158" height="48" viewBox="0 0 158 48">
-  <circle cx="24" cy="24" r="17" fill="#ff6d36"/>
-  <path d="M8 29h32M10 33h28M13 37h22" stroke="#142327" stroke-width="2"/>
-  <g transform="rotate(-32 24 24)" fill="none">
-    <path d="M6 17.5C-14 21 1 32 24 32S62 21 42 17.5" stroke="#142327" stroke-width="5"/>
-    <path d="M6 17.5C-14 21 1 32 24 32S62 21 42 17.5" stroke="currentColor" stroke-width="2"/>
-  </g>
-  <path d="M39 2l1.2 4.8L45 8l-4.8 1.2L39 14l-1.2-4.8L33 8l4.8-1.2Z" fill="currentColor"/>
-  <g transform="translate(57 14) skewX(-11)" stroke="currentColor" fill="none" stroke-width="4.6">
-    <path d="M0 21V2H11a5 5 0 010 10H6l10 9M38 2H25q-3 0-3 4v9q0 4 3 4h13M22 10.5h14M44 0v15q0 4 4 4h10M61 21l8-18q1-2 2 0l8 18M79 0l9 12 9-12M88 12v9"/>
-  </g>
-</svg>`
-
 function header(active) {
+  const links = modes.map(
+    ([key, url, label]) =>
+      `<a href="${url}" ${key === active ? 'aria-current="page"' : ""}>${label}</a>`,
+  )
   return `<div class="mast" role="banner">
+    <a class="skip" href="#main">Skip to content</a>
     <div class="bar">
-      <a class="wordmark" href="./" aria-label="Relay home">${wordmark}</a>
-      <nav aria-label="Showcase">${modes
-        .map(
-          ([mode, url, label, path], index) =>
-            `<a href="${url}" data-index="0${index + 1}" ${active === mode ? 'aria-current="page"' : ""}>${icon(path)}${label}</a>`,
-        )
-        .join("")}</nav>
-      <a class="repository" href="${repo}">GitHub ${icon("M6 18 18 6 M7 6h11v11")}</a>
+      <a class="wordmark" href="./" aria-label="Relay home"><i></i>RELAY</a>
+      <nav aria-label="Showcase">${links.join("")}</nav>
+      <div class="links"><a class="repository" href="${repo}">GitHub ${icon("M6 18 18 6 M7 6h11v11")}</a>
+      <a id="start" href="${repo}/blob/main/packages/cli/README.md#install-in-a-harness" aria-haspopup="dialog">Get the skill ${icon("M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5")}</a></div>
     </div>
   </div>`
 }
@@ -60,7 +51,7 @@ function footer(source) {
     <span>Relay <b>/</b> Synoptic diagrams for TypeScript</span>
     <a href="./relay-skill.zip" download>Download agent skill ${icon("M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5")}</a>
     <a href="${repo}/blob/main/${source}">View source ${icon("M6 18 18 6 M7 6h11v11")}</a>
-  </div>`
+  </div>${setup}`
 }
 
 function page(mode, body, source) {
@@ -71,9 +62,10 @@ function page(mode, body, source) {
 <title>${modes.find(([key]) => key === mode)[2]} | Relay</title>
 <meta name="description" content="Explore Relay, a TypeScript framework for interactive synoptic diagrams, simulated OpenTelemetry signals and static SVG documentation.">
 <link rel="stylesheet" href="./showcase.css">
+${mode === "skill" ? '<link rel="stylesheet" href="./demo.css">' : ""}
 </head><body class="showcase ${mode}">
 ${header(mode)}
-${body}
+${body.replace("<main>", '<main id="main">')}
 ${footer(source)}
 </body></html>`
 }
@@ -81,6 +73,20 @@ ${footer(source)}
 // Keep the interactive examples separate from the downloadable skill. The receiver and SDK sender stay local.
 await rm(output, { recursive: true, force: true })
 await mkdir(new URL("svg/", output), { recursive: true })
+for (const [name, weights] of [
+  ["inter", [400, 700]],
+  ["dm-mono", [400]],
+]) {
+  const root = new URL("./", import.meta.resolve("@fontsource/" + name + "/package.json"))
+  await copyFile(new URL("LICENSE", root), new URL(name + "-license.txt", output))
+  for (const weight of weights) {
+    await copyFile(
+      new URL("files/" + name + "-latin-" + weight + "-normal.woff2", root),
+      new URL(name + "-" + weight + ".woff2", output),
+    )
+  }
+}
+
 const modules = {
   core: ["index", "arrange"],
   renderer: [
@@ -153,13 +159,24 @@ for (const file of [
   await copyFile(new URL(file, examples), new URL(file, output))
 }
 
-for (const file of ["showcase.css", "exports.mjs", "symbols.mjs", "keywords.mjs"]) {
+for (const file of [
+  "showcase.css",
+  "exports.mjs",
+  "symbols.mjs",
+  "keywords.mjs",
+  "setup.mjs",
+  "examples.mjs",
+  "demo.mjs",
+  "demo.css",
+  "map.mjs",
+  "guide.mjs",
+]) {
   await copyFile(new URL(file, site), new URL(file, output))
 }
 
 await copyFile(new URL("../dist/relay-skill.zip", site), new URL("relay-skill.zip", output))
 await emit(
-  "index.html",
+  "map.html",
   page("map", await text(new URL("map.html", site)), "packages/renderer/examples/interactive.mjs"),
 )
 
@@ -173,21 +190,40 @@ if (!heading.test(simulator)) {
 await emit(
   "simulation.html",
   simulator
+    .replace("<main>", '<main id="main">')
     .replace("<h1>Trace</h1>", "<h2>Trace</h2>")
     .replace("</head>", '<link rel="stylesheet" href="./showcase.css">\n</head>')
     .replace(
       heading,
-      '<div class="brand"><h1>Distributed simulation</h1><span>Play 18 frames on a loop. Select a span to pause.</span></div>',
+      '<div class="brand"><h1>Distributed simulation</h1><span>Follow 18 simulated frames. Select a span to pause.</span></div>',
     )
-    .replace("<body>", () => '<body class="showcase simulation">' + header("simulation"))
+    .replace(
+      "<body>",
+      () =>
+        '<body class="showcase simulation">' +
+        header("simulation") +
+        '<script type="module" src="./guide.mjs"></script>',
+    )
     .replace("</body>", () => footer("packages/renderer/examples/simulation.mjs") + "</body>"),
 )
 
+const projects = await generateExamples(output)
+const fallback = Object.entries(demos).flatMap(([name, steps]) =>
+  steps.map(({ title }, i) => {
+    const path = "./examples/" + name + (i ? "-edited" : "")
+    return `<p>${escape(title)} · <a href="${path}.svg">SVG</a> · <a href="${path}.html">Interactive map</a> · <a href="${path}.relay.json" download>Project JSON</a></p>`
+  }),
+)
+const home = (await text(new URL("demo.html", site))).replace("<!-- static-examples -->", () =>
+  fallback.join(""),
+)
+await emit("index.html", page("skill", home, "site/examples.mjs"))
 const gallery = [
   ["ground-station", station],
   ["gateway", gateway],
   ["decoder", decoder],
   ["telemetry", telemetry],
+  ...projects,
   ["earth-observation", diagrams[0]],
   ["intake", diagrams[1]],
   ["processor", diagrams[2]],
@@ -199,6 +235,15 @@ function escape(value) {
 
 await mkdir(new URL("symbols/", output))
 const sections = []
+const uses = new Map()
+for (const [slug, diagram] of gallery) {
+  for (const node of diagram.nodes) {
+    if (!uses.has(node.symbol)) {
+      uses.set(node.symbol, slug)
+    }
+  }
+}
+
 const categories = []
 for (const [group, ids] of Object.entries(symbolGroups)) {
   categories.push(`<option>${escape(group)}</option>`)
@@ -210,7 +255,7 @@ for (const [group, ids] of Object.entries(symbolGroups)) {
 
     const src = `./symbols/${id}-mission-control.svg`
     cards.push(
-      `<a data-symbol="${id}" aria-description="${escape(meanings[id])}" href="${src}"><img width="100" height="80" alt="" loading="lazy" src="${src}">${escape(symbols[id])}</a>`,
+      `<a data-symbol="${id}" data-example="${uses.get(id) ?? ""}" aria-description="${escape(meanings[id])}" href="${src}"><img width="100" height="80" alt="" loading="lazy" src="${src}">${escape(symbols[id])}</a>`,
     )
   }
 
@@ -228,7 +273,21 @@ const options = []
 const links = []
 for (const [slug, diagram] of gallery) {
   for (const theme of ["manual", "mission-control"]) {
-    await emit(`svg/${slug}-${theme}.svg`, renderSvg(diagram, { theme }))
+    await emit(
+      `svg/${slug}-${theme}.svg`,
+      renderSvg(diagram, { theme, ...(Object.hasOwn(demos, slug) && { layer: "notes" }) }),
+    )
+  }
+
+  for (const profile of ["manual", "minimal", "monochrome"]) {
+    for (const width of [960, 1120, 1440]) {
+      const { svg, review } = preparePublication(diagram, { profile, width })
+      if (!review.passed) {
+        throw Error("Layout review failed for " + slug + " " + JSON.stringify(review))
+      }
+
+      await emit(`svg/${slug}-${profile}-${width}.svg`, svg)
+    }
   }
 
   links.push(

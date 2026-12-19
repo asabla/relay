@@ -1,0 +1,170 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "gateway"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "spans": [
+            {
+              "traceId": "abababababababababababababababab",
+              "spanId": "1111111111111111",
+              "startTimeUnixNano": "1710000000000000000",
+              "endTimeUnixNano": "1710000000305000000",
+              "name": "POST /order",
+              "attributes": [
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "checkout"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "spans": [
+            {
+              "traceId": "abababababababababababababababab",
+              "spanId": "2222222222222222",
+              "startTimeUnixNano": "1710000000005000000",
+              "endTimeUnixNano": "1710000000300000000",
+              "name": "POST /order",
+              "attributes": [
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              },
+              "parentSpanId": "1111111111111111"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "payments"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "spans": [
+            {
+              "traceId": "abababababababababababababababab",
+              "spanId": "3333333333333333",
+              "startTimeUnixNano": "1710000000010000000",
+              "endTimeUnixNano": "1710000000090000000",
+              "name": "POST /order",
+              "attributes": [
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "503"
+                  }
+                }
+              ],
+              "status": {
+                "code": 2
+              },
+              "parentSpanId": "2222222222222222"
+            },
+            {
+              "traceId": "abababababababababababababababab",
+              "spanId": "4444444444444444",
+              "startTimeUnixNano": "1710000000190000000",
+              "endTimeUnixNano": "1710000000235000000",
+              "name": "POST /order",
+              "attributes": [
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "200"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              },
+              "parentSpanId": "2222222222222222"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "ledger"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "spans": [
+            {
+              "traceId": "abababababababababababababababab",
+              "spanId": "5555555555555555",
+              "startTimeUnixNano": "1710000000240000000",
+              "endTimeUnixNano": "1710000000290000000",
+              "name": "POST /order",
+              "attributes": [
+                {
+                  "key": "http.response.status_code",
+                  "value": {
+                    "intValue": "201"
+                  }
+                }
+              ],
+              "status": {
+                "code": 1
+              },
+              "parentSpanId": "2222222222222222"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+<dialog id="startBox" aria-labelledby="install">
+  <div class="align">
+    <h2 id="install">Use Relay in your project</h2>
+    <button class="close">Close</button>
+  </div>
+  <p>For Codex, use Node.js 24 and a project that your agent can read and write.</p>
+  <ol>
+    <li>
+      <a class="action" download href="./relay-skill.zip">Download relay-skill.zip</a><br />Save the ZIP in
+      the root of your project.
+    </li>
+    <li>
+      Run these commands in the project directory.
+      <pre>
+mkdir -p .agents/skills
+unzip relay-skill.zip -d .agents/skills
+node .agents/skills/relay/scripts/relay.mjs --help</pre>
+    </li>
+    <li>Start a session. Paste a prompt from the skill demo or use the repository prompt below.</li>
+  </ol>
+  <details>
+    <summary>Map my repository</summary>
+    <p id="personal">
+      Use $relay to map this repository. Trace one request from its entry point to storage. Label
+      each connection with its protocol where known. List uncertain links separately. Return an
+      editable project, an SVG for the README and an offline HTML map.
+    </p>
+    <button class="copy" id="mine">Copy repository prompt</button>
+  </details>
+  <div class="align">
+    <button class="open" id="use" hidden>Copy prompt</button
+    ><a id="demo-link" href="./">Try an example →</a
+    ><a href="https://github.com/asabla/relay/blob/main/packages/cli/README.md#install-in-a-harness"
+      >Other agents ↗</a
+    >
+  </div>
+</dialog>
+<script type="module" src="./setup.mjs"></script>
