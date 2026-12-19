@@ -57,9 +57,20 @@ export const commands = {
     example: "init --template microservices -o checkout.relay.json",
   },
   render: {
-    options: ["output", "force", "theme", "format", "view", "target", "direction", "notes"],
+    options: [
+      "output",
+      "force",
+      "theme",
+      "format",
+      "view",
+      "target",
+      "direction",
+      "notes",
+      "layer",
+      "preset",
+    ],
     usage:
-      "render <file> [-o file] [--view id] [--target id [--direction upstream|downstream]] [--notes] [--format svg|html] [--theme mission-control|manual]",
+      "render <file> [-o file] [--view id] [--target id [--direction upstream|downstream]] [--layer map|notes|metrics] [--preset name] [--notes] [--format svg|html] [--theme mission-control|manual]",
     description: "Export a documentation SVG or interactive offline HTML.",
     notes: [
       input,
@@ -67,6 +78,7 @@ export const commands = {
       "The .svg or .html extension sets the format. Without an output path, stdout defaults to SVG.",
       "Use --target to highlight a component or link. Other items remain visible.",
       "For SVG, add --direction upstream or --direction downstream to follow all dependencies of the target.",
+      "Use --layer map, notes or metrics for connection labels. Choose --preset documentation, architecture, interactive, operations, investigation or presentation.",
       "For SVG, use --notes to print component descriptions below the map.",
       "Use --view to start at a detail diagram. SVG contains only this view. --theme overrides the project theme.",
     ],
@@ -84,6 +96,8 @@ export const commands = {
     usage: "edit <file> <action> [--view id] [options] [-o file]",
     description: "Make one validated change to a project.",
     notes: [
+      "Use --direction both for one two-way channel or --kind event for asynchronous delivery.",
+      "For broadcast, separate --targets with commas. For bind, supply --metric or --span as JSON.",
       input,
       write,
       "Use --at column,row for a fixed position, starting at zero.",

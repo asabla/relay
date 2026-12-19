@@ -71,6 +71,7 @@ test("standalone HTML works offline, preserves text and opens detail views", asy
     await page.locator("[data-node][aria-pressed=true]").getAttribute("data-node"),
     "ORD",
   )
+  await page.getByRole("button", { name: "Inspector", exact: true }).click()
   const inspector = page.locator("[data-inspector]")
   assert.ok(await inspector.getByText("Order processing", { exact: false }).isVisible())
   await inspector.getByRole("button", { name: /^Explore inside/ }).click()
@@ -164,6 +165,7 @@ test("clicking empty space clears the selection while dragging keeps it", async 
   const orders = page.locator('[data-node="ORD"]')
   const clear = page.getByRole("button", { name: "Clear selection" })
   await orders.click()
+  await page.getByRole("button", { name: "Inspector", exact: true }).click()
   await page.getByLabel("Dependency direction").selectOption("upstream")
   await page.getByRole("button", { name: "Zoom in" }).click()
   const selected = page.url()
@@ -249,6 +251,7 @@ test("map controls stay reachable beside the minimap on a phone", async (t) => {
   const viewport = page.getByLabel("Map viewport")
   const zoom = page.getByRole("button", { name: "Zoom in" })
   const fit = page.getByRole("button", { name: "Fit selection" })
+  await page.getByRole("button", { name: "Inspector", exact: true }).click()
   const direction = page.getByLabel("Dependency direction")
   assert.equal(await fit.isVisible(), false)
   assert.equal(await direction.isVisible(), false)
@@ -331,7 +334,11 @@ test("Inspector frees the map width without clearing the selected path", async (
   const frame = page.getByLabel("Map viewport")
   const orders = page.locator('[data-node="ORD"]')
   const direction = page.getByLabel("Dependency direction")
-  assert.equal(await toggle.getAttribute("aria-expanded"), "true")
+  assert.equal(await toggle.getAttribute("aria-expanded"), "false")
+  assert.equal(await panel.isVisible(), false)
+  await orders.click()
+  assert.equal(await panel.isVisible(), false)
+  await page.getByRole("button", { name: "Inspect", exact: true }).click()
   assert.ok(await panel.isVisible())
   const width = (await frame.boundingBox()).width
   await orders.click()
@@ -359,6 +366,7 @@ test("a hidden Inspector follows navigation on a phone", async (t) => {
   const toggle = page.getByRole("button", { name: "Inspector", exact: true })
   const panel = page.locator("[data-inspector]")
   const frame = page.getByLabel("Map viewport")
+  await toggle.tap()
   const height = (await frame.boundingBox()).height
   await toggle.tap()
   assert.ok((await frame.boundingBox()).height > height)
@@ -407,6 +415,7 @@ test("Views folds branches independently and reveals a linked diagram", async (t
 test("nested map arrows stand out only on the active component", async (t) => {
   const page = await openExplorer(t, { width: 1280, height: 720 })
   const orders = page.locator('[data-node="ORD"]')
+  await page.getByRole("button", { name: "Inspector", exact: true }).click()
   const gateway = page.locator('[data-node="GW"]')
   const fill = () => orders.locator("[data-disc]").evaluate((disc) => getComputedStyle(disc).fill)
 
@@ -477,6 +486,7 @@ test("theme follows the system until changed and preserves the current map", asy
   const dark = "rgb(16, 27, 30)"
   assert.equal(await background(), light)
   await page.locator('[data-node="ORD"]').click()
+  await page.getByRole("button", { name: "Inspector", exact: true }).click()
   const direction = page.getByLabel("Dependency direction")
   await direction.selectOption("upstream")
   const zoom = page.getByRole("button", { name: "Zoom in" })
@@ -588,6 +598,7 @@ test("offline map tools frame, share and export the complete dependency path", a
   )
   await page.goto(pathToFileURL(html).href)
   const click = (name) => page.getByRole("button", { name, exact: true }).click()
+  await page.getByRole("button", { name: "Inspector", exact: true }).click()
   const direction = page.getByLabel("Dependency direction")
   await direction.selectOption("upstream")
   await click("Zoom in")
@@ -614,6 +625,7 @@ test("offline map tools frame, share and export the complete dependency path", a
   const url = await page.getByLabel("View address").inputValue()
   await page.goto("about:blank")
   await page.goto(url)
+  await click("Inspector")
   assert.equal(await direction.inputValue(), "upstream")
   assert.equal(await page.locator('[data-edge="edge-1"][data-dependency]').count(), 1)
   await page.locator('[data-node="GW"]').click()
@@ -653,4 +665,53 @@ test("offline map tools frame, share and export the complete dependency path", a
       }),
     ),
   )
+})
+
+test("inspect one delivery offline and keep the active trace across theme changes", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "relay-layers-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const cli = fileURLToPath(new URL("../dist/relay.mjs", import.meta.url))
+  const run = (...args) => execFileSync(process.execPath, [cli, ...args], { cwd: dir })
+  run("init", "--template", "distribution", "-o", "radio.relay.json")
+  run("render", "radio.relay.json", "-o", "radio.html")
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const page = await browser.newPage({
+    offline: true,
+    colorScheme: "light",
+    reducedMotion: "reduce",
+  })
+  page.setDefaultTimeout(4000)
+  await page.goto(pathToFileURL(join(dir, "radio.html")).href)
+  const click = (name) => page.getByRole("button", { name, exact: true }).click()
+  const label = page.locator('[data-edge-label="archive"]')
+  const archive = page.locator('[data-edge="archive"]')
+  const panel = page.locator("[data-inspector]")
+  assert.equal(await panel.isVisible(), false)
+  assert.equal(await label.isVisible(), false)
+  const initial = await archive.boundingBox()
+  await click("Notes")
+  assert.match(await label.textContent(), /Retain 30 d/)
+  await click("Metrics")
+  assert.deepEqual(await archive.boundingBox(), initial)
+  assert.match(await label.textContent(), /! p95 184 ms/)
+  assert.equal(await page.locator("[data-over-limit]").count(), 1)
+  await label.click()
+  assert.equal(await panel.isVisible(), false)
+  await click("Inspect")
+  assert.match(await panel.textContent(), /Above limit · 150 ms/)
+  await click("Show trace")
+  assert.equal(await page.locator("[data-edge][data-in-trace]").count(), 2)
+  assert.equal(
+    await page.locator('[data-delivery][visibility="visible"]').getAttribute("data-delivery"),
+    "archive",
+  )
+  assert.match(await label.textContent(), /231 ms/)
+  await click("Switch to dark theme")
+  assert.equal(await page.locator("[data-edge][data-in-trace]").count(), 2)
+  await click("Hide trace")
+  assert.equal(await page.locator("[data-outside-trace]").count(), 0)
+  await click("Map")
+  assert.equal(await label.isVisible(), false)
+  assert.equal(await page.locator("[data-over-limit]").count(), 0)
 })

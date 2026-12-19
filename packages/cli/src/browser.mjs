@@ -6,6 +6,8 @@ document.title = project.title
 const display = mount(main, project, {
   ...(project.chosenTheme ? { theme: project.chosenTheme } : {}),
   explorer: "links",
+  layer: project.layer,
+  inspector: project.inspector,
   showNavigator: true,
   themeToggle: true,
   details: project.details.map((diagram) => ({ diagram })),

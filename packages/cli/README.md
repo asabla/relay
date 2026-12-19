@@ -17,7 +17,7 @@ node relay.mjs render pipeline.relay.json -o pipeline.svg --theme manual
 node relay.mjs render pipeline.relay.json --target LOG --direction upstream --notes --theme manual -o logs.svg
 ```
 
-Open `pipeline.html`. Select **Logs**, then set **Highlight** to **Upstream** in the inspector. Follow the path from **Application** through **Collector** to **Logs**. The [map guide](../../docs/exploration.md#navigate-an-offline-export) covers zoom, keyboard navigation and sharing. For live readings, use the [OpenTelemetry adapter](../otlp).
+Open `pipeline.html`. Select **Logs**, choose **Inspect**, then set **Highlight** to **Upstream** in the inspector. Follow the path from **Application** through **Collector** to **Logs**. The [map guide](../../docs/exploration.md#navigate-an-offline-export) covers zoom, keyboard navigation and sharing. For live readings, use the [OpenTelemetry adapter](../otlp).
 
 Open `logs.svg` to see the complete path from the application through the collector to the logs. For SVG output, `--direction` follows a component or link upstream or downstream. Omit it for direct connections. Use `--notes` to print component descriptions below the diagram.
 
@@ -31,6 +31,7 @@ The examples below use `node relay.mjs`. In a built Relay checkout you can subst
 | --- | --- |
 | `simple` (default) | An application and a database connected by SQL |
 | `microservices` | A browser, gateway, order service, database and broker. Open the order service to see its internals. |
+| `distribution` | [Follow a simulated telemetry frame](../../docs/relationships.md) from a satellite to three subscribers. |
 | `telemetry` | A collector sending three signals to a dashboard through separate paths |
 
 ```sh
@@ -59,7 +60,7 @@ node relay.mjs render orders.relay.json --view inside --theme manual -o inside.s
 node relay.mjs render orders.relay.json --target edge-1 -o orders.html
 ```
 
-Open `orders.html`. The SQL link is selected. In the inspector, choose **From · Entry**, then **Explore inside** to open **Processing** and see **Jobs**. The image in `inside.svg` shows only that detail diagram.
+Open `orders.html`. The SQL link is selected. Choose **Inspect**. In the inspector, choose **From · Entry**, then **Explore inside** to open **Processing** and see **Jobs**. The image in `inside.svg` shows only that detail diagram.
 
 `--from API` connects the existing sender to the new database. Use `--to` when the new component sends to an existing receiver. Set the link label with `--via`. Both changes succeed or fail together.
 
@@ -192,6 +193,7 @@ Run `node relay.mjs help render` or `node relay.mjs render --help` for examples.
 
 - `-o` and `--output` select a file. Without one, render writes SVG to stdout by default. Use `--format html` to stream HTML. A file ending in `.svg` or `.html` selects that format. The extension and explicit format must agree.
 - `--view` chooses the starting diagram. An SVG contains only that diagram. HTML includes that diagram and all diagrams reachable from it. Export from the overview to let readers navigate the full project.
+- Use `--layer map|notes|metrics` to choose connection captions. See [output presets](../../docs/relationships.md#choose-an-output) for defaults.
 - `--target` selects a component or connection in that view. For SVG, add `--direction upstream` or `--direction downstream` to highlight a path and `--notes` to print descriptions. In HTML, readers choose the direction in the inspector and notes in **Map tools**.
 - `--theme manual` selects a light background. `--theme mission-control` selects a dark background. For SVG and the HTML fallback without JavaScript, the render option overrides the project theme for that export. The interactive viewer starts with the system preference unless you supply `--theme`. Switching themes saves the reader’s choice in browser storage when available. That choice takes precedence on subsequent visits.
 - `--force` replaces an existing output for render, layout or schema. Keep generated files separate from the source.

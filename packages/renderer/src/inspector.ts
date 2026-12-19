@@ -1,3 +1,5 @@
+import { evidence } from "./layers.js"
+import { arrow } from "./svg.js"
 import type { Diagram } from "@relay/core"
 import { isSymbolName, symbolGroups, symbols } from "./symbols.js"
 
@@ -33,9 +35,13 @@ export function symbolRole(symbol: string) {
 
 /**
  * Visual style hint: "message" when either endpoint uses a messaging symbol, otherwise "call".
- * Derived from symbols only, so it says nothing about the authored relation, protocol or timing.
+ * Use symbol roles only as a fallback for projects without an explicit connection type.
  */
 export function connectionKind(diagram: Diagram, edge: Edge): "message" | "call" {
+  if (edge.kind || edge.bundle || edge.direction === "both") {
+    return edge.kind === "event" || edge.bundle ? "message" : "call"
+  }
+
   const touches = diagram.nodes.some(
     (node) => (node.id === edge.from || node.id === edge.to) && messaging.has(node.symbol),
   )
@@ -124,9 +130,9 @@ export function createInspector(context: InspectorContext) {
     const duplicates = repeatedLabels(list)
     for (const edge of list) {
       const other = nodes.get(incoming ? edge.from : edge.to)!
-      const arrow = incoming ? "← " : "→ "
+      const arrow = edge.direction === "both" ? "↔ " : incoming ? "← " : "→ "
       const caption = edgeCaption(edge, duplicates)
-      const aria = `${incoming ? "Incoming from" : "Outgoing to"} ${other.label} · ${caption}`
+      const aria = `${edge.direction === "both" ? "Two-way link with" : incoming ? "Incoming from" : "Outgoing to"} ${other.label} · ${caption}`
       items.append(row(arrow + other.label, caption, edge.id, aria))
     }
 
@@ -163,8 +169,15 @@ export function createInspector(context: InspectorContext) {
     name.textContent = node.label
     const id = element("code", node.id, "id")
     const description = node.description ? element("p", node.description, "description") : ""
-    const incoming = diagram.edges.filter((edge) => edge.to === node.id)
-    const outgoing = diagram.edges.filter((edge) => edge.from === node.id)
+    const both = diagram.edges
+      .filter((e) => e.direction === "both" && (e.from === node.id || e.to === node.id))
+      .map((e) => (e.from === node.id ? e : { ...e, from: e.to, to: e.from }))
+    const incoming = diagram.edges.filter(
+      (edge) => edge.direction !== "both" && edge.to === node.id,
+    )
+    const outgoing = diagram.edges.filter(
+      (edge) => edge.direction !== "both" && edge.from === node.id,
+    )
     body.append(
       id,
       meta([
@@ -174,6 +187,7 @@ export function createInspector(context: InspectorContext) {
       detailAction(node.id) ?? "",
       description,
       context.readings,
+      both.length ? connectionList("Two-way", both, false) : "",
       connectionList("Incoming", incoming, true),
       connectionList("Outgoing", outgoing, false),
     )
@@ -192,12 +206,42 @@ export function createInspector(context: InspectorContext) {
   function renderEdge(edge: Edge) {
     kind.textContent = "Connection"
     kind.dataset.kind = "edge"
-    name.textContent = edge.label ?? `${nodes.get(edge.from)!.label} → ${nodes.get(edge.to)!.label}`
+    name.textContent =
+      edge.label ?? `${nodes.get(edge.from)!.label} ${arrow(edge)} ${nodes.get(edge.to)!.label}`
     const ends = element("section", "", "list")
     const items = element("ul")
-    items.append(endpoint("From", edge.from), endpoint("To", edge.to))
+    const both = edge.direction === "both"
+    items.append(
+      endpoint(both ? "End A" : "From", edge.from),
+      endpoint(both ? "End B" : "To", edge.to),
+    )
     ends.append(element("h3", "Endpoints"), items)
-    body.append(element("code", edge.id, "id"), context.readings, ends)
+    body.append(
+      element("code", edge.id, "id"),
+      meta([
+        [
+          "Flow",
+          both
+            ? "Two-way"
+            : edge.bundle || edge.kind === "event"
+              ? "Event"
+              : edge.kind === "call"
+                ? "Call"
+                : undefined,
+        ],
+        ["Group", edge.bundle],
+        ["Note", edge.annotation],
+      ]),
+      context.readings,
+      edge.metric || edge.span ? evidence(doc, edge) : "",
+      ends,
+    )
+    if (edge.bundle) {
+      const others = diagram.edges.filter((e) => e.bundle === edge.bundle && e.id !== edge.id)
+      if (others.length) {
+        body.append(connectionList("Other deliveries", others, others[0]!.to === edge.to))
+      }
+    }
   }
 
   function renderEmpty() {

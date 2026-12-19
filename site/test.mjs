@@ -781,6 +781,7 @@ test("flight lab edits, searches, navigates, rewinds and separates demo readings
   await p.getByRole("button", { name: "Next selection" }).click()
   await host.locator('[data-node="VAL"]').waitFor()
   assert.equal(await host.getByLabel("Include notes").isVisible(), false)
+  await p.getByRole("button", { name: "Inspector", exact: true }).click()
   await p.getByRole("combobox", { name: "Dependency direction" }).selectOption("upstream")
   assert.equal(await host.locator("[data-node][data-faded]").count(), 2)
   const diagram = host.locator("svg[data-diagram]")
@@ -907,6 +908,7 @@ test("inspector follows endpoints and keeps the selected item on screen after re
     viewport: { width: 1440, height: 950 },
     reducedMotion: "reduce",
   })
+  await p.getByRole("button", { name: "Inspector", exact: true }).click()
   const links = p.getByRole("button", { name: /^(Incoming from|Outgoing to) / })
   assert.equal(await links.count(), 3)
   await links.filter({ hasText: "SQL" }).click()

@@ -1,4 +1,4 @@
-import { textWidth, type Point, type Route } from "./layout.js"
+import { textWidth, connectionWidth, type Point, type Route } from "./layout.js"
 
 interface Box {
   left: number
@@ -25,16 +25,14 @@ export function placeLabels(
   const obstacles = labelObstacles(routes, centers, halfWidth, bands)
 
   const labels = []
-  for (const { edge, points } of routes) {
-    const bound = live?.has(edge.id)
-    if (!edge.label && !bound) {
+  for (const route of routes) {
+    const { edge, points } = route
+    const size = labelSize(route, live)
+    if (!size) {
       continue
     }
 
-    // Keep a second line under the protocol for live values, even before the first sample.
-    const extra = bound && edge.label ? 8 : 0
-    const halfHeight = live ? 12 : 9
-    const radius = Math.max(live ? 36 : 0, Math.ceil(textWidth(edge.label ?? "", 12) / 2) + 4)
+    const { caption, radius, halfHeight, extra } = size
     let best: Box | undefined
     let fewest = Infinity
     const consider = (x: number, y: number) => {
@@ -130,7 +128,8 @@ export function placeLabels(
       const box: Box = best
       labels.push({
         id: edge.id,
-        text: edge.label ?? "",
+        text: caption,
+        edge,
         x: box.left + radius,
         y: box.top + halfHeight + 4,
       })
@@ -172,4 +171,19 @@ function labelObstacles(
   }
 
   return obstacles
+}
+
+function labelSize({ edge, joined }: Route, live?: ReadonlySet<string>) {
+  const bound = live?.has(edge.id)
+  const caption = edge.label ?? (joined ? "" : edge.bundle) ?? ""
+  const secondary = !!(edge.annotation || edge.span || edge.metric)
+  if (!caption && !bound && !secondary) {
+    return
+  }
+
+  // Keep a second line under the protocol for live values, even before the first sample.
+  const extra = (bound || secondary) && caption ? 9 : 0
+  const halfHeight = live ? 12 : 9
+  const radius = Math.max(live ? 36 : 0, Math.ceil(connectionWidth(edge) / 2) + 4)
+  return { caption, extra, halfHeight, radius }
 }

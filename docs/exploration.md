@@ -8,9 +8,9 @@ Open the `.html` file in a browser with JavaScript enabled. Everything you need 
 
 ### Follow a connection
 
-Click a component once. The **Inspector** lists its incoming and outgoing connections. Choose a connection from the list or click its line on the map. **From** selects the sender and **To** selects the receiver.
+Select a component and choose **Inspect**. The **Inspector** lists its incoming and outgoing connections. Choose a connection from the list or click its line on the map. **From** selects the sender and **To** selects the receiver.
 
-Try this in the [checkout example](../README.md#create-your-first-map). Select **Order service**, choose the **SQL** connection to **Orders DB**, then choose **To · Orders DB**. Under **Highlight**, choose **Upstream**. You can now see every step from **Browser** to the database in this diagram.
+Try this in the [checkout example](../README.md#create-your-first-map). Select **Order service**, choose **Inspect**, then choose the **SQL** connection to **Orders DB**, then choose **To · Orders DB**. Under **Highlight**, choose **Upstream**. You can now see every step from **Browser** to the database in this diagram.
 
 - **Downstream** follows the arrows from your selection. Choose **All connections** to highlight only the immediate connections.
 - **Fit selection** frames the highlighted path, or the selection and its neighbours when no direction is set.
@@ -28,7 +28,7 @@ Press `/` to search across diagrams for a component, connection or view. You can
 
 **Views** and **Inspector** work independently. On a phone, the left-panel icon controls Views and the right-panel icon controls Inspector. The inspector sits below the map. Close both panels to use the available screen for the diagram.
 
-The inspector starts open on each page load. While it is hidden you can change views, switch themes and select other items. Reopen it to see the current selection.
+Both panels start closed by default. Select an item to see a short description and the **Inspect** button. If the diagram includes [connection notes or measurements](relationships.md), use **Notes** or **Metrics** to show them. While it is hidden you can change views, switch themes and select other items. Reopen it to see the current selection.
 
 Point at the area you want to examine and scroll up to zoom in or down to zoom out. You can also pinch or use the zoom buttons. Drag the grid to pan. On large diagrams, click the minimap to jump to another area. **Fit map** shows the entire current diagram.
 

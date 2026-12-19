@@ -12,6 +12,15 @@ import { readSource, outputFormat, protectSource, save } from "./files.mjs"
 
 const json = (value) => JSON.stringify(value, null, 2)
 const options = {
+  kind: { type: "string" },
+  bundle: { type: "string" },
+  annotation: { type: "string" },
+  targets: { type: "string" },
+  event: { type: "string" },
+  metric: { type: "string" },
+  span: { type: "string" },
+  layer: { type: "string" },
+  preset: { type: "string" },
   workspace: { type: "string" },
   external: { type: "boolean" },
   name: { type: "string" },
@@ -179,13 +188,34 @@ function editProject(source, project, action, values) {
     fields.at = fields.at.split(",").map(Number)
   }
 
+  if (fields.targets !== undefined) {
+    fields.targets = fields.targets.split(",").map((target) => target.trim())
+  }
+
+  for (const key of ["metric", "span"]) {
+    if (fields[key] !== undefined) {
+      try {
+        fields[key] = JSON.parse(fields[key])
+      } catch {
+        throw new Problem("USAGE", "Use a JSON object for --" + key + ".", key)
+      }
+    }
+  }
+
   const result = edit(source, action, fields, project)
   if (output === undefined) {
     return json(result.source)
   }
 
   save(output, json(result.source), { force })
-  return machine ? json({ output, issues: result.issues, connection: result.connection }) : output
+  return machine
+    ? json({
+        output,
+        issues: result.issues,
+        connection: result.connection,
+        ...(action === "broadcast" && { connections: result.connections }),
+      })
+    : output
 }
 
 function describeProject(project, source, values) {
@@ -207,7 +237,18 @@ function describeProject(project, source, values) {
         .filter(Boolean)
         .join("\t"),
     ),
-    ...info.edges.map((e) => [e.id, e.from + " → " + e.to, e.label].filter(Boolean).join("\t")),
+    ...info.edges.map((e) =>
+      [
+        e.id,
+        e.from + (e.direction === "both" ? " ↔ " : " → ") + e.to,
+        e.label,
+        e.bundle,
+        e.kind,
+        e.annotation,
+      ]
+        .filter(Boolean)
+        .join("\t"),
+    ),
   ].join("\n")
 }
 

@@ -22,10 +22,13 @@ function subtree(project, view) {
 }
 
 // The interactive page follows the system theme unless the export chose one.
-function html(project, target, chosenTheme) {
+function html(project, target, chosenTheme, layer, inspector) {
   // Keep data inert even if a label contains a closing script tag.
   const { $schema, ...diagram } = project
-  const data = JSON.stringify({ ...diagram, target, chosenTheme }).replaceAll("<", "\\u003c")
+  const data = JSON.stringify({ ...diagram, target, chosenTheme, layer, inspector }).replaceAll(
+    "<",
+    "\\u003c",
+  )
   const systemLight = chosenTheme
     ? ""
     : "@media (prefers-color-scheme:light){body{background:#f5f2e7}}"
@@ -42,15 +45,50 @@ main{max-width:1920px;margin:auto;--relay-map-height:max(320px,calc(100dvh - var
 @media (max-width:720px){main:has([data-views]:not([hidden])){--relay-map-height:clamp(230px,36dvh,370px)}}
 noscript svg{display:block;width:100%;height:auto}
 </style></head>
-<body><main><noscript>${renderSvg(diagram, { theme: project.theme, target })}</noscript></main><script type="application/json" id="project">${data}</script>
+<body><main><noscript>${renderSvg(diagram, { theme: project.theme, target, layer })}</noscript></main><script type="application/json" id="project">${data}</script>
 <script>${RELAY_BROWSER}</script></body></html>`
 }
 
-export function render(
-  { project, issues },
-  format,
-  { view: id, target, theme: chosenTheme, direction, notes } = {},
-) {
+const presets = {
+  documentation: { theme: "manual", layer: "notes" },
+  architecture: { theme: "manual", layer: "map" },
+  interactive: { layer: "map" },
+  presentation: { layer: "map" },
+  operations: { theme: "mission-control", layer: "metrics" },
+  investigation: { theme: "mission-control", layer: "metrics", inspector: true },
+}
+export const presetNames = Object.keys(presets)
+export const layers = ["map", "notes", "metrics"]
+
+function resolveOptions(options) {
+  if (options.preset !== undefined && !Object.hasOwn(presets, options.preset)) {
+    throw new Problem("ARGUMENT", "Unknown output preset.", "preset", presetNames)
+  }
+
+  const defaults = presets[options.preset] ?? {}
+  const layer = options.layer ?? defaults.layer ?? "map"
+  if (!layers.includes(layer)) {
+    throw new Problem("ARGUMENT", "Choose map, notes or metrics.", "layer", layers)
+  }
+
+  return {
+    ...options,
+    theme: options.theme ?? defaults.theme,
+    layer,
+    inspector: defaults.inspector ?? false,
+  }
+}
+
+export function render({ project, issues }, format, options = {}) {
+  const {
+    view: id,
+    target,
+    theme: chosenTheme,
+    direction,
+    notes,
+    layer,
+    inspector,
+  } = resolveOptions(options)
   const theme = chosenTheme ?? project.theme
   if (format !== "svg" && (notes || direction !== undefined)) {
     throw new Problem(
@@ -86,8 +124,8 @@ export function render(
   return {
     content:
       format === "html"
-        ? html({ ...output, theme }, target, chosenTheme)
-        : renderSvg(view, { theme, target, direction, notes }),
+        ? html({ ...output, theme }, target, chosenTheme, layer, inspector)
+        : renderSvg(view, { theme, target, direction, notes, layer }),
     issues: issues.filter((issue) => included.has(issue.diagram)),
   }
 }

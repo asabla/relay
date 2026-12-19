@@ -1,3 +1,4 @@
+import distribution from "../skill/assets/distribution.relay.json" with { type: "json" }
 import { createInterface } from "node:readline/promises"
 import checkout from "../skill/assets/checkout.relay.json" with { type: "json" }
 import { telemetry } from "../../renderer/examples/telemetry.mjs"
@@ -17,6 +18,7 @@ const templates = {
     edges: [{ from: "API", to: "DB", label: "SQL" }],
   },
   microservices: checkout,
+  distribution,
   telemetry: {
     version: "1.0",
     ...telemetry,

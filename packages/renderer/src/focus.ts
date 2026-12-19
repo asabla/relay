@@ -30,6 +30,11 @@ export function dependencies(diagram: Diagram, target: string, direction: Depend
   const upstream = direction === "upstream"
   const edge = diagram.edges.find((e) => e.id === target)
   const queue = new Set([edge ? (upstream ? edge.from : edge.to) : target])
+  if (edge?.direction === "both") {
+    queue.add(edge.from)
+    queue.add(edge.to)
+  }
+
   if (!edge && !diagram.nodes.some((n) => n.id === target)) {
     throw new RangeError("Unknown target " + target)
   }
@@ -40,7 +45,7 @@ export function dependencies(diagram: Diagram, target: string, direction: Depend
   for (const id of queue) {
     for (const e of byNode.get(id) ?? []) {
       links.add(e)
-      queue.add(upstream ? e.from : e.to)
+      queue.add(e.from === id ? e.to : e.from)
     }
   }
 
@@ -56,6 +61,13 @@ function indexConnections(diagram: Diagram, upstream: boolean) {
   const byNode = new Map<string, Diagram["edges"][number][]>()
   for (const e of diagram.edges) {
     const key = upstream ? e.to : e.from
+    if (e.direction === "both" && e.from !== e.to) {
+      const other = upstream ? e.from : e.to
+      const reverse = byNode.get(other) ?? []
+      reverse.push(e)
+      byNode.set(other, reverse)
+    }
+
     const list = byNode.get(key) ?? []
     list.push(e)
     byNode.set(key, list)

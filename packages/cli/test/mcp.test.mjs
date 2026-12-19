@@ -262,3 +262,35 @@ test("relay_export uses the dependency query direction for annotated drawings", 
   assert.match(svg, /data-edge="edge-1" fill="#ff7942"/)
   assert.doesNotMatch(svg, /data-edge="edge-4" fill="#ff7942"/)
 })
+
+test("a broadcast has independent IDs and a rejected binding leaves both deliveries intact", () => {
+  const metric = { label: "p95", unit: "ms", values: [14, 21], warningAbove: 20 }
+  const [, , , failed, added, note, bad, bound, current, undo, previous] = session(
+    [],
+    ["start", { id: "orders", title: "Orders", node: "API", label: "Entry", symbol: "api" }],
+    ["add", { id: "A", symbol: "worker", label: "First" }],
+    ["add", { id: "B", symbol: "worker", label: "Second" }],
+    [
+      "broadcast",
+      { from: "API", event: "Order", targets: ["A", "missing"], id: "order", revision: 3 },
+    ],
+    ["broadcast", { from: "API", event: "Order", targets: ["A", "B"], id: "order", revision: 3 }],
+    ["annotate", { id: "order-A", annotation: "Retries", revision: 4 }],
+    ["bind", { id: "order-B", metric: { ...metric, values: [] }, revision: 5 }],
+    ["bind", { id: "order-A", metric, revision: 5 }],
+    ["project"],
+    ["undo", { revision: 6 }],
+    ["project"],
+  )
+  assert.ok(failed.error)
+  assert.deepEqual(added.connections, ["order-A", "order-B"])
+  assert.equal(note.revision, 5)
+  assert.ok(bad.error)
+  assert.equal(bound.revision, 6)
+  const [first, second] = current.project.edges
+  assert.deepEqual(first.metric, metric)
+  assert.equal(first.annotation, "Retries")
+  assert.equal(second.metric, undefined)
+  assert.equal(undo.revision, 7)
+  assert.equal(previous.project.edges[0].metric, undefined)
+})
