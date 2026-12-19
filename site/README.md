@@ -9,6 +9,12 @@ npm run preview:pages
 
 Open [the showcase](http://127.0.0.1:8080/relay/). The preview serves only the generated site. The five views use relative URLs so the same files work at the project path on GitHub Pages. The simulator generates its data locally. Use `npm run demo:otel` separately to test an OpenTelemetry sender.
 
+## Try the HTML viewer
+
+On the system map, choose **Explore sample map** to open the [checkout example](http://127.0.0.1:8080/relay/checkout.html). Select **Order service** to inspect its connections, then choose **Explore inside** to see **Validator**. Use **Checkout platform** above the map to return to the overview.
+
+The [map guide](../docs/exploration.md#navigate-an-offline-export) covers the viewer controls. **Create a map** on the homepage opens the [CLI walkthrough](../README.md#create-your-first-map).
+
 ## Replay a local recording
 
 Open [Flight lab](http://127.0.0.1:8080/relay/lab.html). Select a component. Open **Edit**, change its label or zone and choose **Apply**. Use **Undo** to reverse the edit. Open **Project** and choose **Save project** to keep the source. Open **Map tools** to save an SVG. If the view has component descriptions, select **Include notes** to print them. Follow the [recording example](../docs/exploration.md#explore-a-recorded-request) to load data from the SDK.
@@ -29,7 +35,7 @@ Open [the pipeline diagram](http://127.0.0.1:8080/relay/exports.html#diagram=tel
 
 ## Build and test
 
-`npm run build:pages` replaces `dist/pages` with the browser modules, HTML, styles, standalone SVGs and the [agent skill](../packages/cli) archive. The footer links to `relay-skill.zip` at the site root. Make changes to the source templates or example definitions. Keep generated files out of Git.
+`npm run build:pages` replaces `dist/pages` with the browser modules, HTML, styles, standalone SVGs and the [agent skill](../packages/cli) archive. The build runs the bundled CLI on the [checkout project](../packages/cli/skill/assets/checkout.relay.json) to generate `checkout.html`. The footer links to `relay-skill.zip` at the site root. Make changes to the source templates or example definitions. Keep generated files out of Git.
 
 Run `npx playwright-core install chromium` or set `CHROMIUM_PATH` to a Chromium executable. Run `npm run test:pages` to rebuild and test the artifact. The tests cover the symbol library, navigation, drill-down, replay, mobile layouts, image downloads, Markdown and access without JavaScript.
 
