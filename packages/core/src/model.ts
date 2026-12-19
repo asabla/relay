@@ -18,6 +18,15 @@ export interface DiagramEdge {
   readonly from: string
   readonly to: string
   readonly label?: string
+  /** One shared channel uses "both". Give independent flows separate IDs. */
+  readonly direction?: "forward" | "both"
+  readonly kind?: "call" | "event"
+  readonly annotation?: string
+  /** A shared event with the same sender or receiver in this view. */
+  readonly bundle?: string
+  /** Recorded values for offline maps, independent of live source bindings. */
+  readonly metric?: ConnectionMetric
+  readonly span?: ConnectionSpan
 }
 
 export interface Diagram {
@@ -25,4 +34,19 @@ export interface Diagram {
   readonly title: string
   readonly nodes: readonly DiagramNode[]
   readonly edges: readonly DiagramEdge[]
+}
+
+export interface ConnectionMetric {
+  readonly label: string
+  readonly unit: string
+  /** Oldest first. The last sample is shown on the connection. */
+  readonly values: readonly number[]
+  readonly warningAbove?: number
+  readonly window?: string
+}
+
+export interface ConnectionSpan {
+  readonly traceId: string
+  readonly durationMs: number
+  readonly log?: string
 }

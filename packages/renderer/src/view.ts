@@ -1,8 +1,8 @@
 import type { Diagram } from "@relay/core"
-import { cornerPath, draw, type RenderOptions } from "./svg.js"
+import { arrow, cornerPath, type Layer, draw, type RenderOptions } from "./svg.js"
 import { neighborhood } from "./focus.js"
 import { connectionKind, createInspector as createSidePanel } from "./inspector.js"
-import { textWidth } from "./layout.js"
+import { textWidth, connectionWidth } from "./layout.js"
 import { themes, type Palette } from "./themes.js"
 import { createTelemetry, type Binding, type Reading } from "./telemetry.js"
 import { compactStyle } from "./workspace-style.js"
@@ -679,8 +679,8 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     connect(
       group,
       edge.id,
-      `${edge.from} → ${edge.to}`,
-      edge.label ? edge.label + " · " + edge.id : edge.id,
+      `${edge.from} ${arrow(edge)} ${edge.to}`,
+      [edge.label, edge.bundle, edge.annotation, edge.id].filter(Boolean).join(" · "),
       slot,
     )
   })
@@ -689,11 +689,16 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
   function wrapLabel(edge: Diagram["edges"][number], group: SVGGElement, label: SVGTextElement) {
     const button = doc.createElementNS(SVG_NS, "g")
     const area = doc.createElementNS(SVG_NS, "rect")
-    const width = Math.max(68, textWidth(edge.label ?? "", 12) + 8)
+    const width = Math.max(68, connectionWidth(edge) + 8)
     area.setAttribute("x", String(Number(label.getAttribute("x")) - width / 2))
     area.setAttribute("y", String(Number(label.getAttribute("y")) - 16))
     area.setAttribute("width", String(width))
-    area.setAttribute("height", edge.label && live.has(edge.id) ? "40" : "24")
+    area.setAttribute(
+      "height",
+      edge.label && (live.has(edge.id) || edge.annotation || edge.span || edge.metric)
+        ? "42"
+        : "24",
+    )
     area.setAttribute("fill", "transparent")
     button.dataset.edgeLabel = edge.id
     label.removeAttribute("data-edge-label")
@@ -758,6 +763,10 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     viewport,
     svg,
     controls,
+    layer: (options.layer ?? "map") as Layer,
+    traceId: undefined as string | undefined,
+    labelGroups,
+    live,
     preview,
     /** The component or link that receives focus when Tab enters the map. */
     get rover() {

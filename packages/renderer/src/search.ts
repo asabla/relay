@@ -1,3 +1,4 @@
+import { arrow } from "./svg.js"
 import type { Diagram } from "@relay/core"
 import { symbolRole } from "./inspector.js"
 
@@ -44,7 +45,7 @@ export function indexSearch(diagrams: readonly Diagram[]): SearchEntry[] {
       }
     })
     const edges = d.edges.map((edge): SearchEntry => {
-      const route = `${names.get(edge.from)} → ${names.get(edge.to)}`
+      const route = `${names.get(edge.from)} ${arrow(edge)} ${names.get(edge.to)}`
       const context = [d.title, route, edge.id]
       return {
         kind: "edge",
@@ -54,7 +55,18 @@ export function indexSearch(diagrams: readonly Diagram[]): SearchEntry[] {
         context: context.join(" · "),
         id: edge.id.toLowerCase(),
         name: (edge.label ?? "").toLowerCase(),
-        text: [...context, edge.label, edge.from, edge.to].join(" ").toLowerCase(),
+        text: [
+          ...context,
+          edge.label,
+          edge.from,
+          edge.to,
+          edge.annotation,
+          edge.bundle,
+          edge.metric?.label,
+          edge.span?.traceId,
+        ]
+          .join(" ")
+          .toLowerCase(),
       }
     })
     return [view, ...nodes, ...edges]

@@ -136,7 +136,7 @@ The example above uses the default browser view. Set `explorer` in the options p
 | `explorer: true` | Selects **Decoder**. Click its round arrow or choose **Explore inside** to open **Frame decoder**. | Search all views, browse **Views**, or use **Back** and **Forward** in **Map tools**. |
 | `explorer: "links"` | Same as `true`. | Also enables **Link to view** and browser history. Use this when Relay can own the URL fragment. |
 
-In the explorer, **Views** starts closed and is available for maps with multiple diagrams. **Inspector** starts open. Hiding it keeps the selection and highlighted path.
+In the explorer, **Views** starts closed and is available for maps with multiple diagrams. **Inspector** also starts closed. Set `inspector: true` to open it on load. Set `layer: "notes"` or `layer: "metrics"` to show [connection details](../../docs/relationships.md) on the initial map. Hiding it keeps the selection and highlighted path.
 
 Add `themeToggle: true` to let readers switch between Manual (light) and Mission Control (dark) in the explorer. A saved choice takes precedence over `theme`. If both are absent, Relay follows the system setting. The Manual palette omits live telemetry.
 

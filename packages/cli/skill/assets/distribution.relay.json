@@ -1,0 +1,221 @@
+{
+  "version": "1.0",
+  "id": "distribution",
+  "title": "Telemetry distribution · Simulation",
+  "nodes": [
+    {
+      "id": "SAT",
+      "label": "Satellite",
+      "symbol": "satellite",
+      "at": [
+        0,
+        1
+      ]
+    },
+    {
+      "id": "GS",
+      "label": "Ground station",
+      "symbol": "antenna",
+      "at": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "RLY",
+      "label": "Frame relay",
+      "symbol": "bus",
+      "at": [
+        2,
+        1
+      ]
+    },
+    {
+      "id": "ARC",
+      "label": "Frame archive",
+      "symbol": "database",
+      "at": [
+        3,
+        0
+      ]
+    },
+    {
+      "id": "OPS",
+      "label": "Flight console",
+      "symbol": "monitor",
+      "at": [
+        3,
+        1
+      ]
+    },
+    {
+      "id": "ALM",
+      "label": "Alert engine",
+      "symbol": "alert",
+      "at": [
+        3,
+        2
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "down",
+      "from": "SAT",
+      "to": "GS",
+      "annotation": "X-band · 8.2 GHz",
+      "label": "Telemetry",
+      "metric": {
+        "label": "p95",
+        "unit": "ms",
+        "window": "5 min · simulated",
+        "warningAbove": 150,
+        "values": [
+          38,
+          40,
+          37,
+          44,
+          42
+        ]
+      }
+    },
+    {
+      "id": "up",
+      "from": "GS",
+      "to": "SAT",
+      "annotation": "S-band · 2.1 GHz",
+      "label": "Commands",
+      "metric": {
+        "label": "p95",
+        "unit": "ms",
+        "window": "5 min · simulated",
+        "warningAbove": 150,
+        "values": [
+          63,
+          65,
+          62,
+          69,
+          67
+        ]
+      }
+    },
+    {
+      "id": "tunnel",
+      "from": "GS",
+      "to": "RLY",
+      "annotation": "Full duplex",
+      "label": "Secure tunnel",
+      "direction": "both",
+      "span": {
+        "traceId": "demo-042",
+        "durationMs": 12
+      },
+      "metric": {
+        "label": "p95",
+        "unit": "ms",
+        "window": "5 min · simulated",
+        "warningAbove": 150,
+        "values": [
+          17,
+          19,
+          16,
+          23,
+          21
+        ]
+      }
+    },
+    {
+      "id": "archive",
+      "from": "RLY",
+      "to": "ARC",
+      "annotation": "Retain 30 d",
+      "kind": "event",
+      "bundle": "Frame ready",
+      "span": {
+        "traceId": "demo-042",
+        "durationMs": 231,
+        "log": "Archive write retried once after a timeout."
+      },
+      "metric": {
+        "label": "p95",
+        "unit": "ms",
+        "window": "5 min · simulated",
+        "warningAbove": 150,
+        "values": [
+          74,
+          71,
+          79,
+          69,
+          72,
+          80,
+          74,
+          89,
+          85,
+          96,
+          88,
+          92,
+          91,
+          117,
+          129,
+          109,
+          102,
+          125,
+          133,
+          117,
+          132,
+          165,
+          148,
+          153,
+          151,
+          178,
+          158,
+          181,
+          171,
+          184
+        ]
+      }
+    },
+    {
+      "id": "display",
+      "from": "RLY",
+      "to": "OPS",
+      "annotation": "1 s refresh",
+      "kind": "event",
+      "bundle": "Frame ready",
+      "metric": {
+        "label": "p95",
+        "unit": "ms",
+        "window": "5 min · simulated",
+        "warningAbove": 150,
+        "values": [
+          34,
+          36,
+          33,
+          40,
+          38
+        ]
+      }
+    },
+    {
+      "id": "alert",
+      "from": "RLY",
+      "to": "ALM",
+      "annotation": "Limit check",
+      "kind": "event",
+      "bundle": "Frame ready",
+      "metric": {
+        "label": "p95",
+        "unit": "ms",
+        "window": "5 min · simulated",
+        "warningAbove": 150,
+        "values": [
+          22,
+          24,
+          21,
+          28,
+          26
+        ]
+      }
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { createLayers } from "./layers.js"
 import type { Display } from "./browser.js"
 import type { View } from "./view.js"
 import type { Palette, Theme } from "./themes.js"
@@ -31,6 +32,7 @@ export interface ExplorerState {
 }
 
 export interface ExplorerOptions {
+  readonly inspector?: boolean
   /** Keep the location in the URL fragment. */
   readonly links: boolean
   readonly download?: ((target?: string, options?: SvgOptions) => void) | undefined
@@ -65,7 +67,16 @@ export function createExplorer(
   const direction = () => ui.mode.value as DependencyDirection | ""
   const sync = createUrlSync(win, options.links, history, events.signal)
   const scrolls = rememberScroll(views.values(), events.signal)
-  const inspector = createInspector(doc, ui)
+  const inspector = createInspector(doc, ui, !!options.inspector)
+  const refreshLayers = createLayers(
+    doc,
+    current,
+    () => {
+      ui.inspectorToggle.click()
+      ui.inspectorToggle.focus()
+    },
+    display.open,
+  )
 
   function drawMap() {
     const view = current()
@@ -102,6 +113,7 @@ export function createExplorer(
   function update() {
     const { diagram, selected } = current()
     const scope = applyDirection()
+    refreshLayers(inspector.open)
     if (!sync.flags.restoring) {
       history.remember({ view: diagram.id, target: selected, direction: scope })
     }
@@ -257,6 +269,7 @@ export function createExplorer(
       // Like the view list, the inspector changes the map width.
       follower.sidebarToggled()
       inspector.set(!inspector.open, current())
+      refreshLayers(inspector.open)
     }
 
     tree.close.onclick = () => {
@@ -431,9 +444,9 @@ function placeDirection(view: View, direction: HTMLElement, selected: boolean) {
 }
 
 /** Only the open view's inspector is in the page, so the choice is applied to each view shown. */
-function createInspector(doc: Document, ui: Toolbar) {
+function createInspector(doc: Document, ui: Toolbar, initial: boolean) {
   const toggle = ui.inspectorToggle
-  let open = true
+  let open = initial
 
   function apply(view: View) {
     const panel = view.root.querySelector<HTMLElement>(":scope > [data-inspector]")

@@ -1,7 +1,8 @@
+import { schema } from "./schema.mjs"
 import { discover } from "./discover.mjs"
 import { dependencies } from "@relay/renderer"
 import { Problem, readProject, describe, findView, inspect } from "./project.mjs"
-import { render } from "./export.mjs"
+import { render, layers, presetNames } from "./export.mjs"
 import { statSync } from "node:fs"
 import { join } from "node:path"
 import { save } from "./files.mjs"
@@ -151,6 +152,8 @@ export function session(source, outputDir, workspace) {
       {
         name: { ...text, pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$" },
         format: { type: "string", enum: ["json", "svg", "html"] },
+        layer: { type: "string", enum: layers },
+        preset: { type: "string", enum: presetNames },
         theme: { type: "string", enum: ["manual", "mission-control"] },
         notes: { type: "boolean", description: "Print component descriptions below the SVG." },
         direction: {
@@ -161,7 +164,18 @@ export function session(source, outputDir, workspace) {
         ...fields(["view", "target"]),
         revision: guard,
       },
-      ({ name, format, view, theme, target, notes, direction, revision: expected }) => {
+      ({
+        name,
+        format,
+        view,
+        theme,
+        target,
+        notes,
+        direction,
+        layer,
+        preset,
+        revision: expected,
+      }) => {
         check(expected)
         if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(name)) {
           throw new Problem(
@@ -171,7 +185,10 @@ export function session(source, outputDir, workspace) {
           )
         }
 
-        if (format === "json" && (theme || view || target || direction || notes)) {
+        if (
+          format === "json" &&
+          (theme || view || target || direction || notes || layer || preset)
+        ) {
           throw new Problem("ARGUMENT", "JSON saves the complete project. Remove drawing options.")
         }
 
@@ -180,7 +197,7 @@ export function session(source, outputDir, workspace) {
         const { content, issues } =
           format === "json"
             ? { content: JSON.stringify(state.source, null, 2), issues: state.issues }
-            : render(state, format, { view, theme, target, direction, notes })
+            : render(state, format, { view, theme, target, direction, notes, layer, preset })
         try {
           save(join(outputDir, file), content)
         } catch (error) {
@@ -229,10 +246,11 @@ export function session(source, outputDir, workspace) {
   )
   for (const [name, { description, required, optional }] of Object.entries(actions)) {
     const properties = fields(["view", ...required, ...optional])
-    if (properties.direction) {
+    if (name === "layout") {
       properties.direction.enum = ["horizontal", "vertical"]
     }
 
+    configureFields(name, properties)
     if (properties.at) {
       properties.at = {
         description: "Fixed [column,row] with a zero origin.",
@@ -255,6 +273,7 @@ export function session(source, outputDir, workspace) {
         const view = findView(candidate.project, args.view)
         return {
           ...commit(candidate),
+          ...(name === "broadcast" && { connections: candidate.connections }),
           view: view.id,
           id: name === "connect" ? candidate.connection : name === "rename" ? args.name : args.id,
           ...(name === "add" && candidate.connection ? { connection: candidate.connection } : {}),
@@ -366,4 +385,27 @@ function isGridPosition(value) {
     value.length === 2 &&
     !value.some((coordinate) => !Number.isSafeInteger(coordinate) || coordinate < 0)
   )
+}
+
+function configureFields(name, properties) {
+  if (name === "broadcast") {
+    properties.targets = {
+      type: "array",
+      items: { type: "string", pattern: "\\S" },
+      minItems: 2,
+      uniqueItems: true,
+    }
+    properties.id.description =
+      "Delivery ID prefix. Each ID ends with a hyphen and its receiver ID."
+  }
+
+  if (name === "layout") {
+    return
+  }
+
+  for (const key of ["kind", "direction", "bundle", "annotation", "metric", "span"]) {
+    if (properties[key]) {
+      properties[key] = schema.definitions.edge.properties[key]
+    }
+  }
 }

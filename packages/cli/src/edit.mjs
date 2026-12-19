@@ -1,6 +1,23 @@
+import { broadcast } from "@relay/core"
 import { Problem, findView, readProject } from "./project.mjs"
 
+const connectionFields = ["kind", "direction", "annotation", "bundle"]
 export const actions = {
+  broadcast: {
+    description: "Publish one event to distinct receiving components. Choose a stable ID prefix.",
+    required: ["from", "event", "targets", "id"],
+    optional: [],
+  },
+  annotate: {
+    description: "Add or replace a short connection note.",
+    required: ["id", "annotation"],
+    optional: [],
+  },
+  bind: {
+    description: "Attach a recorded metric or span to a link for offline inspection.",
+    required: ["id"],
+    optional: ["metric", "span"],
+  },
   rename: {
     description: "Replace an ID in this view and keep its connections.",
     required: ["id", "name"],
@@ -31,12 +48,12 @@ export const actions = {
     description:
       "Change component fields or the label and endpoints of a link. The ID stays the same.",
     required: ["id"],
-    optional: ["label", "symbol", "zone", "description", "at", "from", "to"],
+    optional: ["label", "symbol", "zone", "description", "at", "from", "to", ...connectionFields],
   },
   connect: {
     description: "Connect components in flow order.",
     required: ["from", "to"],
-    optional: ["id", "label"],
+    optional: ["id", "label", ...connectionFields],
   },
   add: {
     description:
@@ -83,6 +100,11 @@ export function edit(source, action, args, resolved) {
     case "detail":
       addDetail(next, view, fields)
       break
+    case "broadcast":
+      addBroadcast(view, before, fields)
+      break
+    case "bind":
+    case "annotate":
     case "update":
       updateItem(view, before, fields)
       break
@@ -98,8 +120,14 @@ export function edit(source, action, args, resolved) {
 
   const result = readProject(next)
   const added = view.edges.length > before.edges.length
-  const connection = added ? findView(result.project, target).edges.at(-1).id : undefined
-  return { source: next, ...result, connection }
+  const connections = added
+    ? findView(result.project, target)
+        .edges.slice(before.edges.length)
+        .map((e) => e.id)
+    : []
+  const connection =
+    added && connections.length === 1 ? findView(result.project, target).edges.at(-1).id : undefined
+  return { source: next, ...result, connection, connections }
 }
 
 function validateEdit(action, args) {
@@ -222,9 +250,9 @@ function updateItem(view, before, fields) {
   const { id, ...changes } = fields
   const index = before.edges.findIndex((edge) => edge.id === id)
   if (index < 0) {
-    for (const key of ["from", "to"]) {
+    for (const key of ["from", "to", ...connectionFields, "metric", "span"]) {
       if (changes[key] !== undefined) {
-        throw new Problem("ARGUMENT", "Choose a connection ID to change endpoints.", key)
+        throw new Problem("ARGUMENT", "Choose a connection ID to change connection fields.", key)
       }
     }
 
@@ -233,13 +261,36 @@ function updateItem(view, before, fields) {
     for (const key of Object.keys(changes)) {
       if (key === "from" || key === "to") {
         requireNode(view, changes[key], key)
-      } else if (key !== "label") {
-        throw new Problem("ARGUMENT", "A link accepts only label, from and to.", key)
+      } else if (!["label", ...connectionFields, "metric", "span"].includes(key)) {
+        throw new Problem("ARGUMENT", "Choose a connection field.", key)
       }
     }
 
     Object.assign(view.edges[index], changes)
   }
+}
+
+function addBroadcast(view, before, { from, id, event, targets }) {
+  if (
+    !Array.isArray(targets) ||
+    targets.length < 2 ||
+    new Set(targets).size !== targets.length ||
+    targets.includes(from)
+  ) {
+    throw new Problem(
+      "ARGUMENT",
+      "Supply at least two distinct receivers other than the sender.",
+      "targets",
+    )
+  }
+
+  requireNode(view, from, "from")
+  for (const target of targets) {
+    requireNode(view, target, "targets")
+  }
+
+  preserveEdgeIds(view, before)
+  view.edges.push(...broadcast(from, { id, event, targets }))
 }
 
 function addNode(view, fields) {

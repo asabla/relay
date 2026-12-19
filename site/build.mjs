@@ -88,6 +88,7 @@ const modules = {
     "explorer-ui",
     "camera",
     "inspector",
+    "layers",
     "preference",
     "search",
     "tree",

@@ -1,6 +1,13 @@
 import type { Diagram, DiagramEdge, DiagramNode, GridPosition } from "./model.js"
 
-export type { Diagram, DiagramEdge, DiagramNode, GridPosition } from "./model.js"
+export type {
+  Diagram,
+  DiagramEdge,
+  DiagramNode,
+  GridPosition,
+  ConnectionMetric,
+  ConnectionSpan,
+} from "./model.js"
 
 export class DiagramError extends TypeError {
   readonly diagramId: string | undefined
@@ -136,6 +143,7 @@ export function parseDiagram(input: unknown): Diagram {
   const edges = entries<DiagramEdge>(input.edges, "edges", (edge, path) => {
     return Object.freeze({
       id: uniqueId(edge.id, `${path}.id`),
+      ...connectionFields(edge, path, id),
       from: endpoint(edge.from, `${path}.from`),
       to: endpoint(edge.to, `${path}.to`),
       ...(edge.label === undefined
@@ -146,7 +154,160 @@ export function parseDiagram(input: unknown): Diagram {
     })
   })
 
+  checkBundles(edges, id)
   return Object.freeze({ id, title, nodes, edges })
 }
 
 export { arrangeDiagram, type LayoutInput } from "./arrange.js"
+
+function checkedBundle(edge: Record<string, unknown>, path: string, id: string) {
+  const { kind, direction, bundle } = edge
+  if (
+    bundle !== undefined &&
+    (!isText(bundle) || direction === "both" || kind === "call" || edge.from === edge.to)
+  ) {
+    throw new DiagramError(
+      id,
+      path + ".bundle",
+      "expected a named group of one-way event deliveries between distinct components",
+    )
+  }
+
+  return bundle
+}
+
+function connectionFields(
+  edge: Record<string, unknown>,
+  path: string,
+  id: string,
+): Partial<DiagramEdge> {
+  const { kind, direction, annotation, metric, span } = edge
+  const bundle = checkedBundle(edge, path, id)
+  if (kind !== undefined && kind !== "event" && kind !== "call") {
+    throw new DiagramError(id, path + ".kind", "expected call or event")
+  }
+
+  if (direction !== undefined && direction !== "forward" && direction !== "both") {
+    throw new DiagramError(id, path + ".direction", "expected forward or both")
+  }
+
+  if (annotation !== undefined && !isText(annotation)) {
+    throw new DiagramError(id, path + ".annotation", "expected non-blank text")
+  }
+
+  return {
+    ...(kind && { kind }),
+    ...(direction && { direction }),
+    ...(annotation && { annotation }),
+    ...(bundle && { bundle }),
+    ...(metric !== undefined && { metric: readMetric(metric, id, path + ".metric") }),
+    ...(span !== undefined && { span: readSpan(span, id, path + ".span") }),
+  }
+}
+
+function readMetric(input: unknown, id: string, path: string) {
+  if (!isRecord(input) || !isText(input.label) || !isText(input.unit)) {
+    throw new DiagramError(id, path, "expected a metric label and unit")
+  }
+
+  const { values, warningAbove, window } = input
+  if (
+    !Array.isArray(values) ||
+    !values.length ||
+    values.length > 256 ||
+    !Array.from(values).every(Number.isFinite)
+  ) {
+    throw new DiagramError(id, path + ".values", "expected 1 to 256 finite samples")
+  }
+
+  if (
+    warningAbove !== undefined &&
+    (typeof warningAbove !== "number" || !Number.isFinite(warningAbove))
+  ) {
+    throw new DiagramError(id, path + ".warningAbove", "expected a finite threshold")
+  }
+
+  if (window !== undefined && !isText(window)) {
+    throw new DiagramError(id, path + ".window", "expected a time window")
+  }
+
+  return Object.freeze({
+    label: input.label,
+    unit: input.unit,
+    values: Object.freeze([...values] as number[]),
+    ...(warningAbove !== undefined && { warningAbove }),
+    ...(window && { window }),
+  })
+}
+
+function readSpan(input: unknown, id: string, path: string) {
+  if (
+    !isRecord(input) ||
+    !isText(input.traceId) ||
+    typeof input.durationMs !== "number" ||
+    !Number.isFinite(input.durationMs) ||
+    input.durationMs < 0
+  ) {
+    throw new DiagramError(id, path, "expected a trace ID and nonnegative duration in milliseconds")
+  }
+
+  const { traceId, durationMs, log } = input
+  if (log !== undefined && !isText(log)) {
+    throw new DiagramError(id, path + ".log", "expected non-blank text")
+  }
+
+  return Object.freeze({ traceId, durationMs, ...(log && { log }) })
+}
+
+function checkBundles(edges: readonly DiagramEdge[], id: string) {
+  const groups = new Map<string, { senders: Set<string>; receivers: Set<string> }>()
+  edges.forEach(({ from, to, bundle }, i) => {
+    if (!bundle) {
+      return
+    }
+
+    const group = groups.get(bundle) ?? { senders: new Set<string>(), receivers: new Set<string>() }
+    group.senders.add(from)
+    group.receivers.add(to)
+    if (group.senders.size > 1 && group.receivers.size > 1) {
+      throw new DiagramError(
+        id,
+        `edges[${i}].bundle`,
+        "deliveries must share a sender or a receiver",
+      )
+    }
+
+    groups.set(bundle, group)
+  })
+}
+
+/** Create a directed link. Validation takes place when the diagram is defined. */
+export function connect(
+  from: string,
+  to: string,
+  options: Omit<DiagramEdge, "from" | "to">,
+): DiagramEdge {
+  return { ...options, from, to }
+}
+
+/** Stable delivery IDs do not depend on the order of the subscribers. */
+export function broadcast(
+  from: string,
+  { event, targets, id = event }: { event: string; targets: readonly string[]; id?: string },
+): DiagramEdge[] {
+  if (
+    !isText(event) ||
+    !isText(id) ||
+    !Array.isArray(targets) ||
+    targets.length < 2 ||
+    new Set(targets).size !== targets.length ||
+    targets.includes(from) ||
+    !targets.every(isText)
+  ) {
+    throw new TypeError(
+      "Supply a named event and at least two distinct subscribers other than the sender",
+    )
+  }
+
+  return targets.map((to) => connect(from, to, { id: id + "-" + to, kind: "event", bundle: event }))
+}

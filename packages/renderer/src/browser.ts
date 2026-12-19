@@ -1,7 +1,7 @@
 import { measureLabelRoom } from "./camera.js"
 import { createExplorer, type ExplorerState } from "./explorer.js"
 import { defineDiagram, DiagramError, type Diagram } from "@relay/core"
-import { renderSvg, diagramCounts, type RenderOptions, type SvgOptions } from "./svg.js"
+import { renderSvg, diagramCounts, type Layer, type RenderOptions, type SvgOptions } from "./svg.js"
 import type { Binding, Sample, Source } from "./telemetry.js"
 import { themes, type Palette, type Theme } from "./themes.js"
 import { createView, type View } from "./view.js"
@@ -21,6 +21,8 @@ export interface MountOptions extends RenderOptions {
   readonly source?: Source
   /** Explore nested maps. Choose links to enable local URL fragments. */
   readonly explorer?: boolean | "links"
+  /** Open the selection panel when the explorer starts. */
+  readonly inspector?: boolean
   /** Add component selection and export to the diagram path. */
   readonly showNavigator?: boolean
   /**
@@ -54,6 +56,8 @@ export interface Display {
 }
 
 interface ViewState {
+  readonly layer: Layer
+  readonly traceId: string | undefined
   readonly selected: string | null
   readonly style: string
   readonly attributes: Readonly<Record<string, string | null>>
@@ -193,6 +197,8 @@ function captureView(view: View): ViewState {
 
   return {
     selected: view.selected,
+    layer: view.layer,
+    traceId: view.traceId,
     style: view.svg.style.cssText,
     attributes,
     left: view.viewport.scrollLeft,
@@ -201,6 +207,7 @@ function captureView(view: View): ViewState {
 }
 
 function restoreView(view: View, saved: ViewState) {
+  view.layer = saved.layer
   view.svg.style.cssText = saved.style
   for (const [name, value] of Object.entries(saved.attributes)) {
     if (value === null) {
@@ -262,11 +269,17 @@ function createDisplay(
         ...(options.glyphs ? { glyphs: options.glyphs } : {}),
         bindings,
         compact: !!options.explorer,
+        layer: options.layer ?? "map",
         hasDetail: (id) => linked.has(id),
         detailTitle: detailTitle(diagram),
         enter: open,
         ...(options.showNavigator && !options.explorer ? { saveTarget: download } : {}),
         onSelect: (id) => {
+          const changed = views.get(diagram.id)
+          if (changed) {
+            changed.traceId = undefined
+          }
+
           explorer?.update()
           onSelect?.(id, diagram.id)
         },
@@ -547,6 +560,8 @@ function createDisplay(
     exportSvg(options = {}) {
       return renderSvg(active.diagram, {
         ...(glyphs ? { glyphs } : {}),
+        layer: active.layer,
+        ...(active.traceId && !options.target ? { traceId: active.traceId } : {}),
         ...options,
         theme: options.theme ?? theme,
       })
@@ -633,6 +648,8 @@ function createDisplay(
         if (item.selected !== null && view.controls.has(item.selected)) {
           view.select(item.selected)
         }
+
+        view.traceId = item.traceId
       }
     }
 
@@ -668,6 +685,7 @@ function createDisplay(
       if (workspace) {
         explorer = createExplorer(display, views, input.id, palette, {
           links: options.explorer === "links",
+          inspector: !!options.inspector,
           download: options.showNavigator ? download : undefined,
           theme: toggleTheme ? { current: theme, toggle: toggleTheme } : undefined,
           // A restored address shows the view at once, without the drill animation or focus.

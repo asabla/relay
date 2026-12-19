@@ -5,6 +5,7 @@ export type Point = readonly [x: number, y: number]
 export interface Route {
   edge: DiagramEdge
   points: Point[]
+  joined?: boolean
 }
 
 // Reserve space for the symbol, its name and its identifier.
@@ -25,7 +26,6 @@ export function textWidth(text: string, size: number): number {
 
 export function layout(diagram: Diagram) {
   let halfWidth = 64
-  let labelWidth = 0
   let lastCol = 0
   let lastRow = 0
   const zoned = diagram.nodes.some((n) => n.zone)
@@ -46,12 +46,7 @@ export function layout(diagram: Diagram) {
       Math.ceil(textWidth(id, 12) / 2) + 6,
     )
   })
-  for (const { label } of diagram.edges) {
-    if (label) {
-      labelWidth = Math.max(labelWidth, textWidth(label, 12))
-    }
-  }
-
+  const labelWidth = gapForLabels(diagram)
   // Empty tracks between cells let connectors bypass intermediate nodes.
   const halfStep = halfWidth + Math.max(64, labelWidth + 26)
   const width = Math.max(
@@ -85,14 +80,14 @@ export function layout(diagram: Diagram) {
   const parallel = new Map<string, DiagramEdge[]>()
   const offsets = new Map<string, number>()
   for (const edge of diagram.edges) {
-    const pair = JSON.stringify([edge.from, edge.to].sort())
+    const pair = pairKey(edge)
     const siblings = parallel.get(pair) ?? []
     siblings.push(edge)
     parallel.set(pair, siblings)
   }
 
   for (const siblings of parallel.values()) {
-    const spacing = Math.min(24, 48 / siblings.length)
+    const spacing = siblings.length === 2 ? 40 : Math.min(24, 48 / siblings.length)
     siblings.forEach((edge, index) => {
       offsets.set(edge.id, (index - (siblings.length - 1) / 2) * spacing)
     })
@@ -125,9 +120,10 @@ export function layout(diagram: Diagram) {
     const offset = offsets.get(edge.id)!
     return { edge, points: route(a, b, halfStep, centers, offset, horizontal, vertical) }
   })
+  const bundles = joinDeliveries(routes, centers, halfStep, parallel)
   const bands = zoneBands(diagram, centers, halfStep, zoned)
 
-  return { width, height, centers, routes, halfWidth, bands }
+  return { width, height, centers, routes, halfWidth, bands, bundles }
 }
 
 function route(
@@ -230,4 +226,132 @@ function rowBlocked(centers: Map<string, Point>, x: number, toX: number, y: numb
   }
 
   return false
+}
+
+export function metricText(edge: DiagramEdge) {
+  const m = edge.metric
+  return m ? m.label + " " + m.values.at(-1) + " " + m.unit : ""
+}
+
+export function connectionWidth(edge: DiagramEdge) {
+  return Math.max(
+    textWidth(edge.label ?? "", 12),
+    textWidth(edge.annotation ?? "", 12),
+    textWidth(edge.bundle ?? "", 12),
+    edge.metric
+      ? textWidth(metricText(edge), 12) + (edge.metric.warningAbove === undefined ? 0 : 14)
+      : 0,
+    edge.span ? textWidth(edge.span.durationMs + " ms", 12) : 0,
+  )
+}
+
+export interface Bundle {
+  label: string
+  ids: string[]
+  start: Point
+  joint: Point
+  ends: Point[]
+  incoming: boolean
+}
+
+function joinDeliveries(
+  routes: Route[],
+  centers: Map<string, Point>,
+  halfStep: number,
+  parallel: Map<string, DiagramEdge[]>,
+) {
+  const groups = new Map<string, Route[]>()
+  for (const route of routes) {
+    const name = route.edge.bundle
+    if (!name) {
+      continue
+    }
+
+    const group = groups.get(name) ?? []
+    group.push(route)
+    groups.set(name, group)
+  }
+
+  const bundles: Bundle[] = []
+  for (const [name, group] of groups) {
+    // Merging two parallel deliveries onto one track would hide one of them.
+    if (group.some(({ edge }) => parallel.get(pairKey(edge))!.length > 1)) {
+      continue
+    }
+
+    const result = sharedTrack(name, group, centers, halfStep)
+    if (result) {
+      bundles.push(result)
+    }
+  }
+
+  return bundles
+}
+
+// Share a track only between adjacent columns. Otherwise preserve each routed path.
+function sharedTrack(
+  label: string,
+  group: Route[],
+  centers: Map<string, Point>,
+  halfStep: number,
+): Bundle | undefined {
+  if (group.length < 2) {
+    return
+  }
+
+  const first = group[0]!.edge
+  const incoming = group.every(({ edge }) => edge.to === first.to)
+  const hub = centers.get(incoming ? first.to : first.from)!
+  const targets = group.map(({ edge }) => centers.get(incoming ? edge.from : edge.to)!)
+  const x = targets[0]![0]
+  if (
+    Math.abs(x - hub[0]) !== 2 * halfStep ||
+    targets.some((t) => t[0] !== x) ||
+    new Set(targets).size !== group.length
+  ) {
+    return
+  }
+
+  const sign = Math.sign(x - hub[0])
+  const lane = hub[0] + sign * halfStep
+  const ends: Point[] = []
+  group.forEach((route, i) => {
+    const y = targets[i]![1]
+    const end: Point = [lane, y]
+    const socket: Point = [x - sign * side, y]
+    ends.push(end)
+    route.joined = true
+    route.points = incoming ? [socket, end] : [end, socket]
+  })
+  return {
+    label,
+    ids: group.map((r) => r.edge.id),
+    start: [hub[0] + sign * side, hub[1]],
+    joint: [lane, hub[1]],
+    ends,
+    incoming,
+  }
+}
+
+function gapForLabels(diagram: Diagram) {
+  let labelWidth = 0
+  const cellsById = new Map(diagram.nodes.map((n) => [n.id, n.at]))
+  for (const edge of diagram.edges) {
+    // Straight connections can use the full gap. A joined branch only gets half.
+    const [x, y] = cellsById.get(edge.from)!
+    const [u, v] = cellsById.get(edge.to)!
+    const straight =
+      (edge.annotation || edge.metric || edge.span) &&
+      !edge.bundle &&
+      y === v &&
+      Math.abs(x - u) === 1
+    const needed = connectionWidth(edge)
+    labelWidth = Math.max(labelWidth, straight ? Math.ceil(needed / 2) : needed)
+  }
+
+  return labelWidth
+}
+
+function pairKey(edge: DiagramEdge) {
+  return JSON.stringify([edge.from, edge.to].sort())
 }

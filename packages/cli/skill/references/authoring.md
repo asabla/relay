@@ -11,6 +11,23 @@ Start from an existing project if available. Use a single root diagram for one s
 - Default to horizontal flow. Set `layout.direction` to `vertical` on individual diagrams for narrow output. Omit `at` for automatic layout. Pin individual nodes with `at: [column, row]` using zero-based integers. Set `layout.mode` to `manual` to require all positions. Run `layout` to save a separate project with resolved positions.
 - Read `assets/relay.schema.json` for the exact structure. The validator also checks references, occupied cells and navigation.
 
+## Describe connections
+
+Use one `relay_connect` call with `direction: "both"` for a shared channel. Give independent requests, replies or protocols separate IDs if their measurements or meaning differ. Use `kind: "event"` for a one-way message. The [distribution project](../assets/distribution.relay.json) shows simulated values. Never copy those values into a real map.
+
+For a view with RLY, ARC and OPS, use the current revision for each request. The numbers below assume revision 1 at the start.
+
+| Tool | Arguments |
+| --- | --- |
+| `relay_broadcast` | `{"from":"RLY","targets":["ARC","OPS"],"id":"frame","event":"Frame ready","revision":1}` |
+| `relay_annotate` | `{"id":"frame-ARC","annotation":"Retain 30 d","revision":2}` |
+| `relay_bind` | `{"id":"frame-ARC","metric":{"label":"p95","unit":"ms","values":[12,18]},"revision":3}` |
+| `relay_export` | `{"name":"deliveries","format":"html","target":"frame-ARC","preset":"investigation","revision":4}` |
+
+Use the returned `connections` IDs to edit individual deliveries. For a shared line, place the subscribers in the same column next to the sender. Use the same `bundle` on links with a common receiver to show incoming deliveries. Relay keeps separate routes when a shared line would hide a parallel channel.
+
+Bind only verified measurements and spans. Use the same `span.traceId` for observed hops of the same request. Omit unknown hops. Remove private data before export. Offline HTML contains the supplied samples, IDs and logs even when the map hides them.
+
 ## Edit with tools
 
 Use the named tools if the harness has a Relay session. For an existing project, call `relay_describe` first. Use `relay_start` only in an empty session. For example, pass `{"id":"orders","title":"Orders","node":"API","symbol":"api","label":"Entry"}`. Use `relay_symbols` with a role as the query to find a built-in ID.

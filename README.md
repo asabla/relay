@@ -56,7 +56,7 @@ npm run relay -- render orders.relay.json -o architecture.html
 npm run relay -- render orders.relay.json -o architecture.svg --theme manual
 ```
 
-1. Open `architecture.html` in a browser. Click the **Order service** symbol once. The inspector lists the incoming call from **Gateway** and the outgoing connections to **Orders DB** and **Kafka**.
+1. Open `architecture.html` in a browser. Click **Order service**, then choose **Inspect**. The inspector lists the incoming call from **Gateway** and the outgoing connections to **Orders DB** and **Kafka**.
 2. Choose **Explore inside** in the inspector. Follow the order from **Validator** to **Transaction**. The round arrow on **Order service** is a shortcut to this same diagram.
 3. Choose **Checkout platform** above the map to return to the overview.
 4. Select **Orders DB**. In the inspector, set **Highlight** to **Upstream**.
@@ -67,6 +67,7 @@ Use `architecture.svg` for a static overview on a light background. Keep `orders
 
 ## Guides
 
+- [Show two-way traffic, event deliveries and latency on a connection](docs/relationships.md).
 - [Build a diagram in TypeScript](docs/typescript.md) or [embed an interactive map](docs/exploration.md#embed-the-explorer).
 - [Run the CLI in another repository](packages/cli/README.md#run-in-another-repository) or [edit a diagram](packages/cli/README.md#edit-a-diagram).
 - [Map an existing system from npm manifests, Compose JSON, or traces](packages/cli/README.md#discover-a-system).

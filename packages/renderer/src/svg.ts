@@ -2,15 +2,18 @@ import { xml } from "./xml.js"
 import { glyph, type Glyph } from "./panel.js"
 import { sheetIndex } from "./sheet.js"
 import { dependencies, neighborhood, type DependencyDirection } from "./focus.js"
-import { defineDiagram, type Diagram, type DiagramNode } from "@relay/core"
-import { layout, textWidth, type Point, type Route } from "./layout.js"
+import { defineDiagram, type Diagram, type DiagramNode, type DiagramEdge } from "@relay/core"
+import { metricText, type Bundle, layout, textWidth, type Point, type Route } from "./layout.js"
 import { placeLabels } from "./labels.js"
 import { drawSymbol, isSymbolName, symbols, type SymbolName } from "./symbols.js"
 import { themes, type Palette, type Theme } from "./themes.js"
 
 export type { Theme } from "./themes.js"
 
+export type Layer = "map" | "notes" | "metrics"
+
 export interface RenderOptions {
+  readonly layer?: Layer
   readonly theme?: Theme
   /** Named drawings in the centred 120 by 96 symbol frame. */
   readonly glyphs?: Readonly<Record<string, Glyph>>
@@ -19,6 +22,8 @@ export interface RenderOptions {
 export interface SvgOptions extends RenderOptions {
   /** Emphasize one component or connection and its direct relationships. */
   readonly target?: string
+  /** Highlight only the recorded hops of this trace. */
+  readonly traceId?: string
   /** Follow the target’s upstream or downstream connections through the current view. */
   readonly direction?: DependencyDirection
   /** Print descriptions in a keyed technical notes block. */
@@ -70,18 +75,30 @@ function nodeMarkup(
   </g>`
 }
 
-function edgeMarkup({ edge, points }: Route, color: Palette, marked = false): string {
-  const ink = marked ? color.accent : color.trace
+function edgeMarkup(
+  { edge, points, joined }: Route,
+  color: Palette,
+  marked = false,
+  warning = false,
+): string {
+  const ink = warning ? color.warning : marked ? color.accent : color.trace
   const [x, y] = points[0]!
   const [endX, endY] = points.at(-1)!
   const [prevX, prevY] = points.at(-2)!
   const angle = endY === prevY ? (endX > prevX ? 0 : 180) : endY > prevY ? 90 : -90
-  const path = "M" + points.map((p) => p.join(" ")).join(" L")
+  const path = roundedPath(points)
+  const dash = edge.kind === "event" || edge.bundle ? ' stroke-dasharray="7 5"' : ""
+  const start =
+    edge.direction === "both"
+      ? reverseArrow(points)
+      : joined
+        ? ""
+        : `<rect x="${x - 2.5}" y="${y - 2.5}" width="5" height="5" fill="${color.background}" stroke="${ink}" stroke-width="1.5"/>`
   return `<g data-edge="${xml(edge.id)}" fill="${ink}">
-    <title>${xml(edge.from)} → ${xml(edge.to)}${edge.label ? " · " + xml(edge.label) : ""}</title>
+    <title>${xml(edge.from)} ${arrow(edge)} ${xml(edge.to)}${edge.label ? " · " + xml(edge.label) : ""}</title>
     <path d="${path}" fill="none" stroke="${color.background}" stroke-width="7"/>
-    <path d="${path}" fill="none" stroke="${ink}" stroke-width="${marked ? 3 : 1.75}" stroke-linejoin="round"/>
-    <rect x="${x - 2.5}" y="${y - 2.5}" width="5" height="5" fill="${color.background}" stroke="${ink}" stroke-width="1.5"/>
+    <path d="${path}" fill="none" stroke="${ink}" stroke-width="${marked ? 3 : 1.75}" stroke-linejoin="round"${dash}/>
+    ${start}
     <path d="M0 0L-9 -4.5V4.5Z" transform="translate(${endX} ${endY}) rotate(${angle})"/>
   </g>`
 }
@@ -154,25 +171,41 @@ function titleBlock(diagram: Diagram, width: number, color: Palette) {
   <text x="${keyX + (idWidth - 12) / 2}" y="33" fill="${color.background}" font-family="monospace" font-weight="bold" font-size="13" text-anchor="middle">${id}</text>`
 }
 
-// Reserve space for live edge readings before placing any components.
-export function draw(
+function focusTarget(
   diagram: Diagram,
-  { theme = "mission-control", target, glyphs, notes = false, direction }: SvgOptions,
-  live?: ReadonlySet<string>,
-): string {
+  target: SvgOptions["target"],
+  direction: SvgOptions["direction"],
+) {
   if (direction !== undefined && target === undefined) {
     throw new RangeError("A dependency direction requires a target")
   }
 
-  const focused =
-    target === undefined
-      ? undefined
-      : direction === undefined
-        ? neighborhood(diagram, target)
-        : dependencies(diagram, target, direction)
+  return target === undefined
+    ? undefined
+    : direction === undefined
+      ? neighborhood(diagram, target)
+      : dependencies(diagram, target, direction)
+}
+
+// Reserve space for live edge readings before placing any components.
+export function draw(
+  diagram: Diagram,
+  {
+    theme = "mission-control",
+    target,
+    glyphs,
+    notes = false,
+    direction,
+    layer = "map",
+    traceId,
+  }: SvgOptions,
+  live?: ReadonlySet<string>,
+): string {
+  const focused = focusTarget(diagram, target, direction)
   const marked = new Set(focused ? [...focused.nodes, ...focused.edges].map((item) => item.id) : [])
   const color = palette(theme)
-  const { width, height, centers, routes, halfWidth, bands } = layout(diagram)
+  const trace = traceId === undefined ? undefined : traceTargets(diagram, traceId)
+  const { width, height, centers, routes, halfWidth, bands, bundles } = layout(diagram)
   const labels = placeLabels(routes, centers, halfWidth, width, height, live, undefined, bands)
   // Paint emphasized connections last so that they stay visible at crossings.
   if (focused) {
@@ -197,7 +230,10 @@ export function draw(
       ? []
       : ["Highlighted " + target + (direction ? " · " + direction : "")]),
     ...diagram.nodes.map((n) => `${n.id}: ${n.label}${n.description ? " — " + n.description : ""}`),
-    ...diagram.edges.map((e) => `${e.from} → ${e.to}${e.label ? " (" + e.label + ")" : ""}`),
+    ...diagram.edges.map(
+      (e) =>
+        `${e.from} ${arrow(e)} ${e.to}${e.label ? " (" + e.label + ")" : ""}${e.bundle ? " · " + e.bundle : ""}${e.kind ? " · " + e.kind : ""}`,
+    ),
   ].join(". ")
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${sheetHeight - offset}" viewBox="0 ${offset} ${width} ${sheetHeight - offset}" role="img" aria-label="${title}" data-diagram="${id}" font-family="Arial, sans-serif" fill="${color.text}">
   <title>${title}</title>
@@ -214,10 +250,129 @@ export function draw(
     )
     .join("")}
   <g text-anchor="middle">
-    ${routes.map((r) => edgeMarkup(r, color, marked.has(r.edge.id))).join("\n    ")}
-    ${diagram.nodes.map((n) => nodeMarkup(n, centers.get(n.id)!, color, marked.has(n.id), n.id === target, glyphs && Object.hasOwn(glyphs, n.symbol) ? glyph(glyphs[n.symbol]!, theme) : undefined)).join("\n    ")}
-    ${labels.map(({ x, y, text, id }) => `<text${live ? ` data-edge-label="${xml(id)}"` : ""} x="${x}" y="${y}" font-size="12" font-family="monospace" fill="${color.muted}" stroke="${color.background}" stroke-width="5" paint-order="stroke">${xml(text)}</text>`).join("\n    ")}
+    ${routes.map((r) => edgeMarkup(r, color, (trace ?? marked).has(r.edge.id), !live && !trace && layer === "metrics" && aboveLimit(r.edge))).join("\n    ")}
+    ${bundles.map((b) => bundleMarkup(b, color, trace ?? marked)).join("")}
+    ${diagram.nodes.map((n) => nodeMarkup(n, centers.get(n.id)!, color, (trace ?? marked).has(n.id), n.id === target, glyphs && Object.hasOwn(glyphs, n.symbol) ? glyph(glyphs[n.symbol]!, theme) : undefined)).join("\n    ")}
+    ${labels.map((label) => labelMarkup(label, color, layer, live, trace)).join("")}
   </g>
   ${markup}
 </svg>`
+}
+
+export function arrow(edge: DiagramEdge) {
+  return edge.direction === "both" ? "↔" : "→"
+}
+
+function reverseArrow(points: Point[]) {
+  const [x, y] = points[0]!
+  const [u, v] = points[1]!
+  const angle = y === v ? (x > u ? 0 : 180) : y > v ? 90 : -90
+  return `<path d="M0 0L-9 -4.5V4.5Z" transform="translate(${x} ${y}) rotate(${angle})"/>`
+}
+
+function roundedPath(points: Point[]) {
+  if (points.length === 2) {
+    return "M" + points.map((p) => p.join(" ")).join(" L")
+  }
+
+  let path = "M" + points[0]!.join(" ")
+  for (let i = 1; i < points.length - 1; i++) {
+    const [x, y] = points[i]!,
+      [a, b] = points[i - 1]!,
+      [c, d] = points[i + 1]!
+    const r = Math.min(
+      10,
+      (Math.abs(x - a) + Math.abs(y - b)) / 2,
+      (Math.abs(x - c) + Math.abs(y - d)) / 2,
+    )
+    path += ` L${x + Math.sign(a - x) * r} ${y + Math.sign(b - y) * r} Q${x} ${y} ${x + Math.sign(c - x) * r} ${y + Math.sign(d - y) * r}`
+  }
+
+  return path + " L" + points.at(-1)!.join(" ")
+}
+
+function bundleMarkup(bundle: Bundle, c: Palette, marked: Set<string>) {
+  const { label, start, joint, ends, incoming, ids } = bundle
+  const [x, y] = joint
+  const positions = ends.map((p) => p[1]).concat(y)
+  const emphasized = ids.some((id) => marked.has(id))
+  const ink = emphasized ? c.accent : c.trace
+  const branches = ends.map((end, i) => {
+    const id = ids[i]!
+    return `<path data-delivery="${xml(id)}" d="M${x} ${y}V${end[1]}" stroke="${marked.has(id) ? c.accent : c.trace}" stroke-width="3" stroke-dasharray="7 5" visibility="${marked.has(id) ? "visible" : "hidden"}"/>`
+  })
+  return `<g data-bundle="${xml(label)}" fill="${ink}">
+ <path d="M${start.join(" ")}H${x}" stroke="${ink}" stroke-width="2.2" stroke-dasharray="7 5" fill="none"/>
+ <path d="M${x} ${Math.min(...positions)}V${Math.max(...positions)}" stroke="${c.trace}" stroke-width="2.2" stroke-dasharray="7 5" fill="none"/>
+ ${branches.join("")}
+ ${incoming ? reverseArrow([start, joint]) : ""}
+ <circle cx="${x}" cy="${y}" r="5" stroke="${c.background}" stroke-width="1.5"/>
+ <text x="${(x + start[0]) / 2}" y="${y - 13}" font-size="13" fill="${c.text}" font-weight="bold" stroke="${c.background}" stroke-width="4" paint-order="stroke">${xml(label)}</text></g>`
+}
+
+export function traceTargets(diagram: Diagram, traceId: string) {
+  const ids = new Set<string>()
+  for (const edge of diagram.edges) {
+    if (edge.span?.traceId === traceId) {
+      ids.add(edge.id)
+      ids.add(edge.from)
+      ids.add(edge.to)
+    }
+  }
+
+  if (!ids.size) {
+    throw new RangeError("Unknown trace in this view")
+  }
+
+  return ids
+}
+
+export function aboveLimit(edge: DiagramEdge) {
+  const metric = edge.metric
+  return metric?.warningAbove !== undefined && metric.values.at(-1)! > metric.warningAbove
+}
+
+export function layerText(edge: DiagramEdge, layer: Layer, traceId?: string) {
+  if (traceId !== undefined) {
+    return edge.span?.traceId === traceId ? edge.span.durationMs + " ms" : ""
+  }
+
+  if (layer === "notes") {
+    return edge.annotation ?? ""
+  }
+
+  if (layer !== "metrics") {
+    return ""
+  }
+
+  const metric = metricText(edge)
+  if (metric) {
+    return (aboveLimit(edge) ? "! " : "") + metric
+  }
+
+  return edge.span ? edge.span.durationMs + " ms" : ""
+}
+
+function labelMarkup(
+  { edge, x, y, text, id }: ReturnType<typeof placeLabels>[number],
+  c: Palette,
+  layer: Layer,
+  live?: ReadonlySet<string>,
+  trace?: Set<string>,
+) {
+  const secondary = layerText(
+    edge,
+    layer,
+    trace ? (trace.has(id) ? edge.span?.traceId : "") : undefined,
+  )
+  if (!live && !text && !secondary) {
+    return ""
+  }
+
+  const extra = live ? ' data-edge-label="' + xml(id) + '"' : ""
+  const ink = !trace && layer === "metrics" && aboveLimit(edge) ? c.warning : c.muted
+  const note = secondary
+    ? `<tspan x="${x}" dy="${text ? 18 : 0}" fill="${ink}" font-family="monospace" font-size="12">${xml(secondary)}</tspan>`
+    : ""
+  return `<text${extra} x="${x}" y="${y}" font-size="13" font-weight="bold" fill="${c.text}" stroke="${c.background}" stroke-width="5" paint-order="stroke">${xml(text)}${live?.has(id) ? "" : note}</text>`
 }

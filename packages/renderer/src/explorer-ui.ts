@@ -47,7 +47,7 @@ export function createToolbar(doc: Document) {
   bar.dataset.toolbar = ""
   bar.innerHTML = `<style>${workspaceStyle}</style>
   <button type="button" data-views-toggle aria-expanded="false" aria-controls="${id}-views" title="Show the view list" hidden>${icons.views}<span data-label>Views</span></button>
-  <button type="button" data-inspector-toggle aria-expanded="true" aria-label="Inspector" title="Hide the inspector">${icons.inspector}<span data-label>Inspector</span></button>
+  <button type="button" data-inspector-toggle aria-expanded="false" aria-label="Inspector" title="Show the inspector">${icons.inspector}<span data-label>Inspector</span></button>
   <div data-search>
     <span data-field><input type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-results" placeholder="Search" aria-label="Search all views" title="Search all views (/)" autocomplete="off" spellcheck="false"></span>
     <div role="listbox" id="${id}-results" aria-label="Search results" data-results hidden></div>
