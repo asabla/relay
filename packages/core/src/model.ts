@@ -13,6 +13,10 @@ export interface DiagramNode {
   readonly detail?: string
 }
 
+export type Port = "left" | "right" | "top" | "bottom"
+export type ConnectionKind = "call" | "event" | "stream" | "replication" | "optional" | "fallback"
+export type Waypoint = "encrypt" | "authenticate" | "compress" | "transform" | "retry" | "decision"
+
 export interface DiagramEdge {
   readonly id: string
   readonly from: string
@@ -20,7 +24,12 @@ export interface DiagramEdge {
   readonly label?: string
   /** One shared channel uses "both". Give independent flows separate IDs. */
   readonly direction?: "forward" | "both"
-  readonly kind?: "call" | "event"
+  readonly kind?: ConnectionKind
+  /** Anchor an endpoint to one side of the component. Omit to use automatic routing. */
+  readonly fromPort?: Port
+  readonly toPort?: Port
+  /** A processing step on this connection, independent of the visible caption layer. */
+  readonly waypoint?: Waypoint
   readonly annotation?: string
   /** Optional marker for a connection note. Never inferred from the protocol. */
   readonly marker?: "lock" | "clock" | "refresh" | "limit"

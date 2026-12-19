@@ -57,6 +57,56 @@ npm run relay -- edit noted.relay.json bind --id frame-ARC --metric '{"label":"p
 
 A connection can store one span with a trace ID, a duration in milliseconds and an optional log message. Relay highlights the connections in the current view that share the ID. See [OpenTelemetry playback](exploration.md#explore-a-recorded-request) for full recordings.
 
+## Route a signal through a station
+
+The routing example shows a data stream, a compressed archive write and a separate alert. The archive write crosses the alert line. The small arc means the lines do not connect. A filled dot marks a shared event junction.
+
+```sh
+npm run relay -- init --template routing -o station.relay.json
+npm run relay -- render station.relay.json --preset documentation -o station.html
+npm run relay -- review station.relay.json --profile manual --width 960
+npm run relay -- render station.relay.json --profile manual --width 960 -o station.svg
+```
+
+Open `station.html` and select the lock on **Frames**. Choose **Inspect**. The step belongs to the connection from the ground station to the decoder. Switch between **Map** and **Notes**. The step stays on the line when the annotation disappears.
+
+| Connection kind | Line | Example |
+| --- | --- | --- |
+| `call` | Solid | Submit a frame |
+| `event` | Dashed | Report a loss of signal |
+| `stream` | Double | Send a continuous downlink |
+| `replication` | Double with breaks | Copy frames to the mirror site |
+| `optional` | Dotted | Enable a test feed |
+| `fallback` | Long and short dashes | Replay buffered frames after a timeout |
+
+Use `direction: "both"` for traffic in both directions. Use `bundle` only for events. The line pattern describes the relationship. It does not activate a retry or a failover.
+
+To anchor a wire, set `fromPort` or `toPort` to `top`, `right`, `bottom` or `left`. Relay chooses the other side automatically. A fixed port keeps that delivery separate from a shared event trunk. A loop needs two different sides.
+
+```ts
+import { connect } from "@relay/core"
+
+const archiveWrite = connect("DEC", "DB", {
+  id: "DEC-DB",
+  label: "Store",
+  kind: "call",
+  fromPort: "bottom",
+  toPort: "top",
+  waypoint: "compress",
+  annotation: "Lossless",
+})
+```
+
+Set one `waypoint` per connection. Choose `encrypt`, `authenticate`, `compress`, `transform`, `retry` or `decision`. Use a separate component for a process with its own inputs, outputs or telemetry.
+
+To change a step, edit its connection.
+
+```sh
+npm run relay -- edit station.relay.json update --id DEC-DB --fromPort bottom --toPort top --waypoint transform --annotation "Convert format" -o converted.relay.json
+```
+
+`inspect` reports interior crossings. The print review counts the ones with room for an arc in `lineJumps` and flags unresolved crossings in `issues`. A `WAYPOINT_COLLISION` means the drawing has no clear segment for the step. Change a port or increase the distance between components and check the result again.
+
 ## Choose an output
 
 | Preset | Initial layer | Appearance | Inspector in HTML |

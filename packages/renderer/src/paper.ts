@@ -1,3 +1,4 @@
+import { keys, sample } from "./connections.js"
 import type { Diagram, DiagramEdge } from "@relay/core"
 import { textWidth } from "./layout.js"
 import type { Palette } from "./themes.js"
@@ -27,8 +28,16 @@ export function printPlan(naturalWidth: number, options: PublicationOptions) {
 
   const scale = width / naturalWidth
   // Stop growing text before a single line can consume a whole icon row.
-  const size = optimize ? Math.min(24, Math.max(15, Math.ceil(14 / scale))) : 15
-  return { profile, width, scale, size, optimize, collisions: new Set<string>() }
+  const size = optimize ? Math.min(26, Math.max(15, Math.ceil(14 / scale))) : 15
+  return {
+    profile,
+    width,
+    scale,
+    size,
+    optimize,
+    collisions: new Set<string>(),
+    crossings: { bridged: 0, conflicts: new Map<string, string[]>() },
+  }
 }
 
 export type PrintPlan = ReturnType<typeof printPlan>
@@ -113,11 +122,12 @@ export function noteMarker(
   return `<path data-note-marker="${xml(edge.id)}" transform="translate(${left} ${y - size * 0.95}) scale(${size / 20})" d="${markers[edge.marker]}" fill="none" stroke="${color.muted}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
 }
 
-export function legend(width: number, y: number, c: Palette) {
-  if (width < 720) {
+export function legend(diagram: Diagram, width: number, y: number, c: Palette) {
+  const entries = keys(diagram)
+  const stride = Math.min(210, Math.floor((width - 48) / entries.length))
+  if (stride < 176) {
     return ""
   }
 
-  const keys = ["One-way", "Two-way", "Event delivery"]
-  return `<g transform="translate(0 ${y})" font-family="Inter,Arial,sans-serif" font-size="16" fill="${c.muted}"><path d="M0 0H${width}" stroke="${c.grid}"/>${keys.map((label, i) => `<g transform="translate(${30 + i * 205} 34)"><path d="M0 0H52" stroke="${c.trace}" stroke-width="2.5" ${i === 2 ? 'stroke-dasharray="7 5"' : ""}/><path d="M54 0l-10-5v10Z${i === 1 ? "M0 0l10-5v10Z" : ""}" fill="${c.trace}"/><text x="68" y="6">${label}</text></g>`).join("")}</g>`
+  return `<g transform="translate(0 ${y})" font-family="Inter,Arial,sans-serif" font-size="16" fill="${c.muted}"><path d="M0 0H${width}" stroke="${c.grid}"/>${entries.map(({ kind, label }, i) => `<g transform="translate(${30 + i * stride} 33)">${sample(kind, c.trace, c.background)}<text x="68" y="6">${label}</text></g>`).join("")}</g>`
 }

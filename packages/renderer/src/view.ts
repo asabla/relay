@@ -675,6 +675,10 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       wrapLabel(edge, group, label)
     }
 
+    if (edge.kind === "stream" || edge.kind === "replication") {
+      group.dataset.twin = ""
+    }
+
     if (options.compact) {
       group.dataset.flow = connectionKind(diagram, edge)
     }
@@ -691,7 +695,9 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
       group,
       edge.id,
       `${edge.from} ${arrow(edge)} ${edge.to}`,
-      [edge.label, edge.bundle, edge.annotation, edge.id].filter(Boolean).join(" · "),
+      [edge.label, edge.bundle, edge.annotation, edge.kind, edge.waypoint, edge.id]
+        .filter(Boolean)
+        .join(" · "),
       slot,
     )
   })

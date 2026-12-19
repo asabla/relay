@@ -13,6 +13,9 @@ import { readSource, outputFormat, protectSource, save } from "./files.mjs"
 const json = (value) => JSON.stringify(value, null, 2)
 const options = {
   kind: { type: "string" },
+  fromPort: { type: "string" },
+  toPort: { type: "string" },
+  waypoint: { type: "string" },
   bundle: { type: "string" },
   annotation: { type: "string" },
   marker: { type: "string" },
@@ -287,7 +290,9 @@ function reportIssues(project, issues, command, values) {
       const hint =
         code === "LABEL_COLLISION"
           ? "Shorten the label or move a node."
-          : "Reorder siblings or pin a node to another cell."
+          : code === "WAYPOINT_COLLISION"
+            ? "Leave more space for the inline step or change the connection ports."
+            : "Reorder siblings or pin a node to another cell."
       return `${diagram} / ${edges.join(", ")}  ${code}  ${hint}`
     }),
   ].join("\n")

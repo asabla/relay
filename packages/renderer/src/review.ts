@@ -14,9 +14,9 @@ function save(doc: Document, filename: string, contents: string, type: string) {
 
 // Compare real text boxes in the preview as a second check after route placement.
 function overlaps(svg: SVGSVGElement) {
-  const boxes = Array.from(svg.querySelectorAll("text"), (t) => t.getBoundingClientRect()).sort(
-    (a, b) => a.left - b.left,
-  )
+  const boxes = Array.from(svg.querySelectorAll("text,[data-waypoint]"), (t) =>
+    t.getBoundingClientRect(),
+  ).sort((a, b) => a.left - b.left)
   let count = 0
   for (const [i, a] of boxes.entries()) {
     for (let j = i + 1; j < boxes.length; j++) {
@@ -68,7 +68,18 @@ function checks(panel: HTMLElement, review: Report, collisions: number) {
 }
 
 function advice(review: Report, count: number) {
-  if (count || review.issues.length) {
+  if (review.issues.length) {
+    const issue = review.issues[0]!
+    const reason =
+      issue.code === "WAYPOINT_COLLISION"
+        ? "No room for the inline step"
+        : issue.code === "EDGE_CROSSING"
+          ? "No room for a line jump"
+          : "Crowded label"
+    return reason + " on " + issue.edges.join(" and ") + ". Move a component or change the route."
+  }
+
+  if (count) {
     return "Check the routes and labels. Try a wider output or move the affected components."
   }
 

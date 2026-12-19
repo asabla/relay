@@ -131,34 +131,36 @@ export const signals = {
     lamp(20, 48, 4) +
     lamp(60, 48, 4) +
     lamp(100, 48, 4),
-  metrics: ({ line, detail, box, trace, node }) =>
-    line("M14 13V80H107") +
-    detail("M23 46H101M23 23H101") +
-    box(26, 58, 13, 16, "side", 1) +
-    box(46, 43, 13, 31, "top", 1) +
-    box(66, 49, 13, 25, "side", 1) +
-    box(86, 31, 13, 43, "top", 1) +
-    trace("M30 44L51 25L71 32L94 12", 3.5) +
-    node(30, 44, 5) +
-    node(51, 25, 5) +
-    node(71, 32, 5) +
-    node(94, 12, 5),
-  logs: ({ side, board, top, detail, lamp, trace, line }) =>
-    side("M26 12H97V76L91 82H26Z") +
-    board("M17 19H88V86H17Z") +
-    top("M17 19H88L97 12H26Z") +
-    detail("M23 39H82M23 56H82M23 73H82") +
-    lamp(29, 30, 3.5) +
-    lamp(29, 47, 3.5) +
-    lamp(29, 64, 3.5) +
-    trace("M40 30H76M40 47H59M40 64H70") +
-    line("M24 80H40M46 80H56"),
-  traces: ({ box, line, trace, detail }) =>
-    box(14, 12, 92, 14, "top", 2) +
-    line("M20 26V67H34M20 40H34M43 47V57H57") +
-    box(34, 33, 49, 14, "side", 2) +
-    box(57, 51, 24, 11, "top", 2) +
-    box(34, 68, 64, 14, "side", 2) +
-    trace("M21 19H99M41 40H75M41 75H60", 4) +
-    detail("M90 33V59M98 33V59"),
+  metrics: ({ line, detail, box, trace, indicator, disc }) =>
+    line("M14 12V81H106M10 24H14M10 49H14M10 73H14") +
+    detail("M20 24H105M20 49H105") +
+    box(24, 56, 13, 19, "side", 1) +
+    box(45, 40, 13, 35, "side", 1) +
+    box(66, 51, 13, 24, "side", 1) +
+    box(87, 34, 13, 41, "side", 1) +
+    trace("M30 43L51 25L72 36L94 13", 3.5) +
+    disc(30, 43, 4) +
+    disc(51, 25, 4) +
+    disc(72, 36, 4) +
+    disc(94, 13, 6) +
+    indicator(94, 13, 3.8),
+  logs: ({ side, board, top, detail, lamp, trace, line, indicator }) =>
+    side("M27 10H99V76L89 85H18V19Z") +
+    board("M18 19H89V85H18Z") +
+    top("M18 19H89L99 10H28Z") +
+    line("M18 32H89") +
+    lamp(26, 26, 2) +
+    lamp(33, 26, 2) +
+    detail("M50 26H81M39 36V79") +
+    trace("M26 42H32M26 54H32M26 78H32M45 42H77M45 54H61M45 66H79M45 78H69", 3) +
+    indicator(29, 66, 4),
+  traces: ({ box, line, trace, detail, indicator }) =>
+    detail("M15 13H106M15 9V17M38 9V17M61 9V17M84 9V17M106 9V17M106 23V82") +
+    line("M19 34V77H36M19 46H36M43 52V62H60") +
+    box(14, 22, 92, 12, "top", 2) +
+    box(35, 40, 48, 12, "side", 2) +
+    box(60, 56, 29, 12, "top", 2) +
+    box(35, 72, 61, 12, "side", 2) +
+    trace("M20 28H99M41 46H67M41 78H80", 3) +
+    indicator(68, 62, 3),
 } satisfies Drawings

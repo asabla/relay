@@ -7,6 +7,9 @@ export type {
   GridPosition,
   ConnectionMetric,
   ConnectionSpan,
+  ConnectionKind,
+  Port,
+  Waypoint,
 } from "./model.js"
 
 export class DiagramError extends TypeError {
@@ -164,7 +167,10 @@ function checkedBundle(edge: Record<string, unknown>, path: string, id: string) 
   const { kind, direction, bundle } = edge
   if (
     bundle !== undefined &&
-    (!isText(bundle) || direction === "both" || kind === "call" || edge.from === edge.to)
+    (!isText(bundle) ||
+      direction === "both" ||
+      (kind !== undefined && kind !== "event") ||
+      edge.from === edge.to)
   ) {
     throw new DiagramError(
       id,
@@ -197,16 +203,54 @@ function checkedMarker(
   return { marker }
 }
 
+export const connectionKinds = [
+  "call",
+  "event",
+  "stream",
+  "replication",
+  "optional",
+  "fallback",
+] as const
+export const ports = ["left", "right", "top", "bottom"] as const
+export const waypoints = [
+  "encrypt",
+  "authenticate",
+  "compress",
+  "transform",
+  "retry",
+  "decision",
+] as const
+
+function routingFields(edge: Record<string, unknown>, path: string, id: string) {
+  const result: Record<string, string> = {}
+  const choices = { kind: connectionKinds, fromPort: ports, toPort: ports, waypoint: waypoints }
+  for (const [key, allowed] of Object.entries(choices)) {
+    const value = edge[key]
+    if (value === undefined) {
+      continue
+    }
+
+    if (!isText(value) || !allowed.some((option) => option === value)) {
+      throw new DiagramError(id, path + "." + key, "expected one of " + allowed.join(", "))
+    }
+
+    result[key] = value
+  }
+
+  if (edge.from === edge.to && result.fromPort && result.fromPort === result.toPort) {
+    throw new DiagramError(id, path + ".toPort", "a loop needs two different ports")
+  }
+
+  return result
+}
+
 function connectionFields(
   edge: Record<string, unknown>,
   path: string,
   id: string,
 ): Partial<DiagramEdge> {
-  const { kind, direction, annotation, metric, span } = edge
+  const { direction, annotation, metric, span } = edge
   const bundle = checkedBundle(edge, path, id)
-  if (kind !== undefined && kind !== "event" && kind !== "call") {
-    throw new DiagramError(id, path + ".kind", "expected call or event")
-  }
 
   if (direction !== undefined && direction !== "forward" && direction !== "both") {
     throw new DiagramError(id, path + ".direction", "expected forward or both")
@@ -217,7 +261,7 @@ function connectionFields(
   }
 
   return {
-    ...(kind && { kind }),
+    ...routingFields(edge, path, id),
     ...(direction && { direction }),
     ...(annotation && { annotation }),
     ...checkedMarker(edge, path, id),

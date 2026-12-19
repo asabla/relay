@@ -67,14 +67,29 @@ export const mission = {
     lamp(50, 23, 2) +
     lamp(22, 51, 2) +
     lamp(81, 45, 2),
-  array: ({ base, line, side, oval, trace }) =>
-    base() +
-    line("M28 35V57M60 23V69M92 35V57M21 57H35M52 69H68M85 57H99") +
-    side("M10 23Q28 54 46 23ZM42 11Q60 42 78 11ZM74 23Q92 54 110 23Z") +
-    oval(28, 23, 18, 5) +
-    oval(60, 11, 18, 5) +
-    oval(92, 23, 18, 5) +
-    trace("M28 12V24M60 5V13M92 12V24M28 45L60 57L92 45", 2),
+  array: ({ base, line, side, oval, trace, indicator, detail }) => {
+    function dish(x: number, y: number) {
+      return (
+        `<g transform="translate(${x} ${y})">` +
+        side("M-8 33L-3 15H3L8 33Z") +
+        line("M-10 33H10") +
+        side("M-18 0Q0 32 18 0Z") +
+        detail("M-10 2Q0 27 10 2") +
+        oval(0, 0, 18, 5) +
+        trace("M-12 0L0-10L12 0M0-10V1", 1.9) +
+        indicator(0, -10, 2.7) +
+        "</g>"
+      )
+    }
+
+    return (
+      base() +
+      dish(60, 17) +
+      dish(27, 30) +
+      dish(93, 30) +
+      trace("M39 64L60 73L81 64M60 56V73", 2.4)
+    )
+  },
 
   // Mission
   console: ({ side, top, board, line, trace, detail, lamp }) =>

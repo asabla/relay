@@ -1,4 +1,5 @@
 import { DiagramError, type Diagram, type DiagramEdge } from "@relay/core"
+import { needsRoute, portRoute, locateSteps } from "./routing.js"
 
 export type Point = readonly [x: number, y: number]
 
@@ -6,6 +7,8 @@ export interface Route {
   edge: DiagramEdge
   points: Point[]
   joined?: boolean
+  jumps?: Map<number, Point[]>
+  step?: Point
 }
 
 // Reserve space for the symbol, its name and its identifier.
@@ -66,6 +69,24 @@ function columnBands(
   return bands
 }
 
+function rowSpacing(diagram: Diagram, zoned: boolean, groups: boolean, staggered: boolean) {
+  const needsSpace = diagram.edges.some((e) => e.fromPort || e.toPort || e.waypoint)
+  const rowStep = needsSpace
+    ? zoned
+      ? 260
+      : 242
+    : groups
+      ? 204
+      : staggered
+        ? fullStep / 2
+        : zoned
+          ? fullStep + 42
+          : fullStep
+  const topPadding = needsSpace ? (groups ? 66 : 34) : 0
+  const bottomPadding = needsSpace ? 44 : 0
+  return { rowStep, topPadding, bottomPadding }
+}
+
 function dimensions(diagram: Diagram) {
   let halfWidth = 64
   let lastCol = 0
@@ -103,18 +124,24 @@ function dimensions(diagram: Diagram) {
     !zoned &&
     diagram.nodes.every(({ at: [col, row] }) => !cells.has(`${col},${row + 1}`)) &&
     diagram.edges.every((e) => Math.abs(columns.get(e.from)! - columns.get(e.to)!) === 1)
-  const rowStep = groups ? 204 : staggered ? fullStep / 2 : zoned ? fullStep + 42 : fullStep
-  const height = heading + lastRow * rowStep + fullStep + (zoned ? 54 : groups ? 32 : 12)
+  const { rowStep, topPadding, bottomPadding } = rowSpacing(diagram, zoned, !!groups, staggered)
+  const height =
+    heading +
+    lastRow * rowStep +
+    fullStep +
+    (zoned ? 54 : groups ? 32 : 12) +
+    topPadding +
+    bottomPadding
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height)) {
     throw new DiagramError(diagram.id, "nodes", "grid exceeds the renderable coordinate range")
   }
 
   const columnsLayout = columnBands(groups, width, lastCol, halfStep)
-  return { width, height, halfWidth, halfStep, rowStep, lastCol, zoned, columnsLayout }
+  return { width, height, halfWidth, halfStep, rowStep, lastCol, zoned, topPadding, columnsLayout }
 }
 
 export function layout(diagram: Diagram) {
-  const { width, height, halfWidth, halfStep, rowStep, lastCol, zoned, columnsLayout } =
+  const { width, height, halfWidth, halfStep, rowStep, lastCol, zoned, topPadding, columnsLayout } =
     dimensions(diagram)
   const centers = new Map<string, Point>()
   for (const {
@@ -123,7 +150,7 @@ export function layout(diagram: Diagram) {
   } of diagram.nodes) {
     centers.set(id, [
       width / 2 + (2 * col - lastCol) * halfStep,
-      heading + (zoned ? 135 : columnsLayout.length ? 124 : 100) + row * rowStep,
+      heading + topPadding + (zoned ? 135 : columnsLayout.length ? 124 : 100) + row * rowStep,
     ])
   }
 
@@ -169,13 +196,21 @@ export function layout(diagram: Diagram) {
 
   const horizontal = lanes(),
     vertical = lanes()
-  const routes = diagram.edges.map((edge) => {
+  const routes: Route[] = []
+  for (const edge of diagram.edges) {
     const a = centers.get(edge.from)!
     const b = centers.get(edge.to)!
     const offset = offsets.get(edge.id)!
-    return { edge, points: route(a, b, halfStep, centers, offset, horizontal, vertical) }
-  })
+    const path = { edge, points: route(a, b, halfStep, centers, offset, horizontal, vertical) }
+    if (needsRoute(path, centers, halfWidth)) {
+      path.points = portRoute(path, centers, halfWidth, halfStep, rowStep, offset, routes)
+    }
+
+    routes.push(path)
+  }
+
   const bundles = joinDeliveries(routes, centers, halfStep, parallel)
+  locateSteps(routes)
   const bands = zoneBands(diagram, centers, halfStep, zoned)
 
   return { width, height, centers, routes, halfWidth, bands, bundles, columnsLayout }
@@ -330,7 +365,11 @@ function joinDeliveries(
   const bundles: Bundle[] = []
   for (const [name, group] of groups) {
     // Merging two parallel deliveries onto one track would hide one of them.
-    if (group.some(({ edge }) => parallel.get(pairKey(edge))!.length > 1)) {
+    if (
+      group.some(
+        ({ edge }) => edge.fromPort || edge.toPort || parallel.get(pairKey(edge))!.length > 1,
+      )
+    ) {
       continue
     }
 

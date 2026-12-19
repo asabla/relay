@@ -1,3 +1,4 @@
+import { lineName, steps } from "./connections.js"
 import { evidence } from "./layers.js"
 import { arrow } from "./svg.js"
 import type { Diagram } from "@relay/core"
@@ -234,16 +235,8 @@ export function createInspector(context: InspectorContext) {
     details.append(
       element("code", edge.id, "id"),
       meta([
-        [
-          "Flow",
-          both
-            ? "Two-way"
-            : edge.bundle || edge.kind === "event"
-              ? "Event"
-              : edge.kind === "call"
-                ? "Call"
-                : undefined,
-        ],
+        ["Flow", lineName(edge)],
+        ["Step", edge.waypoint ? steps[edge.waypoint] : undefined],
         ["Group", edge.bundle],
         ["Note", edge.annotation],
       ]),

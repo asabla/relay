@@ -107,6 +107,8 @@ export const commands = {
     description: "Make one validated change to a project.",
     notes: [
       "Use --direction both for one two-way channel or --kind event for asynchronous delivery.",
+      "Use --kind call, event, stream, replication, optional or fallback. Set --fromPort or --toPort to left, right, top or bottom.",
+      "Use --waypoint encrypt, authenticate, compress, transform, retry or decision for one step on the line.",
       "For annotate, use --marker lock, clock, refresh or limit with the note.",
       "For broadcast, separate --targets with commas. For bind, supply --metric or --span as JSON.",
       input,

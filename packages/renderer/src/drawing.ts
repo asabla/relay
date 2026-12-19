@@ -19,6 +19,8 @@ export function pen(c: Palette) {
     `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.trace}" stroke="none"/>`
   const box = (x: number, y: number, w: number, h: number, fill: Face = "side", r = 3) =>
     `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c[fill]}"/>`
+  const indicator = (x: number, y: number, r = 3) =>
+    `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.accent}" stroke="none"/>`
   const node = (x: number, y: number, r = 8) => disc(x, y, r) + lamp(x, y, r * 0.4)
   const base = () =>
     side("M20 64V72L60 90L100 72V64Z") +
@@ -34,7 +36,22 @@ export function pen(c: Palette) {
     detail("M28 71H44M49 71H54M93 30L97 27M93 36L97 33M93 42L97 39M93 48L97 45") +
     trace("M69 71H71M76 71H81", 2.5) +
     screen
-  return { top, side, board, line, detail, trace, oval, disc, lamp, box, node, base, panel }
+  return {
+    top,
+    side,
+    board,
+    line,
+    detail,
+    trace,
+    oval,
+    disc,
+    lamp,
+    box,
+    node,
+    base,
+    panel,
+    indicator,
+  }
 }
 
 export type Drawings = Record<string, (p: ReturnType<typeof pen>) => string>

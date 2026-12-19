@@ -1,3 +1,4 @@
+import { connectionKinds, ports, waypoints } from "@relay/core"
 import { symbols } from "@relay/renderer"
 
 const object = (properties, required) => ({
@@ -74,7 +75,10 @@ export const schema = {
         to: field("Receiving node ID."),
         label: field("Protocol or action."),
         direction: { enum: ["forward", "both"] },
-        kind: { enum: ["call", "event"] },
+        kind: { enum: connectionKinds },
+        fromPort: { enum: ports },
+        toPort: { enum: ports },
+        waypoint: { enum: waypoints },
         annotation: field("Short note for the Notes layer."),
         marker: { enum: ["lock", "clock", "refresh", "limit"] },
         bundle: field("Shared event name. Use a common sender or receiver."),
