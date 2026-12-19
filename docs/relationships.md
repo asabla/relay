@@ -15,6 +15,8 @@ Open `radio.svg`. The two lines between the satellite and ground station carry d
 
 Open `radio.html`. The archive delivery has a five-minute p95 latency of 184 ms. Its limit is 150 ms. Choose **Show trace**. The map shows the recorded span durations for one request. The archive write took 231 ms and the log reports a retry. The other subscribers remain visible at lower contrast. Choose **Hide trace** to return to the aggregate measurements.
 
+Choose **System map** to close the inspector. Select a delivery, then choose **Investigate**. If you have no connection selected, Relay opens the first connection above its limit when one exists. Compare span durations in the lower panel. The recorded data has no start times, so bar lengths indicate duration only. Expand **Connection details and endpoints** to follow a connection.
+
 ## Choose a connection
 
 | What the reader needs to see | How to represent it |
@@ -27,6 +29,10 @@ Open `radio.html`. The archive delivery has a five-minute p95 latency of 184 ms.
 | Several senders and one receiver | Give the incoming connections the same `bundle` name. |
 
 Use one group name per event in each view. Place the subscribers in a column next to the sender to get a shared line. The same rule applies in reverse for several senders. Relay keeps individual routes for other layouts and for parallel connections between the same endpoints.
+
+To label a section, set `zone` on each component. Relay numbers adjacent groups of columns when all the components in each column share a zone. Mixed columns keep their row boundaries.
+
+Use an `annotation` for information specific to one connection. You can add a `marker` to the note. Choose `lock`, `clock`, `refresh` or `limit`. Make the note clear by itself. A short branch can omit the marker to fit the text.
 
 The TypeScript helpers return ordinary connection definitions. Include the results in the diagram's `edges` array.
 
@@ -43,7 +49,7 @@ For the same event in the CLI, start with a project named `stations.relay.json` 
 
 ```sh
 npm run relay -- edit stations.relay.json broadcast --from RLY --id frame --event "Frame ready" --targets ARC,OPS,ALM -o sent.relay.json
-npm run relay -- edit sent.relay.json annotate --id frame-ARC --annotation "Retain 30 d" -o noted.relay.json
+npm run relay -- edit sent.relay.json annotate --id frame-ARC --annotation "Retain 30 d" --marker clock -o noted.relay.json
 npm run relay -- edit noted.relay.json bind --id frame-ARC --metric '{"label":"p95","unit":"ms","values":[24,45]}' --span '{"traceId":"t","durationMs":60}' -o bound.relay.json
 ```
 
@@ -62,5 +68,20 @@ A connection can store one span with a trace ID, a duration in milliseconds and 
 | `investigation` | Metrics | Mission Control | Open |
 
 Use `--layer map`, `--layer notes` or `--layer metrics` to override the preset. The HTML controls show only layers with data. The SVG option `--notes` adds a separate index of component descriptions. With the SDK, use `renderSvg(diagram, { layer: "notes" })` or `renderSvg(diagram, { traceId: "demo-042" })`.
+
+## Check an SVG at publication size
+
+In the HTML file, choose **Export**. Select the width the diagram will occupy in your document. Use **Manual** for a light diagram with notes, **Minimal** to omit notes, section headings, the grid and the key, or **Monochrome** for grayscale printing.
+
+Relay scales connection labels toward 14 px at the selected width. Select **Reset label sizes** to see the original scale. If a warning remains, increase the width or shorten a label. Select **Save SVG** for the drawing and **Save review JSON** for the measurements. The browser checks text overlaps after it loads the fonts.
+
+To run the same layout check from the repository root, use the example above.
+
+```sh
+npm run relay -- review radio.relay.json --profile manual --width 1120
+npm run relay -- render radio.relay.json --profile manual --width 1120 -o radio-manual.svg
+```
+
+The command reports the label size and layout warnings as JSON. Read `passed` to decide whether to publish. The command estimates text size. Only the browser measures the rendered text boxes. Check the final SVG in its destination, especially if the document scales it again.
 
 **Before you share a map**, remove sensitive data. HTML includes the supplied measurements, trace IDs and log messages even when the Inspector is closed. An SVG shows the chosen captions without the interactive history.

@@ -1,15 +1,29 @@
-import { createLayers } from "./layers.js"
+import { setupReview } from "./review.js"
+import { createLayers, layerOptions } from "./layers.js"
 import type { Display } from "./browser.js"
 import type { View } from "./view.js"
 import type { Palette, Theme } from "./themes.js"
-import type { SvgOptions } from "./svg.js"
+import type { Layer, SvgOptions } from "./svg.js"
 import { dependencies, neighborhood, type DependencyDirection } from "./focus.js"
 import { createMinimap, createToolbar, icons, type Toolbar } from "./explorer-ui.js"
 import { createCamera, drawMinimap, panFromMinimap, visualScale, type Camera } from "./camera.js"
 import { createCombobox, indexSearch, type SearchEntry } from "./search.js"
 import { createViewTree } from "./tree.js"
 
-type Location = { view: string; target: string | null; direction?: DependencyDirection | "" }
+function searchEntries(diagrams: Map<string, View["diagram"]>) {
+  const entries = indexSearch([...diagrams.values()])
+  return () => entries
+}
+
+type Location = {
+  view: string
+  target: string | null
+  direction?: DependencyDirection | ""
+  layer?: Layer
+  trace?: boolean
+  inspector?: boolean
+  theme?: Theme
+}
 
 // The view list closes when the window or map becomes narrower than this.
 const sidebarBreakpoint = 1100
@@ -32,6 +46,7 @@ export interface ExplorerState {
 }
 
 export interface ExplorerOptions {
+  readonly glyphs?: SvgOptions["glyphs"]
   readonly inspector?: boolean
   /** Keep the location in the URL fragment. */
   readonly links: boolean
@@ -61,7 +76,7 @@ export function createExplorer(
   const tree = createViewTree(doc, ui.id + "-views", diagrams, root, (view) =>
     visit({ view, target: views.get(view)!.selected }),
   )
-  const entries = indexSearch([...diagrams.values()])
+
   const history = createHistory(ui)
   const exportControls = createExports(doc, ui, display, options.download)
   const direction = () => ui.mode.value as DependencyDirection | ""
@@ -76,7 +91,9 @@ export function createExplorer(
       ui.inspectorToggle.focus()
     },
     display.open,
+    update,
   )
+  const review = bindReview(ui, display, current, options, inspector, camera, update)
 
   function drawMap() {
     const view = current()
@@ -114,8 +131,9 @@ export function createExplorer(
     const { diagram, selected } = current()
     const scope = applyDirection()
     refreshLayers(inspector.open)
+    const context = review.reviewState()
     if (!sync.flags.restoring) {
-      history.remember({ view: diagram.id, target: selected, direction: scope })
+      history.remember({ view: diagram.id, target: selected, direction: scope, ...context })
     }
 
     sync.write()
@@ -132,7 +150,8 @@ export function createExplorer(
     }
   }
 
-  function visit({ view: id, target, direction: scope }: Location) {
+  function visit(location: Location) {
+    const { view: id, target, direction: scope } = location
     const path = paths.get(id)
     const next = views.get(id)
     if (!path || !next || (target !== null && !next.controls.has(target))) {
@@ -160,6 +179,7 @@ export function createExplorer(
       }
 
       display.select(target)
+      restoreContext(next, location, inspector)
       if (!kept || (switching && !scrolls.restore(next))) {
         display.center()
       }
@@ -235,7 +255,7 @@ export function createExplorer(
     input: ui.input,
     list: ui.results,
     prefix: ui.id,
-    entries: () => entries,
+    entries: searchEntries(diagrams),
     view: () => display.diagramId,
     announce: (text) => (ui.status.textContent = text),
     preview,
@@ -269,7 +289,7 @@ export function createExplorer(
       // Like the view list, the inspector changes the map width.
       follower.sidebarToggled()
       inspector.set(!inspector.open, current())
-      refreshLayers(inspector.open)
+      update()
     }
 
     tree.close.onclick = () => {
@@ -389,12 +409,13 @@ export function createExplorer(
         }
       }
 
-      update()
       if (state) {
         history.load(state.history, state.cursor)
       }
 
-      sync.start()
+      update()
+
+      sync.start(!!state)
     },
     focusTheme() {
       ui.theme.focus({ preventScroll: true })
@@ -404,6 +425,7 @@ export function createExplorer(
       follower.disconnect()
       search.destroy()
       share?.destroy()
+      review.releaseReview()
       ui.bar.remove()
       ui.controls.remove()
       ui.direction.remove()
@@ -678,7 +700,7 @@ function createHistory(ui: Toolbar) {
     remember(location: Location) {
       const entry = entries[cursor]
       if (entry?.view === location.view && entry.target === location.target) {
-        entry.direction = location.direction ?? ""
+        entries[cursor] = location
       } else {
         entries.splice(cursor + 1)
         entries.push(location)
@@ -794,7 +816,11 @@ function configureSharing(
   }
 }
 
-function parseLocation(hash: string): Location | undefined {
+export function parseLocation(hash: string): Location | undefined {
+  if (!hash.startsWith("#relay=")) {
+    return undefined
+  }
+
   try {
     const value: unknown = JSON.parse(decodeURIComponent(hash.slice(7)))
     if (typeof value !== "object" || value === null) {
@@ -811,7 +837,7 @@ function parseLocation(hash: string): Location | undefined {
       return undefined
     }
 
-    return { view, target, direction: scope }
+    return { view, target, direction: scope, ...readContext(value) }
   } catch {
     return undefined
   }
@@ -842,7 +868,7 @@ function createUrlSync(win: Window, links: boolean, history: History, signal: Ab
      * Start writing once the mount call returns. The fragment keeps an incoming link until it is
      * restored, and the page may still apply its own first selection.
      */
-    start() {
+    start(rebuild = false) {
       if (!links || scheduled) {
         return
       }
@@ -851,6 +877,17 @@ function createUrlSync(win: Window, links: boolean, history: History, signal: Ab
       queueMicrotask(() => {
         if (!signal.aborted) {
           ready = true
+          const entry = history.entry
+          // Theme changes rebuild the workspace. Keep a copied address in sync
+          // without adding a Back step for a palette change.
+          if (rebuild && entry?.theme && win.location.hash.startsWith("#relay=")) {
+            try {
+              win.history.replaceState(win.history.state, "", encode(entry))
+            } catch {
+              // Local files may still use the explicit share control.
+            }
+          }
+
           mark()
         }
       })
@@ -1236,4 +1273,107 @@ function bindDrag(view: View, signal: AbortSignal) {
     },
     { signal },
   )
+}
+
+function readContext(value: object) {
+  const { layer, trace, inspector, theme } = value as Record<string, unknown>
+  const result: Partial<Location> = {}
+  if (layer === "map" || layer === "notes" || layer === "metrics") {
+    result.layer = layer
+  }
+
+  if (typeof trace === "boolean") {
+    result.trace = trace
+  }
+
+  if (typeof inspector === "boolean") {
+    result.inspector = inspector
+  }
+
+  if (theme === "manual" || theme === "mission-control") {
+    result.theme = theme
+  }
+
+  return result
+}
+
+function restoreContext(view: View, location: Location, panel: ReturnType<typeof createInspector>) {
+  if (location.layer && layerOptions(view.diagram).includes(location.layer)) {
+    view.layer = location.layer
+  }
+
+  if (location.inspector !== undefined) {
+    panel.set(location.inspector, view)
+  }
+
+  // The link refers to the selected edge. Keep trace IDs and logs out of the URL.
+  if (location.trace === false) {
+    view.traceId = undefined
+  } else if (location.trace && view.layer === "metrics") {
+    view.traceId = view.diagram.edges.find((e) => e.id === location.target)?.span?.traceId
+  }
+}
+
+function bindReview(
+  ui: Toolbar,
+  display: Display,
+  current: () => View,
+  options: ExplorerOptions,
+  inspector: ReturnType<typeof createInspector>,
+  camera: Camera,
+  update: () => void,
+) {
+  const releaseReview = setupReview(ui.review, current, options.glyphs)
+  ui.review.hidden = !options.download
+
+  function reviewState() {
+    const view = current()
+    const rich = layerOptions(view.diagram).length > 1
+    ui.investigate.hidden = ui.mapTab.hidden = !rich
+    ui.mapTab.setAttribute("aria-pressed", String(!inspector.open))
+    ui.investigate.setAttribute("aria-pressed", String(inspector.open))
+    ui.bar.toggleAttribute("data-layered", rich)
+    const show = rich ? { layer: view.layer, trace: !!view.traceId, inspector: inspector.open } : {}
+    return { ...show, ...(rich && options.theme && { theme: options.theme.current }) }
+  }
+
+  function investigate() {
+    const view = current()
+    const links = view.diagram.edges
+    const first =
+      links.find(
+        (e) =>
+          e.metric?.warningAbove !== undefined && e.metric.values.at(-1)! > e.metric.warningAbove,
+      ) ||
+      links.find((e) => e.span) ||
+      links.find((e) => e.metric) ||
+      links.find((e) => e.annotation)
+    if (!first) {
+      return
+    }
+
+    const chosen = links.find((e) => e.id === view.selected)
+    const edge = chosen || first
+    view.layer = edge.metric || edge.span ? "metrics" : "notes"
+    inspector.set(true, view)
+    display.select(edge.id)
+    update()
+    if (options.theme?.current === "manual") {
+      options.theme.toggle()
+    }
+  }
+
+  function overview() {
+    const view = current()
+    view.traceId = undefined
+    view.layer = layerOptions(view.diagram).includes("notes") ? "notes" : "map"
+    inspector.set(false, view)
+    display.select(null)
+    camera.frame()
+    update()
+  }
+
+  ui.mapTab.onclick = overview
+  ui.investigate.onclick = investigate
+  return { reviewState, releaseReview }
 }

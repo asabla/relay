@@ -1,5 +1,5 @@
 import { measureLabelRoom } from "./camera.js"
-import { createExplorer, type ExplorerState } from "./explorer.js"
+import { createExplorer, parseLocation, type ExplorerState } from "./explorer.js"
 import { defineDiagram, DiagramError, type Diagram } from "@relay/core"
 import { renderSvg, diagramCounts, type Layer, type RenderOptions, type SvgOptions } from "./svg.js"
 import type { Binding, Sample, Source } from "./telemetry.js"
@@ -85,7 +85,9 @@ function resolveTheme(win: Window | null, options: MountOptions): Theme {
     return options.theme ?? "mission-control"
   }
 
-  return storedTheme(win) ?? options.theme ?? systemTheme(win)
+  const shared =
+    options.explorer === "links" && win ? parseLocation(win.location.hash)?.theme : undefined
+  return shared ?? storedTheme(win) ?? options.theme ?? systemTheme(win)
 }
 
 /** Mount an overview with optional detail diagrams and one shared source. */
@@ -276,7 +278,10 @@ function createDisplay(
         ...(options.showNavigator && !options.explorer ? { saveTarget: download } : {}),
         onSelect: (id) => {
           const changed = views.get(diagram.id)
-          if (changed) {
+          if (
+            changed?.traceId &&
+            diagram.edges.find((e) => e.id === id)?.span?.traceId !== changed.traceId
+          ) {
             changed.traceId = undefined
           }
 
@@ -666,7 +671,7 @@ function createDisplay(
 
   function attach(): Mounted {
     wrapper.onkeydown = (event) => {
-      if (event.key === "Escape") {
+      if (event.key === "Escape" && !wrapper.querySelector("dialog[open]")) {
         display.back()
       }
     }
@@ -685,6 +690,7 @@ function createDisplay(
       if (workspace) {
         explorer = createExplorer(display, views, input.id, palette, {
           links: options.explorer === "links",
+          glyphs: options.glyphs,
           inspector: !!options.inspector,
           download: options.showNavigator ? download : undefined,
           theme: toggleTheme ? { current: theme, toggle: toggleTheme } : undefined,

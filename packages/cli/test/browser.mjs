@@ -709,9 +709,73 @@ test("inspect one delivery offline and keep the active trace across theme change
   assert.match(await label.textContent(), /231 ms/)
   await click("Switch to dark theme")
   assert.equal(await page.locator("[data-edge][data-in-trace]").count(), 2)
+  assert.ok(!decodeURIComponent(page.url()).includes("demo-042"))
+  await page.reload()
+  await page.locator("[data-inspector]:visible").waitFor()
+  assert.equal(await page.locator("[data-edge][data-in-trace]").count(), 2)
+  assert.equal(
+    await page.locator("[data-relay-workspace]").getAttribute("data-relay-theme"),
+    "mission-control",
+  )
+  assert.match(await panel.textContent(), /Archive write retried/)
   await click("Hide trace")
   assert.equal(await page.locator("[data-outside-trace]").count(), 0)
   await click("Map")
   assert.equal(await label.isVisible(), false)
   assert.equal(await page.locator("[data-over-limit]").count(), 0)
+})
+
+test("check the manual at publication size and download the reviewed SVG offline", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "relay-publication-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const cli = fileURLToPath(new URL("../dist/relay.mjs", import.meta.url))
+  const source = fileURLToPath(new URL("../skill/assets/distribution.relay.json", import.meta.url))
+  const file = join(dir, "review.html")
+  execFileSync(process.execPath, [cli, "render", source, "--preset", "documentation", "-o", file])
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH })
+  t.after(() => browser.close())
+  const page = await browser.newPage({ offline: true, viewport: { width: 1440, height: 900 } })
+  page.setDefaultTimeout(4000)
+  await page.goto(pathToFileURL(file).href)
+  const click = (name) => page.getByRole("button", { name, exact: true }).click()
+  const legend = await page.locator("[data-legend]").boundingBox()
+  assert.ok(legend.y + legend.height <= 901)
+  await click("Investigate")
+  await page.locator("[data-investigation]:visible").waitFor()
+  assert.equal(await page.locator("[data-duration]").count(), 2)
+  await click("Show trace")
+  await click("Export")
+  const svg = page.locator("[data-paper] svg")
+  assert.equal(await svg.evaluate((el) => getComputedStyle(el).textTransform), "none")
+  assert.equal(await svg.getAttribute("width"), "1120")
+  const status = page.locator("[data-checks] section")
+  await page.evaluate(() => document.fonts.ready)
+  assert.match(await status.textContent(), /Ready to export/)
+  await click("Reset label sizes")
+  assert.match(await status.textContent(), /Review needed/)
+  await click("Optimize labels")
+  await page.locator("[data-profile]").selectOption("monochrome")
+  await page.locator("[data-width]").selectOption("1440")
+
+  async function save(name) {
+    const pending = page.waitForEvent("download")
+    await click(name)
+    return readFileSync(await (await pending).path(), "utf8")
+  }
+
+  const report = JSON.parse(await save("Save review JSON"))
+  assert.equal(report.passed, true)
+  assert.equal(report.textOverlaps, 0)
+  assert.equal(report.profile, "monochrome")
+  assert.equal(report.width, 1440)
+  const actual = await save("Save SVG")
+  const expected = execFileSync(
+    process.execPath,
+    [cli, "render", source, "--profile", "monochrome", "--width", "1440"],
+    { encoding: "utf8" },
+  )
+  assert.ok(actual.trim() === expected.trim())
+  await page.keyboard.press("Escape")
+  assert.equal(await page.locator("dialog").isVisible(), false)
+  assert.equal(await page.locator("[data-edge][data-in-trace]").count(), 2)
 })

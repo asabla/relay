@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { broadcast, connect, defineDiagram } from "@relay/core"
-import { renderSvg, dependencies } from "@relay/renderer"
+import { renderSvg, dependencies, preparePublication } from "@relay/renderer"
 import distribution from "../skill/assets/distribution.relay.json" with { type: "json" }
 
 test("two-way channels can be followed in either direction and preserve independent samples", () => {
@@ -121,4 +121,59 @@ test("CLI edits produce an annotated event and an offline metric on just one del
   )
   assert.match(run(bound, "render", "-", "--preset", "documentation"), /Retain &lt;30 d/)
   assert.equal(run(bound, "render", "-", "--preset", "operations").match(/p95 45 ms/g).length, 1)
+})
+
+test("print profiles retain the routes and omit recorded evidence", () => {
+  const diagram = defineDiagram(distribution)
+  for (const profile of ["manual", "minimal", "monochrome"]) {
+    const { svg, review } = preparePublication(diagram, { profile, width: 1120 })
+    assert.equal(review.passed, true, JSON.stringify(review.issues))
+    assert.ok(review.labelPx >= 14 && review.originalLabelPx < 14)
+    assert.equal(svg.match(/data-edge=/g).length, 6)
+    assert.equal(svg.match(/data-zone=/g)?.length ?? 0, profile === "minimal" ? 0 : 3)
+    assert.doesNotMatch(svg, /184 ms|demo-042|Archive write|231 ms/)
+    assert.equal(svg.includes("Retain 30 d"), profile !== "minimal")
+    assert.equal(svg.includes('data-note-marker="tunnel"'), profile !== "minimal")
+    if (profile === "monochrome") {
+      for (const [, r, g, b] of svg.matchAll(/#([a-f0-9]{2})([a-f0-9]{2})([a-f0-9]{2})/gi)) {
+        assert.equal(r, g)
+        assert.equal(g, b)
+      }
+    }
+  }
+
+  assert.equal(preparePublication(diagram, { width: 320 }).review.passed, false)
+  assert.equal(preparePublication(diagram, { optimize: false }).review.passed, false)
+  assert.throws(() => preparePublication(diagram, { width: 95 }), RangeError)
+  assert.throws(() => preparePublication(diagram, { profile: "other" }), RangeError)
+  assert.ok(diagram.edges[3].span)
+})
+
+test("notes require a known marker and keep user text inert", () => {
+  const make = (patch) =>
+    defineDiagram({ ...distribution, edges: [{ ...distribution.edges[0], ...patch }] })
+  assert.throws(() => make({ marker: "lock", annotation: undefined }), /annotation/)
+  assert.throws(() => make({ marker: "other" }), /marker/)
+  const { svg } = preparePublication(make({ marker: "clock", annotation: "<script>&" }))
+  assert.match(svg, /&lt;script&gt;&amp;/)
+  assert.doesNotMatch(svg, /<script>/)
+})
+
+test("the CLI reviews the same width and profile that it renders", () => {
+  const cli = fileURLToPath(new URL("../dist/relay.mjs", import.meta.url))
+  const run = (cmd, ...args) =>
+    execFileSync(process.execPath, [cli, cmd, "-", ...args], {
+      input: JSON.stringify(distribution),
+      encoding: "utf8",
+    })
+  const options = ["--profile", "monochrome", "--width", "1440"]
+  const { review } = preparePublication(distribution, { profile: "monochrome", width: 1440 })
+  assert.deepEqual(JSON.parse(run("review", ...options)), review)
+  const svg = run("render", ...options)
+  assert.ok(svg.includes('width="1440"') && svg.includes("data:font/woff2"))
+  assert.ok(!svg.includes("demo-042"))
+  const edited = JSON.parse(
+    run("edit", "annotate", "--id", "down", "--annotation", "Private", "--marker", "lock"),
+  )
+  assert.equal(edited.edges[0].marker, "lock")
 })

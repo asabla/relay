@@ -22,6 +22,8 @@ export interface DiagramEdge {
   readonly direction?: "forward" | "both"
   readonly kind?: "call" | "event"
   readonly annotation?: string
+  /** Optional marker for a connection note. Never inferred from the protocol. */
+  readonly marker?: "lock" | "clock" | "refresh" | "limit"
   /** A shared event with the same sender or receiver in this view. */
   readonly bundle?: string
   /** Recorded values for offline maps, independent of live source bindings. */

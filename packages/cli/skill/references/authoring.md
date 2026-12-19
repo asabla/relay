@@ -13,6 +13,8 @@ Start from an existing project if available. Use a single root diagram for one s
 
 ## Describe connections
 
+For a short note use `relay_annotate` with `{"id":"frame-ARC","annotation":"Retain 30 d","marker":"clock"}`. Optional markers are `lock`, `clock`, `refresh` and `limit`. Keep the meaning in the note.
+
 Use one `relay_connect` call with `direction: "both"` for a shared channel. Give independent requests, replies or protocols separate IDs if their measurements or meaning differ. Use `kind: "event"` for a one-way message. The [distribution project](../assets/distribution.relay.json) shows simulated values. Never copy those values into a real map.
 
 For a view with RLY, ARC and OPS, use the current revision for each request. The numbers below assume revision 1 at the start.
@@ -79,5 +81,7 @@ Use 1 to 50 edits. Each edit must leave a valid diagram. A failed batch changes 
 Trace service calls using matching trace IDs, parent spans and resource service names. Distinguish client calls from server spans for the same request. Check for retries, missing parents and asynchronous links. Do not infer a dependency from matching timestamps alone. Use logs and metrics as supporting context. Never claim a complete topology from a partial recording. Omit secrets and customer identifiers. Discovery extracts service names and links. It omits raw spans and log bodies.
 
 ## Review a result
+
+For a document, call `relay_review` with `{"profile":"manual","width":1120}`. Set the width to the intended display width in pixels. Read `review.passed`, `review.labelPx` and `review.issues`. A successful call can still report a layout problem. Use the same options for `relay_export`, for example `{"name":"deliveries","format":"svg","profile":"manual","width":1120}`. Use `minimal` to omit notes and the key or `monochrome` for grayscale. Omit the preset and theme for print profiles.
 
 Use the reported diagram and edge IDs to locate crossings or crowded labels. Reorder siblings, simplify labels, pin nodes or move a dense subsystem into a detail view. Rerun validation after each change. Open HTML locally. Check the initial framing and follow a complete path through the map. Select a component to inspect its connections, use Explore inside to enter its view and return through the breadcrumb. Verify labels and highlighted paths on both light and dark backgrounds. SVG contains the root view unless you select another view. Keep the editable source with the deliverable.

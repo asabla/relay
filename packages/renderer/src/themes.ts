@@ -36,4 +36,4 @@ export const themes = {
 } as const
 
 export type Theme = keyof typeof themes
-export type Palette = (typeof themes)[Theme]
+export type Palette = { readonly [K in keyof typeof themes.manual]: string }

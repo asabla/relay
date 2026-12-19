@@ -1,4 +1,4 @@
-import { renderSvg } from "@relay/renderer"
+import { preparePublication, renderSvg } from "@relay/renderer"
 import { findView, checkTarget, Problem } from "./project.mjs"
 
 // Keep only the reachable diagrams so a scoped HTML export cannot expose its siblings.
@@ -80,6 +80,10 @@ function resolveOptions(options) {
 }
 
 export function render({ project, issues }, format, options = {}) {
+  if (isPrint(options)) {
+    return printOutput(project, format, options)
+  }
+
   const {
     view: id,
     target,
@@ -128,4 +132,42 @@ export function render({ project, issues }, format, options = {}) {
         : renderSvg(view, { theme, target, direction, notes, layer }),
     issues: issues.filter((issue) => included.has(issue.diagram)),
   }
+}
+
+export function publication(project, { view, profile, width }) {
+  const diagram = findView(project, view)
+  try {
+    return preparePublication(diagram, {
+      profile,
+      width: width === undefined ? undefined : Number(width),
+    })
+  } catch (error) {
+    if (error instanceof RangeError) {
+      throw new Problem(
+        "ARGUMENT",
+        error.message,
+        error.message.includes("width") ? "width" : "profile",
+      )
+    }
+
+    throw error
+  }
+}
+
+function printOutput(project, format, options) {
+  if (
+    format !== "svg" ||
+    ["theme", "layer", "preset", "direction", "target", "notes"].some(
+      (k) => options[k] !== undefined,
+    )
+  ) {
+    throw new Problem("ARGUMENT", "Use a print profile with SVG and a view only.", "profile")
+  }
+
+  const { svg, review } = publication(project, options)
+  return { content: svg, issues: review.issues, review }
+}
+
+function isPrint(options) {
+  return options.profile !== undefined || options.width !== undefined
 }

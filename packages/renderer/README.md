@@ -34,6 +34,19 @@ The default theme is `mission-control`. Both themes use the same positions and c
 
 Call `inspectDiagram(diagram)` before rendering. Each warning includes a `code` and the affected edge IDs in `edges`. An `EDGE_CROSSING` indicates an interior intersection of two perpendicular line segments. A `LABEL_COLLISION` indicates that the renderer could not place a label in a clear area. Use these warnings to review the static layout. Live telemetry can change label space.
 
+## Prepare a diagram for a document
+
+```ts
+import { preparePublication } from "@relay/renderer"
+
+const { svg, review } = preparePublication(diagram, { profile: "manual", width: 1120 })
+if (!review.passed) {
+  console.warn(review.labelPx, review.issues)
+}
+```
+
+Choose `manual`, `minimal` or `monochrome`. Width is in pixels. Set `optimize: false` to retain the original label scale. The check estimates connection label size and reports layout issues. It returns `null` for the label size when there are no connection labels. The SDK uses the fonts available to the viewer. The CLI embeds Latin subsets of Inter and DM Mono. See [print profiles](../../docs/relationships.md#check-an-svg-at-publication-size).
+
 ## Symbols
 
 Use the [symbol library](https://asabla.github.io/relay/symbols.html) to preview each drawing in both themes. Filter by category or search by name, ID or keyword. For example, search for `OTLP` to see telemetry signals and processing components. Use the arrow keys to browse the results. Home and End move to the first and last matches. Press Enter to select a symbol and read how to use it in a diagram. **Copy** puts a property such as `symbol: "collector"` on the clipboard.

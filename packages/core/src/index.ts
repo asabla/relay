@@ -176,6 +176,27 @@ function checkedBundle(edge: Record<string, unknown>, path: string, id: string) 
   return bundle
 }
 
+function checkedMarker(
+  edge: Record<string, unknown>,
+  path: string,
+  id: string,
+): Partial<DiagramEdge> {
+  const marker = edge.marker
+  if (marker === undefined) {
+    return {}
+  }
+
+  if (marker !== "lock" && marker !== "clock" && marker !== "refresh" && marker !== "limit") {
+    throw new DiagramError(id, path + ".marker", "expected lock, clock, refresh or limit")
+  }
+
+  if (!edge.annotation) {
+    throw new DiagramError(id, path + ".annotation", "a marker requires a note")
+  }
+
+  return { marker }
+}
+
 function connectionFields(
   edge: Record<string, unknown>,
   path: string,
@@ -199,6 +220,7 @@ function connectionFields(
     ...(kind && { kind }),
     ...(direction && { direction }),
     ...(annotation && { annotation }),
+    ...checkedMarker(edge, path, id),
     ...(bundle && { bundle }),
     ...(metric !== undefined && { metric: readMetric(metric, id, path + ".metric") }),
     ...(span !== undefined && { span: readSpan(span, id, path + ".span") }),

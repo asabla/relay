@@ -1,8 +1,8 @@
 import { schema } from "./schema.mjs"
 import { discover } from "./discover.mjs"
-import { dependencies } from "@relay/renderer"
+import { dependencies, profiles } from "@relay/renderer"
 import { Problem, readProject, describe, findView, inspect } from "./project.mjs"
-import { render, layers, presetNames } from "./export.mjs"
+import { publication, render, layers, presetNames } from "./export.mjs"
 import { statSync } from "node:fs"
 import { join } from "node:path"
 import { save } from "./files.mjs"
@@ -144,6 +144,17 @@ export function session(source, outputDir, workspace) {
     fields(["view", "target"]),
     ({ view, target }) => describe(opened(), view, target),
   )
+  const printFields = {
+    profile: { type: "string", enum: profiles },
+    width: { type: "integer", minimum: 320, maximum: 16384 },
+  }
+  tool(
+    "review",
+    "Check the label size and layout of a print SVG at a target width.",
+    [],
+    { ...fields(["view"]), ...printFields },
+    (args) => ({ review: publication(opened().project, args).review }),
+  )
   if (outputDir) {
     tool(
       "export",
@@ -153,6 +164,7 @@ export function session(source, outputDir, workspace) {
         name: { ...text, pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$" },
         format: { type: "string", enum: ["json", "svg", "html"] },
         layer: { type: "string", enum: layers },
+        ...printFields,
         preset: { type: "string", enum: presetNames },
         theme: { type: "string", enum: ["manual", "mission-control"] },
         notes: { type: "boolean", description: "Print component descriptions below the SVG." },
@@ -174,6 +186,8 @@ export function session(source, outputDir, workspace) {
         direction,
         layer,
         preset,
+        profile,
+        width,
         revision: expected,
       }) => {
         check(expected)
@@ -187,7 +201,7 @@ export function session(source, outputDir, workspace) {
 
         if (
           format === "json" &&
-          (theme || view || target || direction || notes || layer || preset)
+          [theme, view, target, direction, notes, layer, preset, profile, width].some(Boolean)
         ) {
           throw new Problem("ARGUMENT", "JSON saves the complete project. Remove drawing options.")
         }
@@ -197,7 +211,17 @@ export function session(source, outputDir, workspace) {
         const { content, issues } =
           format === "json"
             ? { content: JSON.stringify(state.source, null, 2), issues: state.issues }
-            : render(state, format, { view, theme, target, direction, notes, layer, preset })
+            : render(state, format, {
+                view,
+                theme,
+                target,
+                direction,
+                notes,
+                layer,
+                preset,
+                profile,
+                width,
+              })
         try {
           save(join(outputDir, file), content)
         } catch (error) {
@@ -403,7 +427,7 @@ function configureFields(name, properties) {
     return
   }
 
-  for (const key of ["kind", "direction", "bundle", "annotation", "metric", "span"]) {
+  for (const key of ["kind", "direction", "bundle", "annotation", "marker", "metric", "span"]) {
     if (properties[key]) {
       properties[key] = schema.definitions.edge.properties[key]
     }

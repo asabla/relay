@@ -53,7 +53,7 @@ export function createInspector(context: InspectorContext) {
   const { doc, diagram } = context
   const nodes = new Map(diagram.nodes.map((node) => [node.id, node]))
   const edges = new Map(diagram.edges.map((edge) => [edge.id, edge]))
-  const { panel, kind, close, name, body } = createFrame(doc)
+  const { panel, kind, close, name, body, trace } = createFrame(doc)
   close.onclick = () => context.clear()
 
   function element<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", key = "") {
@@ -203,6 +203,20 @@ export function createInspector(context: InspectorContext) {
     )
   }
 
+  function connectionDetails(edge: Edge) {
+    if (!edge.metric && !edge.span) {
+      body.append(context.readings)
+      return body
+    }
+
+    const details = doc.createElement("details")
+    const summary = doc.createElement("summary")
+    summary.textContent = "Connection details and endpoints"
+    details.append(summary)
+    body.append(context.readings, evidence(doc, edge, diagram), details)
+    return details
+  }
+
   function renderEdge(edge: Edge) {
     kind.textContent = "Connection"
     kind.dataset.kind = "edge"
@@ -216,7 +230,8 @@ export function createInspector(context: InspectorContext) {
       endpoint(both ? "End B" : "To", edge.to),
     )
     ends.append(element("h3", "Endpoints"), items)
-    body.append(
+    const details = connectionDetails(edge)
+    details.append(
       element("code", edge.id, "id"),
       meta([
         [
@@ -232,14 +247,13 @@ export function createInspector(context: InspectorContext) {
         ["Group", edge.bundle],
         ["Note", edge.annotation],
       ]),
-      context.readings,
-      edge.metric || edge.span ? evidence(doc, edge) : "",
+
       ends,
     )
     if (edge.bundle) {
       const others = diagram.edges.filter((e) => e.bundle === edge.bundle && e.id !== edge.id)
       if (others.length) {
-        body.append(connectionList("Other deliveries", others, others[0]!.to === edge.to))
+        details.append(connectionList("Other deliveries", others, others[0]!.to === edge.to))
       }
     }
   }
@@ -267,6 +281,15 @@ export function createInspector(context: InspectorContext) {
     close.hidden = selected === null
     const node = selected === null ? undefined : nodes.get(selected)
     const edge = selected === null ? undefined : edges.get(selected)
+    panel.toggleAttribute("data-investigation", !!(edge?.metric || edge?.span))
+    trace.hidden = !edge?.span
+    if (edge?.span) {
+      trace.dataset.showTrace = ""
+      trace.title = "Trace " + edge.span.traceId
+    } else {
+      delete trace.dataset.showTrace
+    }
+
     if (node) {
       renderNode(node)
     } else if (edge) {
@@ -293,7 +316,10 @@ function createFrame(doc: Document) {
   close.textContent = "×"
   close.title = "Clear selection"
   close.setAttribute("aria-label", "Clear selection")
-  head.append(kind, close)
+  const trace = doc.createElement("button")
+  trace.type = "button"
+  trace.hidden = true
+  head.append(kind, trace, close)
 
   // Keep the name element in place so screen readers announce each new selection.
   const name = doc.createElement("strong")
@@ -303,5 +329,5 @@ function createFrame(doc: Document) {
   const body = doc.createElement("div")
   body.dataset.body = ""
   panel.append(head, name, body)
-  return { panel, kind, close, name, body }
+  return { panel, kind, close, name, body, trace }
 }

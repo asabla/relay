@@ -24,11 +24,54 @@ export function textWidth(text: string, size: number): number {
   return Math.ceil(width * size)
 }
 
-export function layout(diagram: Diagram) {
+// A column header is unambiguous only when every occupied cell in the column
+// belongs to the same zone. Mixed diagrams retain per-row boundaries.
+function columnZones(diagram: Diagram) {
+  const columns = new Map<number, string>()
+  for (const {
+    at: [x],
+    zone,
+  } of diagram.nodes) {
+    if (!zone || (columns.has(x) && columns.get(x) !== zone)) {
+      return
+    }
+
+    columns.set(x, zone)
+  }
+
+  if (columns.size < 2) {
+    return
+  }
+
+  return [...columns].sort(([x], [y]) => x - y)
+}
+
+function columnBands(
+  groups: [number, string][] | undefined,
+  width: number,
+  lastCol: number,
+  halfStep: number,
+) {
+  const bands: { zone: string; x: number; width: number }[] = []
+  for (const [col, zone] of groups ?? []) {
+    const x = width / 2 + (2 * col - lastCol - 1) * halfStep
+    const last = bands.at(-1)
+    if (last && last.zone === zone && last.x + last.width === x) {
+      last.width += halfStep * 2
+    } else {
+      bands.push({ x, width: halfStep * 2, zone })
+    }
+  }
+
+  return bands
+}
+
+function dimensions(diagram: Diagram) {
   let halfWidth = 64
   let lastCol = 0
   let lastRow = 0
-  const zoned = diagram.nodes.some((n) => n.zone)
+  const groups = columnZones(diagram)
+  const zoned = !groups && diagram.nodes.some((n) => n.zone)
   const cells = new Map<string, string>()
   diagram.nodes.forEach(({ id, at: [col, row], label, zone }, index) => {
     const key = `${col},${row}`
@@ -48,7 +91,7 @@ export function layout(diagram: Diagram) {
   })
   const labelWidth = gapForLabels(diagram)
   // Empty tracks between cells let connectors bypass intermediate nodes.
-  const halfStep = halfWidth + Math.max(64, labelWidth + 26)
+  const halfStep = Math.max(halfWidth + 64, (groups ? side : halfWidth) + labelWidth + 26)
   const width = Math.max(
     320,
     2 * halfStep * (lastCol + 1),
@@ -60,12 +103,19 @@ export function layout(diagram: Diagram) {
     !zoned &&
     diagram.nodes.every(({ at: [col, row] }) => !cells.has(`${col},${row + 1}`)) &&
     diagram.edges.every((e) => Math.abs(columns.get(e.from)! - columns.get(e.to)!) === 1)
-  const rowStep = staggered ? fullStep / 2 : zoned ? fullStep + 42 : fullStep
-  const height = heading + lastRow * rowStep + fullStep + (zoned ? 54 : 12)
+  const rowStep = groups ? 204 : staggered ? fullStep / 2 : zoned ? fullStep + 42 : fullStep
+  const height = heading + lastRow * rowStep + fullStep + (zoned ? 54 : groups ? 32 : 12)
   if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height)) {
     throw new DiagramError(diagram.id, "nodes", "grid exceeds the renderable coordinate range")
   }
 
+  const columnsLayout = columnBands(groups, width, lastCol, halfStep)
+  return { width, height, halfWidth, halfStep, rowStep, lastCol, zoned, columnsLayout }
+}
+
+export function layout(diagram: Diagram) {
+  const { width, height, halfWidth, halfStep, rowStep, lastCol, zoned, columnsLayout } =
+    dimensions(diagram)
   const centers = new Map<string, Point>()
   for (const {
     id,
@@ -73,7 +123,7 @@ export function layout(diagram: Diagram) {
   } of diagram.nodes) {
     centers.set(id, [
       width / 2 + (2 * col - lastCol) * halfStep,
-      heading + (zoned ? 135 : 100) + row * rowStep,
+      heading + (zoned ? 135 : columnsLayout.length ? 124 : 100) + row * rowStep,
     ])
   }
 
@@ -87,7 +137,12 @@ export function layout(diagram: Diagram) {
   }
 
   for (const siblings of parallel.values()) {
-    const spacing = siblings.length === 2 ? 40 : Math.min(24, 48 / siblings.length)
+    const spacing =
+      siblings.length === 2
+        ? siblings.some((e) => e.annotation || e.metric)
+          ? 66
+          : 40
+        : Math.min(24, 48 / siblings.length)
     siblings.forEach((edge, index) => {
       offsets.set(edge.id, (index - (siblings.length - 1) / 2) * spacing)
     })
@@ -123,7 +178,7 @@ export function layout(diagram: Diagram) {
   const bundles = joinDeliveries(routes, centers, halfStep, parallel)
   const bands = zoneBands(diagram, centers, halfStep, zoned)
 
-  return { width, height, centers, routes, halfWidth, bands, bundles }
+  return { width, height, centers, routes, halfWidth, bands, bundles, columnsLayout }
 }
 
 function route(
@@ -236,7 +291,7 @@ export function metricText(edge: DiagramEdge) {
 export function connectionWidth(edge: DiagramEdge) {
   return Math.max(
     textWidth(edge.label ?? "", 12),
-    textWidth(edge.annotation ?? "", 12),
+    textWidth(edge.annotation ?? "", 12) + (edge.marker ? 20 : 0),
     textWidth(edge.bundle ?? "", 12),
     edge.metric
       ? textWidth(metricText(edge), 12) + (edge.metric.warningAbove === undefined ? 0 : 14)

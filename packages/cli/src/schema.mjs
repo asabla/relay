@@ -76,6 +76,7 @@ export const schema = {
         direction: { enum: ["forward", "both"] },
         kind: { enum: ["call", "event"] },
         annotation: field("Short note for the Notes layer."),
+        marker: { enum: ["lock", "clock", "refresh", "limit"] },
         bundle: field("Shared event name. Use a common sender or receiver."),
         metric: object(
           {

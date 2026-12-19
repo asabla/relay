@@ -16,7 +16,7 @@ import { signals } from "./signals.js"
 import { delivery } from "./delivery.js"
 import { plant } from "./plant.js"
 import { sensors } from "./sensors.js"
-import type { Palette } from "./themes.js"
+import { themes, type Palette } from "./themes.js"
 
 const drawings = {
   ...mission,
@@ -812,22 +812,22 @@ function artwork(name: string, color: Palette): string {
   <path d="M53 59v18l10 4 4 -2V65Z" fill="${color.top}"/>
   <path d="M22 11l8 -3 69 26v43l-8 3Z" fill="${color.top}"/>
  <path d="M22 11l69 26v43L22 54Z" fill="${color.side}"/>
- <g transform="matrix(1 .377 0 1 27 18)"><rect width="59" height="31" fill="${color.board}"/>
+ <g transform="matrix(1 .377 0 1 27 18)"><rect width="59" height="31" fill="${color.trace === themes.manual.trace ? "#16383e" : color.board}"/>
  <path d="M1 15h57M15 1v29m15 -29v29m15 -29v29" stroke="${color.shade}" stroke-width=".7"/>
- <path d="M4 17h10l4 -7 6 14 6 -19 6 16 6 -9 4 5h9" stroke="${color.trace}" stroke-width="2"/>
+ <path d="M4 17h10l4 -7 6 14 6 -19 6 16 6 -9 4 5h9" stroke="${color.trace === themes.manual.trace ? "#80e6cf" : color.trace}" stroke-width="2"/>
  <path d="M50 34h7" stroke="${color.trace}" stroke-width="2.5"/></g>`
   }
 
   function satellite() {
     const wing = (x: number) => `<g transform="translate(${x} 30)">
-      <rect width="29" height="35" rx="1" fill="${color.side}"/>
-      <path d="M3 3H26V32H3ZM11 3V32M19 3V32M3 13H26M3 23H26" stroke="${color.trace}" stroke-width="1.25"/></g>`
+      <rect width="29" height="35" rx="1" fill="${color.trace === themes.manual.trace ? color.trace : color.side}"/>
+      <path d="M3 3H26V32H3ZM11 3V32M19 3V32M3 13H26M3 23H26" stroke="${color.trace === themes.manual.trace ? color.top : color.trace}" stroke-width="1.25"/></g>`
     return `<g transform="translate(6 5) scale(.9) rotate(-26 60 48)">
       <path d="M21 47H99" stroke-width="6"/>${wing(9)}${wing(82)}
       <path d="M44 26L52 20H68L76 26V67L68 73H52L44 67Z" fill="${color.top}"/>
       <rect x="51" y="26" width="18" height="41" fill="${color.side}"/>
       <path d="M44 36H76M44 57H76M60 20V10M52 11Q60 5 68 11" stroke="${color.ink}"/>
-      <circle cx="60" cy="47" r="6" fill="${color.board}" stroke="${color.trace}"/>
+      <circle cx="60" cy="47" r="6" fill="${color.gold}" stroke="${color.trace}"/>
       <path d="M54 74L51 82H69L66 74M56 31H64" stroke="${color.trace}"/>
     </g>`
   }
@@ -838,7 +838,7 @@ function artwork(name: string, color: Palette): string {
       <path d="M28 40a32 12 0 0 0 64 0M28 57a32 12 0 0 0 64 0"/>
       <path d="M35 34v39M40 37v38" stroke="${color.shade}" stroke-width="1.3"/>
       ${repeat(3, (i) => `<path d="M68 ${42 + i * 16}l11 -2m4 -2 3 -2" stroke="${color.trace}" stroke-width="3"/>`)}
-      <path d="M46 22l14 -6 14 6 -14 6Z" fill="${color.board}" stroke="${color.trace}"/>`
+      <path d="M46 22l14 -6 14 6 -14 6Z" fill="${color.gold}" stroke="${color.trace}"/>`
   }
 
   function bus() {
@@ -857,7 +857,7 @@ function artwork(name: string, color: Palette): string {
       ]
         .map(
           ([x, y]) =>
-            `<circle cx="${x}" cy="${y}" r="8" fill="${color.top}"/><circle cx="${x}" cy="${y}" r="3" fill="${color.trace}" stroke="none"/>`,
+            `<circle cx="${x}" cy="${y}" r="8" fill="${color.top}"/><circle cx="${x}" cy="${y}" r="3" fill="${color.accent}" stroke="none"/>`,
         )
         .join("")}`
     )

@@ -294,3 +294,22 @@ test("a broadcast has independent IDs and a rejected binding leaves both deliver
   assert.equal(undo.revision, 7)
   assert.equal(previous.project.edges[0].metric, undefined)
 })
+
+test("review requires no write access and uses the same profile as export", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "relay-print-"))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const fixture = fileURLToPath(new URL("../skill/assets/distribution.relay.json", import.meta.url))
+  const options = { profile: "minimal", width: 1440 }
+  const [checked, invalid] = session([fixture], ["review", options], ["review", { width: 100 }])
+  assert.equal(checked.review.width, 1440)
+  assert.equal(checked.review.profile, "minimal")
+  assert.equal(checked.review.passed, true)
+  assert.ok(invalid.error)
+  const [saved] = session(
+    [fixture, "--output-dir", dir],
+    ["export", { ...options, name: "manual", format: "svg" }],
+  )
+  assert.equal(saved.file, "manual.svg")
+  const svg = readFileSync(join(dir, saved.file), "utf8")
+  assert.ok(svg.includes('width="1440"') && !svg.includes("Retain 30 d"))
+})
