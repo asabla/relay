@@ -6,9 +6,9 @@ Already have a Relay HTML file? Open it in your browser and [explore the map](do
 
 Export the same project as interactive HTML for readers and a static SVG for documentation. In a TypeScript application, connect OpenTelemetry data to inspect metrics, spans and logs as you follow a request.
 
-[Create your first map](#create-your-first-map) · [Use TypeScript](docs/typescript.md) · [Explore the ground station](https://asabla.github.io/relay/) · [Replay a failure](https://asabla.github.io/relay/simulation.html)
+[Try the agent skill](https://asabla.github.io/relay/) · [Create your first map](#create-your-first-map) · [Use TypeScript](docs/typescript.md) · [Explore the ground station](https://asabla.github.io/relay/map.html) · [Replay a failure](https://asabla.github.io/relay/simulation.html)
 
-[![Ground station map. The gateway sends frames to the decoder and archive. Status events travel through the event bus to the monitor.](https://asabla.github.io/relay/svg/ground-station-mission-control.svg)](https://asabla.github.io/relay/)
+[![Ground station map. The gateway sends frames to the decoder and archive. Status events travel through the event bus to the monitor.](https://asabla.github.io/relay/svg/ground-station-mission-control.svg)](https://asabla.github.io/relay/map.html)
 
 ## Create your first map
 

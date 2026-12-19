@@ -1,6 +1,9 @@
 <main>
   <div class="heading">
-    <h1>Flight lab</h1>
+    <div>
+      <h1>Flight lab</h1>
+      <p id="lab-help">Inspect the checkout recording or open your own Relay project.</p>
+    </div>
     <div class="lab-keys">
       <button aria-controls="files" aria-expanded="false">Project</button>
       <button aria-controls="edit" aria-expanded="false">Edit</button>
@@ -24,7 +27,11 @@
     <p>Project files and recordings stay in this browser.</p>
   </div>
   <div id="edit" hidden>
-    <div class="lab-keys">
+    <div class="lab-keys" id="target-type">
+      <button id="nodes" aria-pressed="true">Components</button>
+      <button id="edges" aria-pressed="false">Connections</button>
+    </div>
+    <div class="lab-keys" id="node-fields">
       <label>
         Component
         <select id="component"></select>
@@ -41,6 +48,18 @@
         Zone
         <input id="boundary" />
       </label>
+    </div>
+    <div class="lab-keys" id="edge-fields" hidden>
+      <label>Connection<select id="edge"></select></label>
+      <label>Caption<input id="edge-label" /></label>
+      <label>Note<input id="annotation" /></label>
+      <label>Line type<select id="kind"></select></label>
+      <label>Direction<select id="direction"></select></label>
+      <label>Step<select id="waypoint"></select></label>
+      <label>Start port<select id="fromPort"></select></label>
+      <label>End port<select id="toPort"></select></label>
+    </div>
+    <div class="lab-keys">
       <button id="apply">Apply</button>
       <button id="undo" disabled>Undo</button>
     </div>

@@ -1,0 +1,23 @@
+{
+  "services": {
+    "web": {
+      "image": "nginx:1.28",
+      "depends_on": [
+        "api"
+      ]
+    },
+    "api": {
+      "image": "example/api:1",
+      "depends_on": [
+        "db",
+        "cache"
+      ]
+    },
+    "db": {
+      "image": "postgres:17"
+    },
+    "cache": {
+      "image": "redis:8"
+    }
+  }
+}

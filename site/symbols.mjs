@@ -89,8 +89,7 @@ function preview(item, theme) {
   get("#meaning").textContent = item.getAttribute("aria-description")
   get("#part").textContent = "SYM / " + String(items.indexOf(item) + 1).padStart(3, "0")
   get(".download").href = get("#spec img").src
-  property.textContent = 'symbol: "' + id + '"'
-  copy.textContent = "Copy"
+  updateReference(item, theme)
 }
 
 function show() {
@@ -219,3 +218,36 @@ copy.onclick = async () => {
 
 window.addEventListener("hashchange", show)
 show()
+
+function updateReference(item, theme) {
+  const { symbol, example } = item.dataset
+  const link = get("#example-link")
+  link.hidden = !example
+  link.href = "./exports.html#" + new URLSearchParams({ diagram: example, theme })
+  const peers = items.filter((link) => link !== item && link.parentElement === item.parentElement)
+  get("#context-links").hidden = !peers.length
+  get("#related").replaceChildren(
+    ...peers.slice(0, 6).map((peer) => {
+      const reference = document.createElement("a")
+      reference.textContent = peer.textContent.trim()
+      reference.href = hash(peer, theme)
+      return reference
+    }),
+  )
+  const buttons = document.querySelectorAll("[data-code]")
+
+  function format(code) {
+    for (const button of buttons) {
+      button.setAttribute("aria-pressed", String(code === button.dataset.code))
+    }
+
+    property.textContent = code === "ts" ? 'symbol: "' + symbol + '"' : JSON.stringify({ symbol })
+    copy.textContent = "Copy"
+  }
+
+  for (const button of buttons) {
+    button.onclick = () => format(button.dataset.code)
+  }
+
+  format(get("[data-code][aria-pressed=true]").dataset.code)
+}

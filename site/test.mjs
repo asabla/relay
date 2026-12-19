@@ -43,9 +43,19 @@ async function open(t, path = "", options = {}) {
   return page
 }
 
+async function skipToContent(page) {
+  const selected = page.url()
+  await page.locator(".skip").press("Enter")
+  assert.ok(await page.locator("#main:focus").count())
+  assert.equal(page.url(), selected)
+}
+
 test("the artifact contains browser assets, standalone exports and the skill archive", async () => {
   const files = await readdir(new URL("../dist/pages/", import.meta.url), { recursive: true })
-  assert.equal(files.filter((name) => name.startsWith("svg/") && name.endsWith(".svg")).length, 14)
+  assert.equal(
+    files.filter((name) => name.startsWith("svg/") && name.endsWith(".svg")).length,
+    13 * 11,
+  )
   const icons = Object.keys(symbols).flatMap((id) =>
     ["manual", "mission-control"].map((theme) => `symbols/${id}-${theme}.svg`),
   )
@@ -75,9 +85,16 @@ test("the artifact contains browser assets, standalone exports and the skill arc
   }
 })
 
-test("all five views offer the same downloadable Relay skill", async (t) => {
-  const page = await open(t)
-  for (const name of ["", "exports.html", "symbols.html", "simulation.html", "lab.html"]) {
+test("all six views offer the same downloadable Relay skill", async (t) => {
+  const page = await open(t, "map.html")
+  for (const name of [
+    "",
+    "map.html",
+    "exports.html",
+    "symbols.html",
+    "simulation.html",
+    "lab.html",
+  ]) {
     await page.goto(base + name)
     const link = page.getByRole("link", { name: "Download agent skill" })
     assert.equal(await link.getAttribute("href"), "./relay-skill.zip")
@@ -93,7 +110,7 @@ test("all five views offer the same downloadable Relay skill", async (t) => {
 })
 
 test("map navigation, service details and replay work under the project prefix", async (t) => {
-  const page = await open(t)
+  const page = await open(t, "map.html")
   const map = page.locator("#host svg")
   await map.waitFor()
   await page.locator('[data-scenario="slow"]').click()
@@ -120,7 +137,7 @@ test("map navigation, service details and replay work under the project prefix",
   assert.equal(await page.locator("#count").innerText(), "18 / 18")
   await page.getByRole("link", { name: "System map" }).click()
   await map.waitFor()
-  assert.equal(page.url(), base)
+  assert.equal(page.url(), base + "map.html")
 })
 
 test("SVG selection, share links and the download use the same rendered image", async (t) => {
@@ -128,7 +145,7 @@ test("SVG selection, share links and the download use the same rendered image", 
   const slugs = await page
     .locator("#diagram option")
     .evaluateAll((options) => options.map((o) => o.value))
-  assert.equal(slugs.length, 7)
+  assert.equal(slugs.length, 13)
   for (const slug of slugs) {
     await page.selectOption("#diagram", slug)
     for (const theme of ["manual", "mission-control"]) {
@@ -152,6 +169,7 @@ test("SVG selection, share links and the download use the same rendered image", 
   assert.equal(image, await (await fetch(base + "svg/processor-mission-control.svg")).text())
   assert.match(image, /Image processor/)
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await skipToContent(page)
   await page.locator("#copy").click()
   await page.getByText("Copied", { exact: true }).waitFor()
   assert.equal(
@@ -160,10 +178,10 @@ test("SVG selection, share links and the download use the same rendered image", 
   )
 })
 
-test("all fourteen diagrams are available without JavaScript", async (t) => {
+test("all original sizes are available without JavaScript", async (t) => {
   const page = await open(t, "exports.html", { javaScriptEnabled: false })
   const links = page.locator(".static-list a")
-  assert.equal(await links.count(), 14)
+  assert.equal(await links.count(), 26)
   assert.ok(await links.first().isVisible())
   await links.last().click()
   assert.equal(page.url(), base + "svg/processor-mission-control.svg")
@@ -171,7 +189,10 @@ test("all fourteen diagrams are available without JavaScript", async (t) => {
 })
 
 test("mobile navigation keeps overflow inside the diagrams", async (t) => {
-  const page = await open(t, "", { viewport: { width: 390, height: 844 }, reducedMotion: "reduce" })
+  const page = await open(t, "map.html", {
+    viewport: { width: 390, height: 844 },
+    reducedMotion: "reduce",
+  })
   for (const section of ["Simulation", "Symbols", "SVG exports", "System map"]) {
     await page.getByRole("link", { name: section }).click()
     await page
@@ -192,7 +213,7 @@ test("mobile navigation keeps overflow inside the diagrams", async (t) => {
 })
 
 test("scale markers stay at the configured limits in both warning directions", async (t) => {
-  const page = await open(t)
+  const page = await open(t, "map.html")
   for (const [id, marker, fraction] of [
     ["DC-01", "[data-threshold]", 200 / 500],
     ["ST-01", "[data-lower]", 900 / 1200],
@@ -211,7 +232,7 @@ test("scale markers stay at the configured limits in both warning directions", a
 })
 
 test("pausing preserves the scenario and sample age across views", async (t) => {
-  const page = await open(t)
+  const page = await open(t, "map.html")
   await page.clock.install()
   await page.locator('[data-scenario="slow"]').click()
   const feed = page.locator("#feed")
@@ -432,11 +453,11 @@ test("inspecting a retry pauses the clock and keeps keyboard focus through servi
 })
 
 test("the standard navigator keeps the selection in view after rotation", async (t) => {
-  const page = await open(t, "", {
+  const page = await open(t, "map.html", {
     viewport: { width: 1440, height: 900 },
     reducedMotion: "reduce",
   })
-  for (const path of ["", "simulation.html"]) {
+  for (const path of ["map.html", "simulation.html"]) {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.goto(base + path)
     const selected = page.locator("[data-node][aria-pressed=true]")
@@ -454,7 +475,10 @@ test("the standard navigator keeps the selection in view after rotation", async 
 })
 
 test("the selected component and path remain visible on narrow screens", async (t) => {
-  const page = await open(t, "", { viewport: { width: 360, height: 800 }, reducedMotion: "reduce" })
+  const page = await open(t, "map.html", {
+    viewport: { width: 360, height: 800 },
+    reducedMotion: "reduce",
+  })
   const title = page.locator("[data-relay-path] strong")
   const selection = page.locator('[data-node][aria-pressed="true"]')
   const visible = async (target) => {
@@ -475,7 +499,7 @@ test("the selected component and path remain visible on narrow screens", async (
 })
 
 test("the guided route loops across both services and keeps keyboard control", async (t) => {
-  const page = await open(t, "", { reducedMotion: "reduce" })
+  const page = await open(t, "map.html", { reducedMotion: "reduce" })
   await page.clock.install({ time: new Date("2026-01-01T10:00:00Z") })
   await page.clock.pauseAt(new Date("2026-01-01T10:00:01Z"))
   const step = page.locator("#step")
@@ -601,6 +625,7 @@ test("symbol search, deep links, copying and downloads use the visible selection
   await filter.fill("SATELLITE")
   assert.equal(await page.locator("#property").textContent(), 'symbol: "satellite"')
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await skipToContent(page)
   await page.locator("#copy").click()
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'symbol: "satellite"')
   await page.reload()
@@ -614,7 +639,10 @@ test("symbol search, deep links, copying and downloads use the visible selection
 })
 
 test("the component picker inspects services without drilling in and fit is reversible", async (t) => {
-  const page = await open(t, "", { viewport: { width: 360, height: 800 }, reducedMotion: "reduce" })
+  const page = await open(t, "map.html", {
+    viewport: { width: 360, height: 800 },
+    reducedMotion: "reduce",
+  })
   const picker = page.getByRole("combobox", { name: "Find component" })
   const fit = page.getByRole("button", { name: "Fit diagram to width" })
   const width = () => page.locator("#host svg").evaluate((el) => el.clientWidth)
@@ -937,4 +965,188 @@ test("inspector follows endpoints and keeps the selected item on screen after re
   await search.fill("ORD")
   await search.press("Enter")
   assert.equal(await p.locator("[data-node][aria-pressed=true]").getAttribute("data-node"), "ORD")
+})
+
+test("every skill prompt pairs the saved preview with its project, map and download", async (t) => {
+  const page = await open(t)
+  const names = ["routing", "checkout", "distribution", "traces", "compose", "packages"]
+  for (const name of names) {
+    await page.locator('[data-key="' + name + '"]').click()
+    for (const suffix of ["", "-edited"]) {
+      const slug = name + suffix
+      await page.locator('#json[download="' + slug + '.relay.json"]').waitFor()
+      assert.equal(
+        await page.locator("#image").getAttribute("src"),
+        base + "examples/" + slug + ".svg",
+      )
+      await page.locator("#image").evaluate((img) => img.decode())
+      assert.equal(await page.locator("#lab").getAttribute("href"), "./lab.html?example=" + slug)
+      for (const [id, extension] of Object.entries({
+        json: "relay.json",
+        html: "html",
+        svg: "svg",
+      })) {
+        const link = page.locator("#" + id)
+        const file = slug + "." + extension
+        assert.equal(await link.getAttribute("download"), file)
+        const path = await link.getAttribute("href")
+        assert.equal(path, "./examples/" + file)
+        const result = await fetch(new URL(path, base))
+        assert.ok(result.ok)
+        const body = await result.text()
+        assert.ok(body.includes(id === "html" ? "<html" : id === "svg" ? "<svg" : '"nodes"'))
+      }
+
+      if (!suffix) {
+        await page.locator("#next").press("Enter")
+      }
+    }
+  }
+
+  await page.reload()
+  await page.locator("#heading", { hasText: "Review a dependency change" }).waitFor()
+  await page.locator("#next").click()
+  await page.locator("#heading", { hasText: "Map a repository" }).waitFor()
+})
+
+test("the setup dialog and full-screen map restore keyboard focus", async (t) => {
+  const page = await open(t, "#routing/edit")
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
+  await skipToContent(page)
+  await page.locator("#copy").click()
+  const prompt = await page.locator("#prompt").innerText()
+  await page.getByText("Prompt copied", { exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), prompt)
+  await page.locator("#start").press("Enter")
+  assert.equal(
+    await page.locator("#startBox a[download]").getAttribute("href"),
+    "./relay-skill.zip",
+  )
+  await page.locator("#use").click()
+  await page.locator("#use", { hasText: "Prompt copied" }).waitFor()
+  const both = await page.evaluate(() => navigator.clipboard.readText())
+  assert.ok(both.startsWith("Use $relay") && both.endsWith(prompt))
+  await page.keyboard.press("Escape")
+  assert.ok(await page.locator("#start:focus").count())
+  await page.locator("#enlarge").press("Enter")
+  await page.locator("#zoom").click()
+  await page.locator("#content .zoom").waitFor()
+  await page.keyboard.press("Escape")
+  await page.locator("#open").press("Enter")
+  const frame = page.frameLocator("#view iframe")
+  await frame.locator('[data-node="SAT"]').first().waitFor()
+  assert.equal(await frame.locator('[data-node="ALM"]').count(), 0)
+  await page.locator("#view .close").click()
+  assert.ok(await page.locator("#open:focus").count())
+})
+
+test("the skill examples remain downloadable without scripts", async (t) => {
+  const page = await open(t, "", { javaScriptEnabled: false })
+  const links = page.locator("main noscript a")
+  assert.equal(await links.count(), 36)
+  assert.ok(await links.first().isVisible())
+  assert.equal(await page.locator(".demo").isVisible(), false)
+})
+
+test("a skill example can be edited in the Lab without adding demo telemetry", async (t) => {
+  const page = await open(t, "#routing")
+  await page.locator("#lab").click()
+  await page.locator('[data-node="RX"]').first().waitFor()
+  assert.ok(await page.locator("#playback").isDisabled())
+  await page.locator('[aria-controls="edit"]').click()
+  await page.locator("#edges").click()
+  await page.selectOption("#edge", "RX-DEC")
+  assert.equal(await page.locator("#waypoint").inputValue(), "encrypt")
+  await page.selectOption("#waypoint", "transform")
+  await page.locator("#annotation").fill("Convert format")
+  await page.locator("#apply").click()
+  await page.locator('[data-waypoint="transform"]').first().waitFor()
+  const source = JSON.parse(await page.locator("#editor").inputValue())
+  const edge = source.edges.find((e) => e.id === "RX-DEC")
+  assert.equal(edge.annotation, "Convert format")
+  assert.equal(edge.waypoint, "transform")
+  assert.equal(source.nodes.length, 11)
+  await page.locator("#undo").click()
+  await page.locator('[data-waypoint="encrypt"]').first().waitFor()
+  await page.locator('[aria-controls="files"]').click()
+  const download = page.waitForEvent("download")
+  await page.locator("#save-project").click()
+  assert.deepEqual(
+    JSON.parse(await readFile(await (await download).path(), "utf8")),
+    await (await fetch(base + "examples/routing.relay.json")).json(),
+  )
+})
+
+test("the trace example follows both payment attempts into the recorder", async (t) => {
+  const page = await open(t, "#traces/edit")
+  await page.locator("#lab").click()
+  await page.locator("#origin", { hasText: "Synthetic trace" }).waitFor()
+  const first = page.locator("#waterfall button", { hasText: "payments 503" })
+  const second = page.locator("#waterfall button", { hasText: "payments 200" })
+  assert.match(await first.textContent(), /80 ms/)
+  assert.match(await second.textContent(), /45 ms/)
+  await first.click()
+  assert.match(await page.locator("#evidence-log").innerText(), /3333333333333333/)
+  assert.match(await page.locator("#evidence-log strong").innerText(), /HTTP 503 · 80 ms/)
+  assert.equal(await first.getAttribute("aria-description"), "HTTP 503")
+  await second.click()
+  assert.match(await page.locator("#evidence-log").innerText(), /4444444444444444/)
+  assert.equal(await page.locator("#signal").inputValue(), "payments")
+})
+
+test("the diagram guide starts collapsed and legacy service links still work", async (t) => {
+  const page = await open(t, "map.html")
+  assert.equal(await page.locator("#inspect").getAttribute("aria-expanded"), "false")
+  assert.ok(await page.locator(".inspector").isHidden())
+  await page.locator("#inspect").press("Enter")
+  assert.ok(await page.locator(".inspector").isVisible())
+  await page.goto(base + "#decoder")
+  await page.waitForURL(base + "map.html#decoder")
+  await page.locator('[data-node="DC-B"]').waitFor()
+})
+
+test("code and publication controls preserve the selected symbol and diagram", async (t) => {
+  const page = await open(t, "symbols.html#symbol=antenna")
+  await page.locator("[data-code=json]").click()
+  assert.deepEqual(JSON.parse(await page.locator("#property").textContent()), { symbol: "antenna" })
+  await page.locator("#example-link").click()
+  await page.selectOption("#width", "1120")
+  await page.selectOption("#profile", "monochrome")
+  await page.waitForURL(/profile=monochrome/)
+  await page.reload()
+  assert.equal(await page.locator("#width").inputValue(), "1120")
+  const url = base + "svg/ground-station-monochrome-1120.svg"
+  assert.equal(await page.locator(".download").getAttribute("href"), url)
+  assert.ok((await page.locator("#markdown").inputValue()).includes(url))
+  assert.equal(
+    await page.locator(".paper img").evaluate(async (img) => {
+      await img.decode()
+      return img.naturalWidth
+    }),
+    1120,
+  )
+})
+
+test("the skill demo keeps its diagram and file controls together on desktop", async (t) => {
+  const page = await open(t, "", { viewport: { width: 1440, height: 900 } })
+  await page.evaluate(() => document.fonts.ready)
+  await page.locator("#image").evaluate((image) => image.decode())
+  const image = await page.locator("#image").boundingBox()
+  assert.ok(image.width > 850)
+  const explore = await page.locator("#open").boundingBox()
+  const json = await page.locator("#json").boundingBox()
+  assert.ok(explore.y >= image.y + image.height - 1)
+  assert.ok(Math.abs(explore.y - json.y) < 10)
+  assert.ok(json.y + json.height <= 900)
+  assert.ok(json.x + json.width <= 1440)
+})
+
+test("an unknown project link opens the Lab with a clear fallback", async (t) => {
+  const page = await open(t, "lab.html?example=unknown")
+  await page
+    .getByText(/Unknown example/)
+    .first()
+    .waitFor()
+  assert.ok(await page.locator("#playback").isEnabled())
+  assert.equal(await page.locator("#origin").textContent(), "Demo · 30 s")
 })

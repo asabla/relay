@@ -159,7 +159,7 @@ Add `"$schema": "./relay.schema.json",` immediately after the opening brace in t
 
 ## Install in a harness
 
-Use **Download agent skill** at the bottom of the [Relay showcase](https://asabla.github.io/relay/) or run `npm run build:skill` in the Relay checkout after `npm ci`. The build creates `dist/relay-skill.zip` and the unpacked `dist/skill/relay/`. Build from the same revision as these docs if the deployed site has an older version.
+Choose **Get the skill** in the [Relay showcase](https://asabla.github.io/relay/) and download the ZIP or run `npm run build:skill` in the Relay checkout after `npm ci`. The build creates `dist/relay-skill.zip` and the unpacked `dist/skill/relay/`. Build from the same revision as these docs if the deployed site has an older version.
 
 For a Codex project, put the archive in the root of the target repository and run the following commands there.
 
@@ -172,6 +172,8 @@ node .agents/skills/relay/scripts/relay.mjs --help
 For user-wide Codex access, extract to `~/.agents/skills`. For other [Agent Skills](https://agentskills.io/specification) harnesses, use the extracted `relay` folder containing `SKILL.md`. The harness needs Node.js 24 and permission to read the project and write outputs.
 
 > Use $relay to map this repository. Include external dependencies and a detail view of one service. Identify uncertain links and return editable JSON, a README image and an offline HTML map.
+
+To try a saved example first, open [the payment trace](https://asabla.github.io/relay/#traces). Download the synthetic input and place it in your workspace. Copy the initial prompt into the agent. Select **Explain the retry** to compare the follow-up with the original project.
 
 The agent reads available evidence and writes the project. To infer service calls from an OTLP trace export, use [discover](#discover-a-system). To step through a recording, use [Flight lab](../../docs/exploration.md#explore-a-recorded-request).
 

@@ -2,7 +2,7 @@
   <div class="heading">
     <div>
       <h1>Symbol library</h1>
-      <p>Browse by category, copy a TypeScript property or download an SVG.</p>
+      <p>Find a symbol by role, copy its code or download the artwork.</p>
     </div>
     <div class="switches" role="group" aria-label="Theme">
       <button data-theme="mission-control" aria-pressed="true">Mission control</button>
@@ -33,11 +33,17 @@
           <h2></h2>
           <p id="meaning"></p>
         </div>
+        <div class="formats" role="group" aria-label="Code format">
+        <button data-code="ts" aria-pressed="true">TypeScript</button>
+        <button data-code="json" aria-pressed="false">JSON</button>
+        </div>
         <div class="property">
           <code id="property"></code>
           <button id="copy" aria-label="Copy symbol property">Copy</button>
         </div>
         <a class="download" download>Download SVG</a>
+        <details id="context-links"><summary>Related symbols</summary><div id="related"></div></details>
+        <a id="example-link" class="guide" hidden>View in a diagram →</a>
         <a class="guide" href="https://github.com/asabla/relay/tree/main/packages/renderer#symbols">Use symbols in TypeScript</a>
       </section>
     </div>

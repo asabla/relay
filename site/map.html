@@ -1,34 +1,10 @@
 <main>
   <div class="heading">
     <div>
-      <h1>Interactive system map</h1>
-      <p>Play a frame or open a service to inspect it.</p>
+      <h1>Ground station</h1>
+      <p>Play a frame, open the decoder or select Slow decode to investigate a delay.</p>
     </div>
-    <svg class="horizon" viewBox="0 0 496 112" aria-hidden="true" fill="none">
-      <!-- Ground track and sunset over the receiving station. -->
-      <circle cx="329" cy="65" r="49" fill="#ef5728"/>
-      <path d="M276 54h106M276 59h106M276 65h106M276 72h106M276 80h106" stroke="var(--paper)" stroke-width="2.5"/>
-      <path d="M85 105Q242 -18 460 33" stroke="#7d8378" stroke-dasharray="4 5"/>
-      <path d="M26 69h8m-4-4v8m79-35h8m-4-4v8m99 15h8m-4-4v8m196-37h8m-4-4v8m43 19h8m-4-4v8" stroke="#687674"/>
-      <g transform="translate(177 49) rotate(-23)" fill="var(--ink)">
-        <path d="M-31-7h20V7h-20zm42 0h20V7H11zM-7-10H7v20H-7zM-5 12q5 9 10 0z"/>
-        <path d="M-14 0h28" stroke="var(--ink)" stroke-width="2"/>
-        <path d="M-24-7V7m6-14V7m36-14V7m6-14V7M-31 0h20M11 0h20" stroke="var(--paper)"/>
-      </g>
-      <path d="M0 112l67-18 17 2 52-21 17 7 12-1 35 14 56-23 23 9 31-15 33 15 31-6 28 10 51-19 43 12v34Z" fill="#a9b0a2"/>
-      <path d="M38 112l91-18 32 4 37-12 8 2 23-10 45 12 22-4 64 18 80-19 56-6v33Z" fill="#536866"/>
-      <path d="M82 112l73-9 12 2 59-10 67 11 47-13 57 6 76-16 23 4v25Z" fill="var(--ink)"/>
-      <g transform="translate(396 62)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round">
-        <path d="M-18 37L-6 0H6L18 37ZM-15 31L10 12H-10L15 31ZM-13 23H13"/>
-        <path d="M-9-5H9V7H-9zM-22 34h44v5h-44z" fill="var(--ink)"/>
-        <g transform="rotate(32)">
-          <path d="M-50-30Q0 24 50-30Z" fill="var(--ink)"/>
-          <path d="M-41-30L0-56L41-30M-20-30L0-56L20-30" stroke-width="2"/>
-          <path d="M-4-59h8v6h-8z" fill="var(--ink)"/>
-          <path d="M-43-27H43M-27-23L-9-7M27-23L9-7M0-23V-6" stroke="var(--paper)" stroke-width="1.5"/>
-        </g>
-      </g>
-    </svg>
+    <button id="inspect" aria-controls="station" aria-expanded="false">Inspect</button>
   </div>
   <div class="housing">
     <div class="controls">
@@ -56,7 +32,7 @@
       <div id="legs" role="group" aria-label="Jump to flow stage"></div>
       <span id="step"></span>
     </div>
-    <div class="console">
+    <div class="console" id="station">
       <div id="host"></div>
       <div class="map-key">
         <span><b>→</b> Data flow</span>
@@ -88,7 +64,4 @@
 <script type="importmap">
   {"imports":{"@relay/core":"./core/index.js","@relay/renderer/browser":"./renderer/browser.js"}}
 </script>
-<script type="module">
-  import {startStation} from "./interactive.mjs"
-  startStation()
-</script>
+<script type="module" src="./map.mjs"></script>
