@@ -2,7 +2,7 @@ import { discover } from "./discover.mjs"
 import { serve } from "./mcp.mjs"
 import { edit } from "./edit.mjs"
 import { parseArgs } from "node:util"
-import { render } from "./export.mjs"
+import { publication, render } from "./export.mjs"
 import { search } from "./catalog.mjs"
 import { schema } from "./schema.mjs"
 import { Problem, readProject, inspect, describe } from "./project.mjs"
@@ -15,12 +15,15 @@ const options = {
   kind: { type: "string" },
   bundle: { type: "string" },
   annotation: { type: "string" },
+  marker: { type: "string" },
   targets: { type: "string" },
   event: { type: "string" },
   metric: { type: "string" },
   span: { type: "string" },
   layer: { type: "string" },
   preset: { type: "string" },
+  width: { type: "string" },
+  profile: { type: "string" },
   workspace: { type: "string" },
   external: { type: "boolean" },
   name: { type: "string" },
@@ -326,6 +329,10 @@ async function execute() {
 
   if (command === "describe") {
     return describeProject(project, source, values)
+  }
+
+  if (command === "review") {
+    return json(publication(project, values).review)
   }
 
   if (command === "validate" || command === "inspect") {

@@ -21,18 +21,19 @@ export function placeLabels(
   live?: ReadonlySet<string>,
   onCollision?: (id: string) => void,
   bands: readonly { zone: string; x: number; y: number }[] = [],
+  size = 12,
 ) {
   const obstacles = labelObstacles(routes, centers, halfWidth, bands)
 
   const labels = []
   for (const route of routes) {
     const { edge, points } = route
-    const size = labelSize(route, live)
-    if (!size) {
+    const dimensions = labelSize(route, size, live)
+    if (!dimensions) {
       continue
     }
 
-    const { caption, radius, halfHeight, extra } = size
+    const { caption, radius, halfHeight, extra, marker, noteWidth } = dimensions
     let best: Box | undefined
     let fewest = Infinity
     const consider = (x: number, y: number) => {
@@ -79,8 +80,11 @@ export function placeLabels(
               continue
             }
 
-            consider(x + offset, y - 15 - extra)
-            consider(x + offset, y + 15 + extra)
+            const clearance = Math.max(15, halfHeight + 7) + extra
+            // Start outside a pair of opposed channels.
+            const sign = points.length === 2 && y > centers.get(edge.from)![1] ? 1 : -1
+            consider(x + offset, y + sign * clearance)
+            consider(x + offset, y - sign * clearance)
           }
         }
       }
@@ -129,9 +133,11 @@ export function placeLabels(
       labels.push({
         id: edge.id,
         text: caption,
+        marker,
+        noteWidth,
         edge,
         x: box.left + radius,
-        y: box.top + halfHeight + 4,
+        y: box.top + halfHeight + Math.round(size * 0.32),
       })
       obstacles.push(box)
     }
@@ -173,7 +179,15 @@ function labelObstacles(
   return obstacles
 }
 
-function labelSize({ edge, joined }: Route, live?: ReadonlySet<string>) {
+export function lineSpacing(live: boolean, size: number, caption: boolean) {
+  if (!caption) {
+    return 0
+  }
+
+  return live ? 26 : Math.ceil(size * 0.7) * 2
+}
+
+function labelSize({ edge, joined, points }: Route, size: number, live?: ReadonlySet<string>) {
   const bound = live?.has(edge.id)
   const caption = edge.label ?? (joined ? "" : edge.bundle) ?? ""
   const secondary = !!(edge.annotation || edge.span || edge.metric)
@@ -182,8 +196,41 @@ function labelSize({ edge, joined }: Route, live?: ReadonlySet<string>) {
   }
 
   // Keep a second line under the protocol for live values, even before the first sample.
-  const extra = (bound || secondary) && caption ? 9 : 0
-  const halfHeight = live ? 12 : 9
-  const radius = Math.max(live ? 36 : 0, Math.ceil(connectionWidth(edge) / 2) + 4)
-  return { caption, extra, halfHeight, radius }
+  const extra = lineSpacing(!!live, size, !!caption && !!(bound || secondary)) / 2
+  const halfHeight = Math.max(live ? 12 : 9, Math.ceil(size * 0.58))
+  const width = measureLabel(
+    edge,
+    caption,
+    size,
+    !!live,
+    joined ? Math.abs(points[0]![0] - points[1]![0]) : Infinity,
+  )
+  return { caption, extra, halfHeight, ...width }
+}
+
+// A short branch can lose the optional pictogram. Preserve the authored text.
+function measureLabel(
+  edge: Route["edge"],
+  caption: string,
+  size: number,
+  live: boolean,
+  room: number,
+) {
+  if (size === 12) {
+    return {
+      marker: !!edge.marker,
+      noteWidth: 0,
+      radius: Math.max(live ? 36 : 0, Math.ceil(connectionWidth(edge) / 2) + 4),
+    }
+  }
+
+  const max = Math.max(0, room - 22)
+  const natural = textWidth(edge.annotation ?? "", size * 0.8)
+  const marker = !!edge.marker && natural + size * 1.35 <= max
+  const noteWidth = natural > max ? Math.max(natural * 0.8, max) : 0
+  const width = Math.max(
+    textWidth(caption, size),
+    (noteWidth || natural) + (marker ? size * 1.35 : 0),
+  )
+  return { marker, noteWidth, radius: Math.ceil(width / 2) + 4 }
 }

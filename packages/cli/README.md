@@ -139,6 +139,7 @@ Omit the project path to start from a single component with `relay_start`. Omit 
 | Build a diagram | `relay_start`, `relay_add`, `relay_connect`, `relay_detail` |
 | Change components or positions | `relay_update`, `relay_rename`, `relay_unpin`, `relay_layout`, `relay_remove` |
 | Check or reverse a change | `relay_inspect`, `relay_undo` |
+| Check a print profile at the target width | `relay_review` |
 | Get editable source or save a file | `relay_project`, `relay_export` |
 
 To export a path from the telemetry project, pass the same `target` and `direction` to `relay_dependencies` and `relay_export`. For example, call `relay_export` with `{"name":"logs","format":"svg","target":"LOG","direction":"upstream","notes":true,"theme":"manual"}`.
@@ -188,11 +189,13 @@ Run `node relay.mjs help render` or `node relay.mjs render --help` for examples.
 | `schema [-o file]` | Version 1.0 JSON Schema |
 | `validate <file> [--strict]` | Check project structure and references |
 | `inspect <file> [--view id] [--target id]` | Locate diagram and edge IDs for layout warnings |
+| `review <file> [--view id] [--profile name] [--width pixels]` | [Check connection labels and layout](../../docs/relationships.md#check-an-svg-at-publication-size) before export |
 | `layout <file> [-o file]` | Resolved JSON with positions and edge IDs |
 | `render <file> [--view id] [--target id] [-o file] [--format svg\|html] [--theme theme]` | Static overview or interactive map with details |
 
 - `-o` and `--output` select a file. Without one, render writes SVG to stdout by default. Use `--format html` to stream HTML. A file ending in `.svg` or `.html` selects that format. The extension and explicit format must agree.
 - `--view` chooses the starting diagram. An SVG contains only that diagram. HTML includes that diagram and all diagrams reachable from it. Export from the overview to let readers navigate the full project.
+- For a print SVG, use `--profile manual`, `--profile minimal` or `--profile monochrome` and an integer `--width` from 320 to 16384 pixels. Either option selects print output. The defaults are `manual` and 1120 px. You can specify `--view`. Omit other drawing options. The SVG excludes the recorded metrics, spans and logs. Check your labels and descriptions for sensitive content.
 - Use `--layer map|notes|metrics` to choose connection captions. See [output presets](../../docs/relationships.md#choose-an-output) for defaults.
 - `--target` selects a component or connection in that view. For SVG, add `--direction upstream` or `--direction downstream` to highlight a path and `--notes` to print descriptions. In HTML, readers choose the direction in the inspector and notes in **Map tools**.
 - `--theme manual` selects a light background. `--theme mission-control` selects a dark background. For SVG and the HTML fallback without JavaScript, the render option overrides the project theme for that export. The interactive viewer starts with the system preference unless you supply `--theme`. Switching themes saves the reader’s choice in browser storage when available. That choice takes precedence on subsequent visits.

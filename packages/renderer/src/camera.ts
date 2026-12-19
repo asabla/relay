@@ -75,6 +75,8 @@ export function measureLabelRoom(view: View) {
 /** Enlarge names and thin lines when the drawing is far away. The SVG style survives a theme change. */
 function applyReadability(view: View, scale: number) {
   const name = clamp(readableName / (16 * scale), 1, largestNameBoost)
+  const link = clamp(14 / scale, 16, 22)
+  view.svg.style.setProperty("--relay-link-size", link.toFixed(2) + "px")
   const line = clamp(readableLine / (1.75 * scale), 1, largestLineBoost)
   const badge = clamp(readableBadge / (badgeSize * scale), 1, largestBadgeBoost)
   view.svg.style.setProperty("--relay-label-boost", name.toFixed(3))

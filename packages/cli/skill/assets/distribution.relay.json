@@ -10,7 +10,8 @@
       "at": [
         0,
         1
-      ]
+      ],
+      "zone": "Space segment"
     },
     {
       "id": "GS",
@@ -19,7 +20,8 @@
       "at": [
         1,
         1
-      ]
+      ],
+      "zone": "Ground segment"
     },
     {
       "id": "RLY",
@@ -28,7 +30,8 @@
       "at": [
         2,
         1
-      ]
+      ],
+      "zone": "Ground segment"
     },
     {
       "id": "ARC",
@@ -37,7 +40,8 @@
       "at": [
         3,
         0
-      ]
+      ],
+      "zone": "Subscribers"
     },
     {
       "id": "OPS",
@@ -46,7 +50,8 @@
       "at": [
         3,
         1
-      ]
+      ],
+      "zone": "Subscribers"
     },
     {
       "id": "ALM",
@@ -55,7 +60,8 @@
       "at": [
         3,
         2
-      ]
+      ],
+      "zone": "Subscribers"
     }
   ],
   "edges": [
@@ -122,7 +128,8 @@
           23,
           21
         ]
-      }
+      },
+      "marker": "lock"
     },
     {
       "id": "archive",
@@ -173,7 +180,8 @@
           171,
           184
         ]
-      }
+      },
+      "marker": "clock"
     },
     {
       "id": "display",
@@ -194,7 +202,8 @@
           40,
           38
         ]
-      }
+      },
+      "marker": "refresh"
     },
     {
       "id": "alert",
@@ -215,7 +224,8 @@
           28,
           26
         ]
-      }
+      },
+      "marker": "limit"
     }
   ]
 }

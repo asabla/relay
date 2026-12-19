@@ -652,6 +652,12 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     )
   })
 
+  const branches = new Map(
+    Array.from(svg.querySelectorAll<SVGPathElement>("[data-delivery]"), (el) => [
+      el.dataset.delivery!,
+      el,
+    ]),
+  )
   diagram.edges.forEach((edge, i) => {
     const group = edges[i]!
     const label = labels.get(edge.id)
@@ -660,6 +666,11 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     hit.setAttribute("stroke-width", "24")
     hit.setAttribute("vector-effect", "non-scaling-stroke")
     group.append(hit)
+    const branch = branches.get(edge.id)
+    if (branch) {
+      bundlePreview(branch, group, label, events.signal)
+    }
+
     if (label) {
       wrapLabel(edge, group, label)
     }
@@ -672,7 +683,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     if (label && edge.label && live.has(edge.id)) {
       slot = doc.createElementNS(SVG_NS, "tspan")
       slot.setAttribute("x", label.getAttribute("x")!)
-      slot.setAttribute("dy", "16")
+      slot.setAttribute("dy", "26")
       label.append(slot)
     }
 
@@ -696,11 +707,12 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
     area.setAttribute(
       "height",
       edge.label && (live.has(edge.id) || edge.annotation || edge.span || edge.metric)
-        ? "42"
+        ? "52"
         : "24",
     )
     area.setAttribute("fill", "transparent")
     button.dataset.edgeLabel = edge.id
+    button.toggleAttribute("data-marked", !!edge.marker)
     label.removeAttribute("data-edge-label")
     label.replaceWith(button)
     button.append(area, label)
@@ -1165,4 +1177,23 @@ function createViewport(
   fitWidth(false)
 
   return { viewport, svg, fitWidth }
+}
+
+function bundlePreview(
+  branch: SVGPathElement,
+  group: SVGGElement,
+  label: SVGTextElement | undefined,
+  signal: AbortSignal,
+) {
+  function mark(active: boolean) {
+    branch.toggleAttribute("data-branch-hover", active)
+  }
+
+  for (const target of [group, label]) {
+    target?.addEventListener("pointerenter", () => mark(true), { signal })
+    target?.addEventListener("pointerleave", () => mark(false), { signal })
+  }
+
+  group.addEventListener("focus", () => mark(true), { signal })
+  group.addEventListener("blur", () => mark(false), { signal })
 }

@@ -56,6 +56,13 @@ export const commands = {
     ],
     example: "init --template microservices -o checkout.relay.json",
   },
+  review: {
+    options: ["view", "profile", "width"],
+    description: "Check print label size and layout. Return a JSON report.",
+    usage: "review <file> [--view id] [--profile manual|minimal|monochrome] [--width pixels]",
+    notes: [input, "Use the same profile and width with render to save the reviewed SVG."],
+    example: "review architecture.relay.json --profile manual --width 1120",
+  },
   render: {
     options: [
       "output",
@@ -68,6 +75,8 @@ export const commands = {
       "notes",
       "layer",
       "preset",
+      "profile",
+      "width",
     ],
     usage:
       "render <file> [-o file] [--view id] [--target id [--direction upstream|downstream]] [--layer map|notes|metrics] [--preset name] [--notes] [--format svg|html] [--theme mission-control|manual]",
@@ -78,6 +87,7 @@ export const commands = {
       "The .svg or .html extension sets the format. Without an output path, stdout defaults to SVG.",
       "Use --target to highlight a component or link. Other items remain visible.",
       "For SVG, add --direction upstream or --direction downstream to follow all dependencies of the target.",
+      "For print SVG use --profile manual, minimal or monochrome with --width in pixels (default 1120).",
       "Use --layer map, notes or metrics for connection labels. Choose --preset documentation, architecture, interactive, operations, investigation or presentation.",
       "For SVG, use --notes to print component descriptions below the map.",
       "Use --view to start at a detail diagram. SVG contains only this view. --theme overrides the project theme.",
@@ -97,6 +107,7 @@ export const commands = {
     description: "Make one validated change to a project.",
     notes: [
       "Use --direction both for one two-way channel or --kind event for asynchronous delivery.",
+      "For annotate, use --marker lock, clock, refresh or limit with the note.",
       "For broadcast, separate --targets with commas. For bind, supply --metric or --span as JSON.",
       input,
       write,

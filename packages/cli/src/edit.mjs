@@ -1,7 +1,7 @@
 import { broadcast } from "@relay/core"
 import { Problem, findView, readProject } from "./project.mjs"
 
-const connectionFields = ["kind", "direction", "annotation", "bundle"]
+const connectionFields = ["kind", "direction", "annotation", "marker", "bundle"]
 export const actions = {
   broadcast: {
     description: "Publish one event to distinct receiving components. Choose a stable ID prefix.",
@@ -11,7 +11,7 @@ export const actions = {
   annotate: {
     description: "Add or replace a short connection note.",
     required: ["id", "annotation"],
-    optional: [],
+    optional: ["marker"],
   },
   bind: {
     description: "Attach a recorded metric or span to a link for offline inspection.",

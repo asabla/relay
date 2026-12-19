@@ -39,7 +39,7 @@ Choose **Dark** for Mission Control or **Light** for Manual. Relay remembers you
 Open **Map tools** (the sliders icon on a phone).
 
 - With a selection, **Save highlighted SVG** captures the current diagram with the selection and its highlighted connections. **Save SVG** saves the same diagram without highlights. If components have descriptions, choose **Include notes** to print them below the diagram.
-- **Link to view** gives you an address to copy. It records the diagram, selection and highlight direction. The recipient needs access to the same HTML file. A local file address works only at that path. To share an offline map, send the HTML file itself.
+- **Link to view** gives you an address to copy. It records the diagram, selection and highlight direction. For a map with connection layers, it also records the layer, inspector state, theme and whether to show the selected trace. Relay looks up the trace on the selected connection. The link excludes trace IDs and log text. The recipient needs access to the same HTML file. A local file address works only at that path. To share an offline map, send the HTML file itself.
 - **Back** and **Forward** revisit earlier selections. You can also use browser history when the browser allows the page to update its address.
 
 ### Use the keyboard

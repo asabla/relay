@@ -1,10 +1,11 @@
+import { headers, legend, noteMarker, paperPalette, printFonts, type PrintPlan } from "./paper.js"
 import { xml } from "./xml.js"
 import { glyph, type Glyph } from "./panel.js"
 import { sheetIndex } from "./sheet.js"
 import { dependencies, neighborhood, type DependencyDirection } from "./focus.js"
 import { defineDiagram, type Diagram, type DiagramNode, type DiagramEdge } from "@relay/core"
 import { metricText, type Bundle, layout, textWidth, type Point, type Route } from "./layout.js"
-import { placeLabels } from "./labels.js"
+import { placeLabels, lineSpacing } from "./labels.js"
 import { drawSymbol, isSymbolName, symbols, type SymbolName } from "./symbols.js"
 import { themes, type Palette, type Theme } from "./themes.js"
 
@@ -200,20 +201,32 @@ export function draw(
     traceId,
   }: SvgOptions,
   live?: ReadonlySet<string>,
+  print?: PrintPlan,
 ): string {
   const focused = focusTarget(diagram, target, direction)
   const marked = new Set(focused ? [...focused.nodes, ...focused.edges].map((item) => item.id) : [])
-  const color = palette(theme)
+  const color = paletteForDrawing(theme, print)
   const trace = traceId === undefined ? undefined : traceTargets(diagram, traceId)
-  const { width, height, centers, routes, halfWidth, bands, bundles } = layout(diagram)
-  const labels = placeLabels(routes, centers, halfWidth, width, height, live, undefined, bands)
+  const { width, height, centers, routes, halfWidth, bands, bundles, columnsLayout } =
+    layout(diagram)
+  const labels = placeLabels(
+    routes,
+    centers,
+    halfWidth,
+    width,
+    height,
+    live,
+    (id) => print?.collisions.add(id),
+    bands,
+    print?.size,
+  )
   // Paint emphasized connections last so that they stay visible at crossings.
   if (focused) {
     routes.sort((a, b) => Number(marked.has(a.edge.id)) - Number(marked.has(b.edge.id)))
   }
 
   // Mounted views put the title in the fixed path bar, outside the scrolling SVG.
-  const offset = live ? 56 : 0
+  const offset = headerOffset(live, print)
   const { height: sheetHeight, markup } = sheetIndex(
     diagram,
     width,
@@ -223,25 +236,29 @@ export function draw(
     target,
     direction,
   )
+  const footer = printLegend(diagram, width, sheetHeight, color, print)
+  const total = sheetHeight - offset + (footer ? 66 : 0)
   const title = xml(diagram.title)
   const id = xml(diagram.id)
-  const description = [
-    ...(target === undefined
-      ? []
-      : ["Highlighted " + target + (direction ? " · " + direction : "")]),
-    ...diagram.nodes.map((n) => `${n.id}: ${n.label}${n.description ? " — " + n.description : ""}`),
-    ...diagram.edges.map(
-      (e) =>
-        `${e.from} ${arrow(e)} ${e.to}${e.label ? " (" + e.label + ")" : ""}${e.bundle ? " · " + e.bundle : ""}${e.kind ? " · " + e.kind : ""}`,
-    ),
-  ].join(". ")
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${sheetHeight - offset}" viewBox="0 ${offset} ${width} ${sheetHeight - offset}" role="img" aria-label="${title}" data-diagram="${id}" font-family="Arial, sans-serif" fill="${color.text}">
+  const description = describeDrawing(diagram, target, direction)
+  const { bodyWidth, bodyHeight, backgroundHeight, style, decoration } = frame(
+    width,
+    height,
+    sheetHeight,
+    total,
+    color,
+    print,
+    columnsLayout,
+    footer,
+  )
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${bodyWidth}" height="${bodyHeight}" viewBox="0 ${offset} ${width} ${total}" role="img" aria-label="${title}" data-diagram="${id}" font-family="Inter,Arial,sans-serif" fill="${color.text}">
   <title>${title}</title>
   <desc>${xml(description || diagram.id)}</desc>
-  <rect width="100%" height="${sheetHeight}" fill="${color.background}"/>
-  ${grid(width, height, color)}
-  ${live ? "" : titleBlock(diagram, width, color)}
-  ${bands
+  ${style}
+  <rect width="${width}" height="${backgroundHeight}" fill="${color.background}"/>
+  ${decoration}
+  ${offset ? "" : titleBlock(diagram, width, color)}
+  ${(print?.profile === "minimal" ? [] : bands)
     .map(
       ({ zone, x, y, width: w }) => `<g data-zone="${xml(zone)}">
     <rect x="${x + 16}" y="${y - 116}" width="${w - 32}" height="228" rx="5" fill="${color.header}" fill-opacity=".52" stroke="${color.muted}" stroke-dasharray="6 4"/>
@@ -251,11 +268,11 @@ export function draw(
     .join("")}
   <g text-anchor="middle">
     ${routes.map((r) => edgeMarkup(r, color, (trace ?? marked).has(r.edge.id), !live && !trace && layer === "metrics" && aboveLimit(r.edge))).join("\n    ")}
-    ${bundles.map((b) => bundleMarkup(b, color, trace ?? marked)).join("")}
+    ${bundles.map((b) => bundleMarkup(b, color, trace ?? marked, print?.size)).join("")}
     ${diagram.nodes.map((n) => nodeMarkup(n, centers.get(n.id)!, color, (trace ?? marked).has(n.id), n.id === target, glyphs && Object.hasOwn(glyphs, n.symbol) ? glyph(glyphs[n.symbol]!, theme) : undefined)).join("\n    ")}
-    ${labels.map((label) => labelMarkup(label, color, layer, live, trace)).join("")}
+    ${labels.map((label) => labelMarkup(label, color, layer, live, trace, print?.size)).join("")}
   </g>
-  ${markup}
+  ${markup}${footer}
 </svg>`
 }
 
@@ -291,7 +308,7 @@ function roundedPath(points: Point[]) {
   return path + " L" + points.at(-1)!.join(" ")
 }
 
-function bundleMarkup(bundle: Bundle, c: Palette, marked: Set<string>) {
+function bundleMarkup(bundle: Bundle, c: Palette, marked: Set<string>, size = 13) {
   const { label, start, joint, ends, incoming, ids } = bundle
   const [x, y] = joint
   const positions = ends.map((p) => p[1]).concat(y)
@@ -307,7 +324,7 @@ function bundleMarkup(bundle: Bundle, c: Palette, marked: Set<string>) {
  ${branches.join("")}
  ${incoming ? reverseArrow([start, joint]) : ""}
  <circle cx="${x}" cy="${y}" r="5" stroke="${c.background}" stroke-width="1.5"/>
- <text x="${(x + start[0]) / 2}" y="${y - 13}" font-size="13" fill="${c.text}" font-weight="bold" stroke="${c.background}" stroke-width="4" paint-order="stroke">${xml(label)}</text></g>`
+ <text x="${(x + start[0]) / 2}" y="${y - 15}" font-size="${size}" fill="${c.text}" font-weight="bold" stroke="${c.background}" stroke-width="4" paint-order="stroke">${xml(label)}</text></g>`
 }
 
 export function traceTargets(diagram: Diagram, traceId: string) {
@@ -354,11 +371,12 @@ export function layerText(edge: DiagramEdge, layer: Layer, traceId?: string) {
 }
 
 function labelMarkup(
-  { edge, x, y, text, id }: ReturnType<typeof placeLabels>[number],
+  { edge, x, y, text, id, noteWidth, marker }: ReturnType<typeof placeLabels>[number],
   c: Palette,
   layer: Layer,
   live?: ReadonlySet<string>,
   trace?: Set<string>,
+  size = 12,
 ) {
   const secondary = layerText(
     edge,
@@ -370,9 +388,93 @@ function labelMarkup(
   }
 
   const extra = live ? ' data-edge-label="' + xml(id) + '"' : ""
-  const ink = !trace && layer === "metrics" && aboveLimit(edge) ? c.warning : c.muted
+  const ink = noteInk(c, edge, layer, trace)
+  const dy = lineSpacing(!!live, size, !!text)
+  const noteX = x + Number(marker) * size * 0.64
   const note = secondary
-    ? `<tspan x="${x}" dy="${text ? 18 : 0}" fill="${ink}" font-family="monospace" font-size="12">${xml(secondary)}</tspan>`
+    ? `<tspan x="${noteX}" ${noteWidth ? 'textLength="' + noteWidth + '" lengthAdjust="spacingAndGlyphs"' : ""} dy="${dy}" fill="${ink}" font-family="DM Mono,monospace" font-size="${size}">${xml(secondary)}</tspan>`
     : ""
-  return `<text${extra} x="${x}" y="${y}" font-size="13" font-weight="bold" fill="${c.text}" stroke="${c.background}" stroke-width="5" paint-order="stroke">${xml(text)}${live?.has(id) ? "" : note}</text>`
+  const icon = labelIcon(marker, layer, live, edge, noteX, y + dy, size, c, noteWidth)
+  return `${icon}<text${extra} x="${x}" y="${y}" font-size="${Math.max(13, size)}" font-weight="bold" fill="${c.text}" stroke="${c.background}" stroke-width="5" paint-order="stroke">${xml(text)}${live?.has(id) ? "" : note}</text>`
+}
+
+function describeDrawing(diagram: Diagram, target?: string, direction?: DependencyDirection) {
+  return [
+    ...(target === undefined
+      ? []
+      : ["Highlighted " + target + (direction ? " · " + direction : "")]),
+    ...diagram.nodes.map((n) => `${n.id}: ${n.label}${n.description ? " — " + n.description : ""}`),
+    ...diagram.edges.map(
+      (e) =>
+        `${e.from} ${arrow(e)} ${e.to}${e.label ? " (" + e.label + ")" : ""}${e.bundle ? " · " + e.bundle : ""}${e.kind ? " · " + e.kind : ""}`,
+    ),
+  ].join(". ")
+}
+
+function printLegend(
+  diagram: Diagram,
+  width: number,
+  height: number,
+  color: Palette,
+  print?: PrintPlan,
+) {
+  return print && print.profile !== "minimal" && diagram.edges.length
+    ? legend(width, height, color)
+    : ""
+}
+
+function frame(
+  width: number,
+  height: number,
+  sheetHeight: number,
+  total: number,
+  color: Palette,
+  print: PrintPlan | undefined,
+  columns: ReturnType<typeof layout>["columnsLayout"],
+  footer: string,
+) {
+  return {
+    bodyWidth: print?.width ?? width,
+    bodyHeight: Math.round(total * (print?.scale ?? 1)),
+    backgroundHeight: sheetHeight + (footer ? 66 : 0),
+    style: print && printFonts ? `<style>${printFonts}</style>` : "",
+    decoration:
+      print?.profile === "minimal"
+        ? ""
+        : grid(width, height, color) + headers(columns, color, height),
+  }
+}
+
+function headerOffset(live?: ReadonlySet<string>, print?: PrintPlan) {
+  return live || print?.profile === "minimal" ? 56 : 0
+}
+
+function noteInk(c: Palette, edge: DiagramEdge, layer: Layer, trace?: Set<string>) {
+  return !trace && layer === "metrics" && aboveLimit(edge) ? c.warning : c.muted
+}
+
+function paletteForDrawing(theme: Theme, print?: PrintPlan) {
+  if (print?.profile === "minimal") {
+    return { ...themes.manual, background: "#ffffff", header: "#ffffff" }
+  }
+
+  return print?.profile === "monochrome" ? paperPalette(themes.manual) : palette(theme)
+}
+
+function labelIcon(
+  marker: boolean,
+  layer: Layer,
+  live: ReadonlySet<string> | undefined,
+  edge: DiagramEdge,
+  x: number,
+  y: number,
+  size: number,
+  color: Palette,
+  noteWidth: number,
+) {
+  if (!marker || (!live && layer !== "notes")) {
+    return ""
+  }
+
+  return noteMarker(edge, x, y, live ? 16 : size, color, noteWidth)
 }

@@ -47,6 +47,9 @@ export function createToolbar(doc: Document) {
   bar.dataset.toolbar = ""
   bar.innerHTML = `<style>${workspaceStyle}</style>
   <button type="button" data-views-toggle aria-expanded="false" aria-controls="${id}-views" title="Show the view list" hidden>${icons.views}<span data-label>Views</span></button>
+  <button type="button" data-map-tab hidden>${icon("M4 4h6v6H4zM14 14h6v6h-6zM7 10v7h7M14 4h6v6h-6zM10 7h4")}<span data-label>System map</span></button>
+  <button type="button" data-investigate hidden>${icon("M2 12h5l3-9 4 18 3-9h5")}<span data-label>Investigate</span></button>
+  <button type="button" data-review-toggle hidden>${icon("M5 10V3h10l4 4v14H5zM14 3v5h5M9 13h6M9 17h4")}<span data-label>Export</span></button>
   <button type="button" data-inspector-toggle aria-expanded="false" aria-label="Inspector" title="Show the inspector">${icons.inspector}<span data-label>Inspector</span></button>
   <div data-search>
     <span data-field><input type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}-results" placeholder="Search" aria-label="Search all views" title="Search all views (/)" autocomplete="off" spellcheck="false"></span>
@@ -118,6 +121,9 @@ function query(doc: Document, roots: readonly HTMLElement[]) {
   }
 
   return {
+    review: get("[data-review-toggle]"),
+    mapTab: get("[data-map-tab]"),
+    investigate: get("[data-investigate]"),
     viewsToggle: get("[data-views-toggle]"),
     inspectorToggle: get("[data-inspector-toggle]"),
     input: get<HTMLInputElement>("[data-search] input"),
