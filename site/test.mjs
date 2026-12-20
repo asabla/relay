@@ -113,6 +113,11 @@ test("map navigation, service details and replay work under the project prefix",
   const page = await open(t, "map.html")
   const map = page.locator("#host svg")
   await map.waitFor()
+  assert.deepEqual(await page.locator(".legend span").allTextContents(), [
+    "One-way",
+    "Event",
+    "Stream",
+  ])
   await page.locator('[data-scenario="slow"]').click()
   assert.match(await page.locator("#log").textContent(), /WARN/)
   await page.locator('[data-node="DC-01"]').press("Enter")
@@ -797,7 +802,9 @@ test("keyboard browsing follows the filtered grid and the selected theme", async
 test("flight lab edits, searches, navigates, rewinds and separates demo readings", async (t) => {
   const p = await open(t, "lab.html", { reducedMotion: "reduce" })
   const host = p.locator("#drawing")
+  await host.locator("[data-viewport]").press("/")
   const search = p.getByRole("combobox", { name: "Search all views" })
+  assert.ok(await search.evaluate((el) => el === document.activeElement))
   await search.fill("validator")
   await search.press("Enter")
   await host.locator('[data-node="VAL"][aria-pressed=true]').waitFor()
@@ -896,7 +903,10 @@ test("the lab keeps editing, files and map tools out of the default reading view
     assert.ok(await page.locator(id).isHidden())
   }
 
+  assert.ok(await page.locator("[data-header]").isHidden())
+  await page.locator("#show-tools").click()
   assert.ok(await page.getByRole("combobox", { name: "Search all views" }).isVisible())
+  await page.locator("#show-tools").click()
   assert.ok(await page.locator("#waterfall button").first().isVisible())
   const frame = await page.getByLabel("Map viewport").boundingBox()
   assert.ok(frame.y < 330, `Map starts at ${frame.y}px on a phone`)
@@ -940,6 +950,7 @@ test("inspector follows endpoints and keeps the selected item on screen after re
     viewport: { width: 1440, height: 950 },
     reducedMotion: "reduce",
   })
+  await p.locator("#show-tools").click()
   await p.getByRole("button", { name: "Inspector", exact: true }).click()
   const links = p.getByRole("button", { name: /^(Incoming from|Outgoing to) / })
   assert.equal(await links.count(), 3)
@@ -1316,4 +1327,109 @@ test("linked exports restore their settings before accepting size changes", asyn
   await page.selectOption("#width", "1120")
   await page.selectOption("#profile", "monochrome")
   await page.locator(".paper img[src$='routing-monochrome-1120.svg']").waitFor()
+})
+
+test("every downloadable map opens offline in Manual with the published components and notes", async (t) => {
+  const page = await browser.newPage({
+    offline: true,
+    colorScheme: "dark",
+    reducedMotion: "reduce",
+  })
+  const errors = []
+  page.on("pageerror", (error) => errors.push(error.message))
+  page.on("request", (request) => {
+    if (!request.url().startsWith("file:")) {
+      errors.push(request.url())
+    }
+  })
+  t.after(() => page.close())
+  const directory = new URL("../dist/pages/examples/", import.meta.url)
+  const files = await readdir(directory)
+  const projects = files.filter((name) => name.endsWith(".relay.json"))
+  assert.equal(projects.length, 12)
+  for (const file of projects) {
+    const slug = file.replace(".relay.json", "")
+    const project = JSON.parse(await readFile(new URL(file, directory), "utf8"))
+    assert.equal(project.theme, "manual", slug)
+    await page.goto(new URL(slug + ".html", directory).href)
+    const workspace = page.locator("[data-relay-workspace]")
+    assert.equal(await workspace.getAttribute("data-relay-theme"), "manual", slug)
+    assert.equal(
+      await workspace.locator("[data-inspector]:visible,[data-views]:visible").count(),
+      0,
+      slug,
+    )
+    const drawing = workspace.locator("svg[data-diagram]")
+    assert.equal(await drawing.getAttribute("data-diagram"), project.id)
+    assert.equal(await drawing.locator("[data-node]").count(), project.nodes.length)
+    assert.equal(await drawing.locator("[data-edge]").count(), project.edges.length)
+    assert.ok((await drawing.locator("[data-zone]").count()) >= 2, slug)
+    const notes = await drawing.locator("text tspan").allTextContents()
+    for (const edge of project.edges) {
+      if (edge.annotation) {
+        assert.ok(notes.includes(edge.annotation), slug + " / " + edge.annotation)
+      }
+    }
+  }
+
+  assert.deepEqual(errors, [])
+})
+
+test("screen and print drawings keep the same section headings and connection notes as the project", async (t) => {
+  const page = await open(t, "exports.html")
+  const slugs = await page
+    .locator("#diagram option")
+    .evaluateAll((options) => options.map((o) => o.value))
+  for (const slug of slugs) {
+    const manual = await (await fetch(base + "svg/" + slug + "-manual.svg")).text()
+    assert.ok((manual.match(/data-zone=/g) ?? []).length >= 2, slug)
+    assert.ok(manual.includes('fill="#f5f2e7"'), slug)
+  }
+
+  const directory = new URL("../dist/pages/examples/", import.meta.url)
+  for (const name of (await readdir(directory)).filter((file) => file.endsWith(".relay.json"))) {
+    const slug = name.replace(".relay.json", "")
+    const model = JSON.parse(await readFile(new URL(name, directory), "utf8"))
+    const paths = [
+      "examples/" + slug + "-preview.svg",
+      "examples/" + slug + ".svg",
+      "svg/" + slug + "-manual.svg",
+      "svg/" + slug + "-mission-control.svg",
+    ]
+    for (const path of paths) {
+      const svg = await (await fetch(base + path)).text()
+      for (const zone of new Set(model.nodes.map((node) => node.zone))) {
+        assert.ok(svg.includes('data-zone="' + zone + '"'), path + " / " + zone)
+      }
+
+      for (const edge of model.edges) {
+        if (edge.annotation) {
+          assert.ok(
+            svg.includes(">" + edge.annotation + "</tspan>"),
+            path + " / " + edge.annotation,
+          )
+        }
+      }
+    }
+  }
+})
+
+test("export links open the corresponding station or simulation detail", async (t) => {
+  const page = await open(t, "exports.html")
+  for (const [slug, id] of [
+    ["gateway", "frame-gateway"],
+    ["decoder", "frame-decoder"],
+    ["intake", "IN 01"],
+    ["processor", "PR 02"],
+  ]) {
+    await page.goto(base + "exports.html#diagram=" + slug)
+    await page.locator("#explore").click()
+    await page.locator('#host svg[data-diagram="' + id + '"]').waitFor()
+    assert.ok(await page.locator(".legend").isHidden())
+    if (slug === "gateway" || slug === "decoder") {
+      await page.locator("#station-export").click()
+      await page.locator("main[data-ready]").waitFor()
+      assert.equal(await page.locator("#diagram").inputValue(), slug)
+    }
+  }
 })

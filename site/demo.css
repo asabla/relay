@@ -7,8 +7,6 @@
 @media(scripting:none){.demo{display:none}}
 .diagram {display:block;width:100%;background:var(--grid);background-size:20px 20px;border-block:1px solid var(--ink);cursor:zoom-in}
 .diagram img {display:block;object-fit:contain;width:100%;height:clamp(375px,calc(100vh - 382px),46vw)}
-.legend,.legend span {display:flex;gap:18px;align-items:center;flex-wrap:wrap}
-.legend span {gap:7px;color:var(--muted);font:12px var(--mono)}
 .demo .actions {gap:10px;padding:14px 0}
 .demo .actions a {white-space:nowrap}
 .request {display:grid;grid-template-columns:185px 1fr auto;align-items:center;gap:24px;background:var(--panel);padding:19px 24px;border-block:1px solid var(--line)}

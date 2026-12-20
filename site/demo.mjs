@@ -33,7 +33,7 @@ function show() {
   view.close()
   const [id, part] = location.hash.slice(1).split("/")
   // Keep old station links working after moving the map off the landing page.
-  if (["network", "decoder", "manual"].includes(id)) {
+  if (["network", "gateway", "decoder", "manual"].includes(id)) {
     location.replace("./map.html#" + id)
     return
   }

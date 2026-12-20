@@ -15,7 +15,7 @@ const feed = document.querySelector("#feed")
 const mode = document.querySelector("#mode")
 const scenarios = document.querySelector("#scenarios")
 let live
-const views = { network: station, manual: station, decoder }
+const views = { network: station, manual: station, decoder, gateway }
 const readings = [
   // Target, key, label, unit, nominal value, slow value, upper limit, scale maximum, lower limit
   ["RX-01", "receive", "Throughput", "frames/s", 1240, 1240],
@@ -287,6 +287,13 @@ const source = {
 
 function navigate(diagramId) {
   current = [station, decoder, gateway].find((d) => d.id === diagramId)
+  const link = document.getElementById("station-export")
+  if (link) {
+    const slug =
+      current === station ? "ground-station" : current === decoder ? "decoder" : "gateway"
+    link.hash = new URLSearchParams({ diagram: slug, theme: "manual" })
+  }
+
   if (advancing) {
     return
   }

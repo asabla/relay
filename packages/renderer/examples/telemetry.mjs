@@ -7,6 +7,7 @@ export const telemetry = defineDiagram({
   nodes: [
     {
       id: "APP",
+      zone: "Source",
       label: "Application",
       symbol: "container",
       at: [0, 1],
@@ -14,6 +15,7 @@ export const telemetry = defineDiagram({
     },
     {
       id: "COL",
+      zone: "Collection",
       label: "Collector",
       symbol: "collector",
       at: [1, 1],
@@ -21,6 +23,7 @@ export const telemetry = defineDiagram({
     },
     {
       id: "MET",
+      zone: "Signal pipelines",
       label: "Metrics",
       symbol: "metrics",
       at: [2, 0],
@@ -28,6 +31,7 @@ export const telemetry = defineDiagram({
     },
     {
       id: "TRC",
+      zone: "Signal pipelines",
       label: "Traces",
       symbol: "traces",
       at: [2, 1],
@@ -35,6 +39,7 @@ export const telemetry = defineDiagram({
     },
     {
       id: "LOG",
+      zone: "Signal pipelines",
       label: "Logs",
       symbol: "logs",
       at: [2, 2],
@@ -42,6 +47,7 @@ export const telemetry = defineDiagram({
     },
     {
       id: "UI",
+      zone: "Analysis",
       label: "Dashboard",
       symbol: "dashboard",
       at: [3, 1],

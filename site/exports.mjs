@@ -58,8 +58,11 @@ function sourceLinks(info) {
     station ||
     ["processor", "intake", "earth-observation"].includes(diagram.value)
   )
-  const tour = diagram.value === "decoder" ? "./map.html#decoder" : "./map.html"
-  explore.href = info?.map ?? (station ? tour : "./simulation.html")
+  const tour = diagram.value === "ground-station" ? "./map.html" : "./map.html#" + diagram.value
+  const replay = ["intake", "processor"].includes(diagram.value)
+    ? "./simulation.html#view=" + diagram.value
+    : "./simulation.html"
+  explore.href = info?.map ?? (station ? tour : replay)
   explore.textContent = info || station ? "Open system map →" : "Open simulation →"
   document.querySelector("#caption").textContent =
     info?.prompt ??
