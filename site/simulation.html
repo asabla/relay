@@ -1,0 +1,100 @@
+<main>
+  <div class="top">
+    <div>
+      <div class="meta">Simulation / Earth observation</div>
+      <h1 id="scenario-title">API outage</h1>
+    </div>
+    <div class="row">
+      <div class="choices" role="group" aria-label="Scenario">
+        <button data-scenario="nominal">Nominal</button>
+        <button data-scenario="slow">Slow worker</button>
+        <button data-scenario="outage">API outage</button>
+        <button data-scenario="burst">Traffic burst</button>
+        <button data-scenario="cascade">Cascade</button>
+      </div>
+      <label class="compact"
+        >Scenario
+        <select id="scenario"></select
+      ></label>
+      <!-- expand -->
+      <button class="jump" id="to-trace">Trace ↓</button>
+    </div>
+  </div>
+  <div class="stage">
+    <div id="host" data-theme="manual" class="board"></div>
+    <div class="transport">
+      <button id="play">Play</button>
+      <button id="pause" disabled>Pause</button>
+      <button id="step">Step</button>
+      <select id="event" aria-label="Jump to event"></select>
+      <span id="cycle"></span>
+      <input type="range" id="seek" min="0" aria-label="Simulation time in milliseconds" />
+      <output id="clock" for="seek" aria-live="off"></output>
+      <select id="speed" aria-label="Playback speed">
+        <option value="0.05">0.05×</option>
+        <option value="0.1" selected>0.1×</option>
+        <option value="0.5">0.5×</option>
+        <option value="1">1×</option>
+      </select>
+    </div>
+    <div id="cues" role="group" aria-label="Jump to event"></div>
+  </div>
+  <div class="readout">
+    <span class="tag">Simulated data</span>
+    <p id="task"></p>
+    <a class="jump-trace" href="#operations">Trace waterfall ↓</a>
+  </div>
+  <section id="instruments" aria-label="Mission readings">
+    <div><small>System state</small><strong id="phase"></strong></div>
+    <div><small>Job queue</small><strong id="depth"></strong></div>
+    <div><small>Orbit retries</small><strong id="retries"></strong></div>
+    <div>
+      <small>Indexed frames</small><strong id="count"></strong>
+      <div id="progress" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <aside aria-label="Trace inspector">
+    <div class="title">
+      <h2 class="tag">Trace</h2>
+      <div class="issue-menu" hidden>
+        <span id="issue-count"></span>
+        <select id="issues" aria-label="Inspect an issue" aria-describedby="issue-count"></select>
+      </div>
+      <select id="frame" aria-label="Inspect frame"></select>
+    </div>
+    <div id="trace-time"></div>
+    <section id="evidence" aria-label="Span details">
+      <div class="summary"><strong id="operation"></strong><span id="duration"></span></div>
+      <div id="log"></div>
+      <div class="context">
+        <button id="parent" title="Inspect parent span"></button>
+        <button id="log-time" title="Show the map at log time"></button>
+        <button id="to-map" class="jump">Map ↑</button>
+      </div>
+      <details>
+        <summary>Trace and span IDs</summary>
+        <div id="trace" aria-label="Trace ID"></div>
+        <div id="span"></div>
+        <div id="parent-id"></div>
+        <button id="copy-replay">Copy replay link</button>
+        <span id="copy-status" role="status"></span>
+        <input id="replay-url" aria-label="Replay link" readonly hidden />
+      </details>
+    </section>
+  </aside>
+  <div class="tip">
+    <span class="tag">Scenario</span>
+    <p id="narrative"></p>
+    <a href="./lab.html?example=traces-edited">Replay a payment →</a>
+  </div>
+  <section id="operations" tabindex="-1">
+    <div class="actions">
+      <h2>Trace waterfall</h2>
+      <a href="#main">Back to map ↑</a>
+    </div>
+    <div class="scale"><span>Operation</span><span id="scale"></span><span>ms</span></div>
+    <div id="rows"></div>
+  </section>
+  <noscript>Enable JavaScript to play the simulation.</noscript>
+</main>

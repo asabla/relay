@@ -1,8 +1,13 @@
+import { draw } from "../packages/renderer/dist/svg.js"
+import { keys, sample } from "../packages/renderer/dist/connections.js"
+import { themes } from "../packages/renderer/dist/themes.js"
+import { projects as names } from "./projects.mjs"
 import { generateExamples } from "./generate.mjs"
 import { examples as demos } from "./examples.mjs"
 import { build } from "esbuild"
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
+import { basename } from "node:path"
 import { preparePublication, renderSymbol, renderSvg, symbolGroups, symbols } from "@relay/renderer"
 import { station, gateway, decoder } from "../packages/renderer/examples/station.mjs"
 import { telemetry } from "../packages/renderer/examples/telemetry.mjs"
@@ -10,7 +15,6 @@ import { diagrams } from "../packages/renderer/examples/mission.mjs"
 import { meanings } from "./meanings.mjs"
 
 const site = new URL("./", import.meta.url)
-const examples = new URL("../packages/renderer/examples/", site)
 const output = new URL("../dist/pages/", site)
 const repo = "https://github.com/asabla/relay"
 const text = (url) => readFile(url, "utf8")
@@ -30,18 +34,35 @@ function icon(d) {
   return `<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`
 }
 
+function projectBar(mode) {
+  const options = Object.entries(names)
+  if (mode === "map" || mode === "lab") {
+    options.unshift(["", mode === "map" ? "Ground station" : "Recording"])
+  }
+
+  const choices = options.map(([key, label]) => `<option value="${key}">${label}</option>`)
+  return `<select class="control" id="example" aria-label="Example">${choices.join("")}</select>`
+}
+
 function header(active) {
-  const links = modes.map(
-    ([key, url, label]) =>
-      `<a href="${url}" ${key === active ? 'aria-current="page"' : ""}>${label}</a>`,
-  )
+  const destinations = { skill: "promptLink", map: "map", lab: "lab", exports: "svg" }
+  const links = modes.map(([key, url, label]) => {
+    const route = destinations[key]
+    const attributes =
+      key === active
+        ? 'aria-current="page"'
+        : route
+          ? `data-destination="${route}" data-default="${url}"`
+          : ""
+    return `<a href="${url}" ${attributes}>${label}</a>`
+  })
   return `<div class="mast" role="banner">
     <a class="skip" href="#main">Skip to content</a>
     <div class="bar">
       <a class="wordmark" href="./" aria-label="Relay home"><i></i>RELAY</a>
       <nav aria-label="Showcase">${links.join("")}</nav>
       <div class="links"><a class="repository" href="${repo}">GitHub ${icon("M6 18 18 6 M7 6h11v11")}</a>
-      <a id="start" href="${repo}/blob/main/packages/cli/README.md#install-in-a-harness" aria-haspopup="dialog">Get the skill ${icon("M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5")}</a></div>
+      </div>
     </div>
   </div>`
 }
@@ -50,23 +71,39 @@ function footer(source) {
   return `<div class="colophon" role="contentinfo">
     <span>Relay <b>/</b> Synoptic diagrams for TypeScript</span>
     <a href="./relay-skill.zip" download>Download agent skill ${icon("M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5")}</a>
+    <a id="start" href="${repo}/blob/main/packages/cli/README.md#install-in-a-harness" aria-haspopup="dialog">Get the skill ${icon("M6 18 18 6 M7 6h11v11")}</a>
     <a href="${repo}/blob/main/${source}">View source ${icon("M6 18 18 6 M7 6h11v11")}</a>
   </div>${setup}`
 }
 
+function expandButton() {
+  const corners = icon("M8 3H3v5M16 3h5v5M3 16v5h5M21 16v5h-5")
+  return `<button class="expand" aria-pressed="false">${corners}<span>Expand map</span></button>`
+}
+
+function pageBody(mode, body) {
+  return body
+    .replace("<main>", '<main id="main">')
+    .replace("<!-- projects -->", () => projectBar(mode))
+    .replace("<!-- expand -->", expandButton)
+}
+
 function page(mode, body, source) {
+  const entry = mode === "skill" ? "demo" : mode
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${modes.find(([key]) => key === mode)[2]} | Relay</title>
 <meta name="description" content="Explore Relay, a TypeScript framework for interactive synoptic diagrams, simulated OpenTelemetry signals and static SVG documentation.">
-<link rel="stylesheet" href="./showcase.css">
-${mode === "skill" ? '<link rel="stylesheet" href="./demo.css">' : ""}
+<link rel="stylesheet" href="${asset("showcase.css")}">
+<link rel="stylesheet" href="${asset(entry + ".css")}">
 </head><body class="showcase ${mode}">
 ${header(mode)}
-${body.replace("<main>", '<main id="main">')}
+${pageBody(mode, body)}
 ${footer(source)}
+<script type="module" src="${asset("setup.mjs")}"></script>
+<script type="module" src="${asset(entry + ".mjs")}"></script>
 </body></html>`
 }
 
@@ -87,124 +124,48 @@ for (const [name, weights] of [
   }
 }
 
-const modules = {
-  core: ["index", "arrange"],
-  renderer: [
-    "explorer",
-    "explorer-ui",
-    "camera",
-    "inspector",
-    "layers",
-    "paper",
-    "publication",
-    "review",
-    "inspect",
-    "preference",
-    "search",
-    "tree",
-    "workspace-style",
-    "browser",
-    "xml",
-    "panel",
-    "view",
-    "focus",
-    "telemetry",
-    "themes",
-    "svg",
-    "sheet",
-    "symbols",
-    "network",
-    "hardware",
-    "data",
-    "services",
-    "security",
-    "signals",
-    "delivery",
-    "plant",
-    "sensors",
-    "workloads",
-    "infrastructure",
-    "instruments",
-    "platform",
-    "links",
-    "controls",
-    "environment",
-    "mission",
-    "drawing",
-    "layout",
-    "routing",
-    "connections",
-    "labels",
-  ],
-  otlp: ["index", "decode", "history", "topology"],
+// A page must load the scripts and styles from the build that generated its markup.
+// Share the renderer between views without maintaining a list of SDK internals.
+const entries = ["showcase.css", "setup.mjs"]
+for (const [mode] of modes) {
+  const name = mode === "skill" ? "demo" : mode
+  entries.push(name + ".css", name + ".mjs")
 }
-for (const [pkg, files] of Object.entries(modules)) {
-  await mkdir(new URL(pkg + "/", output))
-  for (const name of files) {
-    await copyFile(
-      new URL(`../packages/${pkg}/dist/${name}.js`, site),
-      new URL(`${pkg}/${name}.js`, output),
-    )
+
+const bundle = await build({
+  entryPoints: entries.map((name) => fileURLToPath(new URL(name, site))),
+  bundle: true,
+  splitting: true,
+  metafile: true,
+  entryNames: "[name]-[hash]",
+  external: ["*.woff2"],
+  format: "esm",
+  platform: "browser",
+  target: "es2022",
+  outdir: fileURLToPath(output),
+})
+const files = new Map()
+for (const [path, meta] of Object.entries(bundle.metafile.outputs)) {
+  if (meta.entryPoint) {
+    files.set(basename(meta.entryPoint), basename(path))
   }
 }
 
-for (const file of [
-  "interactive.mjs",
-  "station.mjs",
-  "simulation.css",
-  "console.mjs",
-  "mission.mjs",
-  "simulation.mjs",
-]) {
-  await copyFile(new URL(file, examples), new URL(file, output))
-}
+function asset(name) {
+  const file = files.get(name)
+  if (!file) {
+    throw new Error("Missing browser asset " + name)
+  }
 
-for (const file of [
-  "showcase.css",
-  "exports.mjs",
-  "symbols.mjs",
-  "keywords.mjs",
-  "setup.mjs",
-  "examples.mjs",
-  "demo.mjs",
-  "demo.css",
-  "map.mjs",
-  "guide.mjs",
-]) {
-  await copyFile(new URL(file, site), new URL(file, output))
+  return "./" + file
 }
 
 await copyFile(new URL("../dist/relay-skill.zip", site), new URL("relay-skill.zip", output))
-await emit(
-  "map.html",
-  page("map", await text(new URL("map.html", site)), "packages/renderer/examples/interactive.mjs"),
-)
-
-// Keep one simulator document for the local server and the static site.
-const simulator = await text(new URL("simulation.html", examples))
-const heading = /<!-- local-heading -->[\s\S]*?<!-- \/local-heading -->/
-if (!heading.test(simulator)) {
-  throw new Error("Missing simulator heading")
-}
+await emit("map.html", page("map", await text(new URL("map.html", site)), "site/map.mjs"))
 
 await emit(
   "simulation.html",
-  simulator
-    .replace("<main>", '<main id="main">')
-    .replace("<h1>Trace</h1>", "<h2>Trace</h2>")
-    .replace("</head>", '<link rel="stylesheet" href="./showcase.css">\n</head>')
-    .replace(
-      heading,
-      '<div class="brand"><h1>Distributed simulation</h1><span>Follow 18 simulated frames. Select a span to pause.</span></div>',
-    )
-    .replace(
-      "<body>",
-      () =>
-        '<body class="showcase simulation">' +
-        header("simulation") +
-        '<script type="module" src="./guide.mjs"></script>',
-    )
-    .replace("</body>", () => footer("packages/renderer/examples/simulation.mjs") + "</body>"),
+  page("simulation", await text(new URL("simulation.html", site)), "site/simulation.html"),
 )
 
 const projects = await generateExamples(output)
@@ -214,9 +175,21 @@ const fallback = Object.entries(demos).flatMap(([name, steps]) =>
     return `<p>${escape(title)} · <a href="${path}.svg">SVG</a> · <a href="${path}.html">Interactive map</a> · <a href="${path}.relay.json" download>Project JSON</a></p>`
   }),
 )
-const home = (await text(new URL("demo.html", site))).replace("<!-- static-examples -->", () =>
-  fallback.join(""),
-)
+// The page supplies the title and key. Use the same borderless drawing as a mounted view.
+const legends = []
+for (const [slug, diagram] of projects) {
+  const svg = draw(diagram, { theme: "manual", layer: "notes" }, new Set())
+  await emit("examples/" + slug + "-preview.svg", svg)
+  const legend = keys(diagram).map(
+    ({ kind, label }) =>
+      `<span><svg width="35" height="12" viewBox="0 -8 56 16" aria-hidden="true">${sample(kind, themes.manual.trace, themes.manual.background)}</svg>${label}</span>`,
+  )
+  legends.push(`<div class="legend" data-for="${slug}" hidden>${legend.join("")}</div>`)
+}
+
+const home = (await text(new URL("demo.html", site)))
+  .replace("<!-- legends -->", () => legends.join(""))
+  .replace("<!-- static-examples -->", () => fallback.join(""))
 await emit("index.html", page("skill", home, "site/examples.mjs"))
 const gallery = [
   ["ground-station", station],
@@ -244,6 +217,7 @@ for (const [slug, diagram] of gallery) {
   }
 }
 
+let symbolNumber = 0
 const categories = []
 for (const [group, ids] of Object.entries(symbolGroups)) {
   categories.push(`<option>${escape(group)}</option>`)
@@ -253,14 +227,14 @@ for (const [group, ids] of Object.entries(symbolGroups)) {
       await emit(`symbols/${id}-${theme}.svg`, renderSymbol(id, { theme }))
     }
 
-    const src = `./symbols/${id}-mission-control.svg`
+    const src = `./symbols/${id}-manual.svg`
     cards.push(
-      `<a data-symbol="${id}" data-example="${uses.get(id) ?? ""}" aria-description="${escape(meanings[id])}" href="${src}"><img width="100" height="80" alt="" loading="lazy" src="${src}">${escape(symbols[id])}</a>`,
+      `<a data-number="${String(++symbolNumber).padStart(3, "0")}" data-symbol="${id}" data-example="${uses.get(id) ?? ""}" aria-description="${escape(meanings[id])}" href="${src}"><img width="100" height="80" alt="" loading="lazy" src="${src}">${escape(symbols[id])}</a>`,
     )
   }
 
   sections.push(
-    `<section data-group="${escape(group)}"><h2>${escape(group)}</h2>${cards.join("\n")}</section>`,
+    `<section data-group="${escape(group)}"><h2 data-index="${String(sections.length + 1).padStart(2, "0")}" data-total="${ids.length} SYMBOLS">${escape(group)}</h2>${cards.join("\n")}</section>`,
   )
 }
 
@@ -293,23 +267,16 @@ for (const [slug, diagram] of gallery) {
   links.push(
     `<div>${escape(diagram.title)} <a href="./svg/${slug}-manual.svg">Manual</a> <a href="./svg/${slug}-mission-control.svg">Mission control</a></div>`,
   )
-  options.push(`<option value="${slug}">${escape(diagram.title)}</option>`)
+  const name = names[slug.replace(/-edited$/, "")]
+  const label = name
+    ? name + (slug.endsWith("-edited") ? " · Follow-up" : " · Original")
+    : diagram.title
+  options.push(`<option value="${slug}">${escape(label)}</option>`)
 }
 
 const exportsPage = (await text(new URL("exports.html", site)))
   .replace("<!-- diagrams -->", () => options.join(""))
   .replace("<!-- static-links -->", () => links.join(""))
-await emit(
-  "exports.html",
-  page("exports", exportsPage, "packages/renderer/examples/ground-station.mjs"),
-)
-await build({
-  entryPoints: [fileURLToPath(new URL("lab.mjs", site))],
-  bundle: true,
-  format: "esm",
-  platform: "browser",
-  target: "es2022",
-  outfile: fileURLToPath(new URL("lab.js", output)),
-})
+await emit("exports.html", page("exports", exportsPage, "site/exports.mjs"))
 await emit("lab.html", page("lab", await text(new URL("lab.html", site)), "site/lab.mjs"))
 console.log("Built Relay in", fileURLToPath(output))

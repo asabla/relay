@@ -197,7 +197,7 @@ Set `scaleMax` to a positive finite number to show a scale from zero to that val
 
 `updateMany(samples)` processes an iterable in order. It returns the number of accepted samples. A sample that updates multiple views counts once. A rejected sample does not stop the batch.
 
-Use `update(sample)` or pass a `source` to `mount`. Relay calls `source.subscribe(emit)` once for all bound diagrams, including hidden views. Return a function that stops the feed. The manual theme ignores telemetry.
+Use `update(sample)` or pass a `source` to `mount`. Relay calls `source.subscribe(emit)` once for all bound diagrams, including hidden views. Return a function that stops the feed. The manual theme ignores telemetry by default. To show readings on a light background, pass `{ theme: "manual", manualTelemetry: true }` to `mount`. Static exports always omit live readings.
 
 Use Unix milliseconds for `observedAt`. Relay rejects future, duplicate and older timestamps for each key. It also rejects unknown keys, non-finite values and incorrect units. `update` returns true if a binding accepted the sample.
 

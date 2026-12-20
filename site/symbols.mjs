@@ -36,7 +36,9 @@ function matches() {
   }
 
   for (const group of groups) {
-    group.hidden = !group.querySelector("a:not([hidden])")
+    const count = group.querySelectorAll("a:not([hidden])").length
+    group.hidden = count === 0
+    group.querySelector("h2").dataset.total = count + (count === 1 ? " SYMBOL" : " SYMBOLS")
   }
 
   get("#matches").textContent = visible.length + " / " + items.length
@@ -82,9 +84,15 @@ function preview(item, theme) {
     }
   }
 
-  get("#symbols [aria-current]")?.removeAttribute("aria-current")
+  get("#symbols [data-symbol][aria-current]")?.removeAttribute("aria-current")
   item.setAttribute("aria-current", "true")
+  const spec = get("#spec")
+  if (item.parentElement.nextElementSibling !== spec) {
+    item.parentElement.after(spec)
+  }
+
   get("#spec img").src = item.querySelector("img").src
+  get("#spec img").alt = item.textContent.trim() + " symbol"
   get("#spec h2").textContent = item.textContent.trim()
   get("#meaning").textContent = item.getAttribute("aria-description")
   get("#part").textContent = "SYM / " + String(items.indexOf(item) + 1).padStart(3, "0")
@@ -94,7 +102,7 @@ function preview(item, theme) {
 
 function show() {
   const params = new URLSearchParams(location.hash.slice(1))
-  const theme = params.get("theme") === "manual" ? "manual" : "mission-control"
+  const theme = params.get("theme") === "mission-control" ? "mission-control" : "manual"
   category.value = params.get("group") ?? ""
   if (category.selectedIndex < 0) {
     category.value = ""
@@ -112,6 +120,13 @@ function show() {
   }
 
   preview(requested ?? visible[0], theme)
+  if (
+    requested &&
+    (requested.getBoundingClientRect().top < get(".top").getBoundingClientRect().bottom ||
+      get("#spec").getBoundingClientRect().bottom > innerHeight)
+  ) {
+    requested.parentElement.scrollIntoView({ block: "start" })
+  }
 }
 
 function applyFilters() {
@@ -127,8 +142,8 @@ function applyFilters() {
     items[0]
   history.replaceState(null, "", hash(item, theme))
   preview(item, theme)
-  if (get(".catalog").getBoundingClientRect().top < 0) {
-    get(".housing").scrollIntoView()
+  if (get(".catalog").getBoundingClientRect().top < get(".top").offsetHeight) {
+    window.scrollTo(0, 0)
   }
 }
 
@@ -163,7 +178,7 @@ get("#symbols").onkeydown = (event) => {
     return
   }
 
-  const link = event.target.closest("a")
+  const link = event.target.closest("[data-symbol]")
   if (!link) {
     return
   }

@@ -1,111 +1,124 @@
 <main>
-  <div class="heading">
-    <div>
-      <h1>Flight lab</h1>
-      <p id="lab-help">Inspect the checkout recording or open your own Relay project.</p>
-    </div>
-    <div class="lab-keys">
-      <button aria-controls="files" aria-expanded="false">Project</button>
-      <button aria-controls="edit" aria-expanded="false">Edit</button>
-    </div>
-  </div>
-  <div id="files" hidden>
-    <div class="lab-keys">
-      <button id="open-project">Open project</button>
-      <input id="project-file" type="file" accept=".json" hidden />
-      <button id="open-data">Load history</button>
-      <input id="data-file" type="file" accept=".json" hidden />
-      <button id="sample">Reset demo</button>
-      <button id="save-project">Save project</button>
-    </div>
-    <details id="source">
-      <summary>Project source</summary>
-      <textarea id="editor" aria-label="Project JSON" spellcheck="false"></textarea>
-      <button id="compile">Validate and draw</button>
-      <button id="reload">Revert text</button>
-    </details>
-    <p>Project files and recordings stay in this browser.</p>
-  </div>
-  <div id="edit" hidden>
-    <div class="lab-keys" id="target-type">
-      <button id="nodes" aria-pressed="true">Components</button>
-      <button id="edges" aria-pressed="false">Connections</button>
-    </div>
-    <div class="lab-keys" id="node-fields">
-      <label>
-        Component
-        <select id="component"></select>
-      </label>
-      <label>
-        Label
-        <input id="caption" required />
-      </label>
-      <label>
-        Symbol
-        <select id="symbol"></select>
-      </label>
-      <label>
-        Zone
-        <input id="boundary" />
-      </label>
-    </div>
-    <div class="lab-keys" id="edge-fields" hidden>
-      <label>Connection<select id="edge"></select></label>
-      <label>Caption<input id="edge-label" /></label>
-      <label>Note<input id="annotation" /></label>
-      <label>Line type<select id="kind"></select></label>
-      <label>Direction<select id="direction"></select></label>
-      <label>Step<select id="waypoint"></select></label>
-      <label>Start port<select id="fromPort"></select></label>
-      <label>End port<select id="toPort"></select></label>
-    </div>
-    <div class="lab-keys">
-      <button id="apply">Apply</button>
-      <button id="undo" disabled>Undo</button>
-    </div>
-  </div>
-  <div id="problem" role="alert"></div>
-  <div class="housing">
-    <div id="workspace">
-      <div id="drawing"></div>
-      <aside id="record">
-        <div class="record-head">
-          <h2>Flight recorder</h2>
-          <span id="origin"></span>
+  <div id="workspace">
+    <div class="top">
+      <div>
+        <div class="meta">Lab / <span id="lab-mode">Recording</span></div>
+        <h1 id="lab-title">Flight lab</h1>
+      </div>
+      <div class="row">
+        <!-- projects -->
+        <div class="heading choices" role="group" aria-label="Workspace">
+          <button id="read" aria-pressed="true">Replay</button>
+          <button aria-controls="edit" aria-expanded="false">Edit</button>
+          <button aria-controls="files" aria-expanded="false">Project</button>
         </div>
-        <div class="signal-line">
-          <select aria-label="Signal" id="signal"></select>
-          <select aria-label="Instrument" id="instrument">
-            <option value="scope">Trend</option>
-            <option value="dial">Dial</option>
-            <option value="segments">Level</option>
-          </select>
-        </div>
-        <div id="meters"></div>
-        <div class="transport">
-          <button id="playback">Play</button>
-          <input id="seek" type="range" min="0" step="1" aria-label="Playback position" />
-          <output id="timestamp" aria-live="off" for="seek"></output>
-        </div>
-        <details id="filters">
-          <summary>Trace filters</summary>
-          <label>
-            Request
-            <select id="request"></select>
-          </label>
-          <label>
-            Log filter
-            <input type="search" id="filter-log" placeholder="Severity or message" />
-          </label>
-        </details>
-        <div id="waterfall"></div>
-        <div id="evidence-log" role="status"></div>
-      </aside>
+        <!-- expand -->
+      </div>
     </div>
-    <div class="readout">
+    <div class="stage"><div id="drawing" class="board"></div></div>
+    <div id="problem" role="alert"></div>
+    <div id="files" hidden>
+      <div class="lab-keys">
+        <button id="open-project">Open project</button>
+        <input id="project-file" type="file" accept=".json" hidden />
+        <button id="open-data">Load history</button>
+        <input id="data-file" type="file" accept=".json" hidden />
+        <button id="sample">Reset demo</button>
+        <button id="save-project">Save project</button>
+      </div>
+      <details id="source">
+        <summary>Project source</summary>
+        <textarea id="editor" aria-label="Project JSON" spellcheck="false"></textarea>
+        <button id="compile">Validate and draw</button>
+        <button id="reload">Revert text</button>
+      </details>
+      <p>Project files and recordings stay in this browser.</p>
+    </div>
+    <div id="edit" hidden>
+      <div class="lab-keys" id="target-type">
+        <button id="nodes" aria-pressed="true">Components</button>
+        <button id="edges" aria-pressed="false">Connections</button>
+      </div>
+      <div class="lab-keys" id="node-fields">
+        <label>
+          Component
+          <select id="component"></select>
+        </label>
+        <label>
+          Label
+          <input id="caption" required />
+        </label>
+        <label>
+          Symbol
+          <select id="symbol"></select>
+        </label>
+        <label>
+          Zone
+          <input id="boundary" />
+        </label>
+      </div>
+      <div class="lab-keys" id="edge-fields" hidden>
+        <label>Connection<select id="edge"></select></label>
+        <label>Caption<input id="edge-label" /></label>
+        <label>Note<input id="annotation" /></label>
+        <label>Line type<select id="kind"></select></label>
+        <label>Direction<select id="direction"></select></label>
+        <label>Step<select id="waypoint"></select></label>
+        <label>Start port<select id="fromPort"></select></label>
+        <label>End port<select id="toPort"></select></label>
+      </div>
+      <div class="lab-keys">
+        <button id="apply">Apply</button>
+        <button id="undo" disabled>Undo</button>
+      </div>
+    </div>
+    <aside id="record">
+      <div class="record-head">
+        <h2>Flight recorder</h2>
+        <span id="origin"></span>
+      </div>
+      <div class="signal-line">
+        <select aria-label="Signal" id="signal"></select>
+        <select aria-label="Instrument" id="instrument">
+          <option value="scope">Trend</option>
+          <option value="dial">Dial</option>
+          <option value="segments">Level</option>
+        </select>
+      </div>
+      <div id="meters"></div>
+      <div class="transport">
+        <button id="playback">Play</button>
+        <input id="seek" type="range" min="0" step="1" aria-label="Playback position" />
+        <output id="timestamp" aria-live="off" for="seek"></output>
+      </div>
+      <details id="filters">
+        <summary>Trace filters</summary>
+        <label>
+          Request
+          <select id="request"></select>
+        </label>
+        <label>
+          Log filter
+          <input type="search" id="filter-log" placeholder="Severity or message" />
+        </label>
+      </details>
+      <div id="waterfall"></div>
+      <div id="evidence-log" role="status"></div>
+    </aside>
+
+    <div id="empty-guide" hidden>
+      <p>Select a component or connection. Use Edit to change its label, symbol or line style.</p>
+      <button class="primary" id="start-edit">Edit selection →</button>
+    </div>
+    <div class="actions">
+      <button id="save-copy" class="primary">Save project ↓</button>
       <span id="summary"></span>
+      <a id="lab-return" hidden>View prompt →</a>
     </div>
+    <p class="note" id="unsaved" role="status" hidden>
+      Unsaved changes. Save this project before you leave. The other views use the original example.
+    </p>
+    <p class="note" id="lab-help"></p>
   </div>
   <noscript>Enable JavaScript to run the lab.</noscript>
 </main>
-<script type="module" src="./lab.js"></script>

@@ -1,42 +1,62 @@
 <main>
-  <div class="heading">
+  <div class="top">
     <div>
-      <h1>SVG exports</h1>
-      <p>Choose a screen theme or set the print width for a README, manual or runbook.</p>
+      <div class="meta">SVG export / <span id="format"></span></div>
+      <h1 id="export-title">Export an SVG</h1>
     </div>
-    <a class="download" href="./svg/ground-station-manual.svg" download>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
-      Download SVG
-    </a>
-  </div>
-  <div class="housing">
-    <div class="file-controls">
-      <label>Diagram<select id="diagram"><!-- diagrams --></select></label>
-      <label>Width<select id="width">
-        <option value="">Original</option><option value="960">960 px</option>
-        <option value="1120">1120 px</option><option value="1440">1440 px</option>
-      </select></label>
-      <label id="profile-control" hidden>Print profile<select id="profile">
-        <option value="manual">Manual</option><option value="minimal">Minimal</option><option value="monochrome">Monochrome</option>
-      </select></label>
-      <div class="switches" role="group" aria-label="Theme">
-        <button data-theme="manual" aria-pressed="true">Manual</button>
-        <button data-theme="mission-control" aria-pressed="false">Mission control</button>
+    <div class="row">
+      <select class="control" id="diagram" aria-label="Diagram">
+        <!-- diagrams -->
+      </select>
+      <div class="choices" aria-label="Export preset" role="group">
+        <button data-preset="screen">Original</button>
+        <button data-preset="readme">README</button>
+        <button data-preset="manual">Manual</button>
+        <button data-preset="runbook">Runbook</button>
       </div>
     </div>
+  </div>
+  <div class="proof">
     <a class="paper" href="./svg/ground-station-manual.svg" aria-label="Open full-size SVG">
-      <img src="./svg/ground-station-manual.svg" alt="Ground station network">
+      <img src="./svg/ground-station-manual.svg" alt="Ground station network" />
     </a>
-    <div class="readout">
-      <span id="file">ground-station-manual.svg</span>
-      <a id="open" href="./svg/ground-station-manual.svg">Open full size</a>
+  </div>
+  <div class="actions">
+    <span id="file"></span>
+    <a id="revision" class="next-link" hidden></a>
+    <label class="field"
+      >Width<select id="width">
+        <option value="">Original</option>
+        <option value="960">960 px</option>
+        <option value="1120">1120 px</option>
+        <option value="1440">1440 px</option>
+      </select></label
+    >
+    <label class="field" id="profile-control" hidden
+      >Print profile<select id="profile">
+        <option value="manual">Manual</option>
+        <option value="minimal">Minimal</option>
+        <option value="monochrome">Monochrome</option>
+      </select></label
+    >
+    <div class="switches choices" role="group" aria-label="Theme">
+      <button data-theme="manual" aria-pressed="true">Manual</button>
+      <button data-theme="mission-control" aria-pressed="false">Mission control</button>
     </div>
+
+    <a class="download" href="./svg/ground-station-manual.svg" download>Download SVG ↓</a>
   </div>
-  <noscript><div class="static-list"><!-- static-links --></div></noscript>
   <div class="snippet">
-    <label for="markdown">Markdown</label>
-    <input id="markdown" readonly>
-    <button id="copy">Copy Markdown</button>
+    <label class="field">Markdown<input id="markdown" readonly /></label>
+    <button id="copy" class="plain">Copy Markdown</button>
+    <a id="open" href="./svg/ground-station-manual.svg">Open full size ↗</a>
   </div>
+  <div class="tip">
+    <span class="tag">Source</span>
+    <p id="caption"></p>
+    <a id="explore" href="./map.html">Open system map →</a>
+  </div>
+  <noscript
+    ><div class="static-list"><!-- static-links --></div></noscript
+  >
 </main>
-<script type="module" src="./exports.mjs"></script>

@@ -33,3 +33,24 @@ mine.onclick = () => copyPrompt(mine, document.getElementById("personal").innerT
 for (const button of document.querySelectorAll("dialog .close")) {
   button.onclick = () => button.closest("dialog").close()
 }
+
+const expand = document.querySelector(".expand")
+if (expand) {
+  function resize(large) {
+    expand.setAttribute("aria-pressed", String(large))
+    expand.querySelector("span").textContent = large ? "Restore layout" : "Expand map"
+  }
+
+  expand.onclick = () => resize(expand.getAttribute("aria-pressed") !== "true")
+  document.addEventListener("keydown", (event) => {
+    if (
+      event.key === "Escape" &&
+      !event.defaultPrevented &&
+      expand.getAttribute("aria-pressed") === "true" &&
+      !document.querySelector("dialog[open]")
+    ) {
+      resize(false)
+      expand.focus()
+    }
+  })
+}

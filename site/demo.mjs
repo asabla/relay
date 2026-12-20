@@ -1,9 +1,10 @@
+import { linkProject } from "./projects.mjs"
 import { examples } from "./examples.mjs"
 import { copyPrompt } from "./setup.mjs"
 
 const el = (id) => document.getElementById(id)
 const view = el("view")
-const picker = document.querySelectorAll("[data-key]")
+const picker = el("example")
 
 function updatePreview(name, edited, current) {
   const slug = name + (edited ? "-edited" : "")
@@ -14,14 +15,18 @@ function updatePreview(name, edited, current) {
     el(id).setAttribute("aria-label", "Download " + file)
   }
 
+  linkProject(slug)
   showInput(name)
   el("lab").textContent = name === "traces" ? "Replay in Lab →" : "Edit in Lab →"
   el("lab").href = "./lab.html?example=" + slug
-  el("image").src = el("svg").href
+  el("image").src = "./examples/" + slug + "-preview.svg"
+  for (const legend of document.querySelectorAll("[data-for]")) {
+    legend.hidden = legend.dataset.for !== slug
+  }
+
   el("image").alt = current.title + ". " + current.prompt
   el("tip").textContent =
     "In the interactive map, " + current.hint[0].toLowerCase() + current.hint.slice(1)
-  el("info").textContent = current.hint
 }
 
 function show() {
@@ -33,16 +38,19 @@ function show() {
     return
   }
 
-  const name = Object.hasOwn(examples, id) ? id : "routing"
+  const name = Object.hasOwn(examples, id) ? id : picker.options[0].value
   const edited = part === "edit"
   const [initial, revision] = examples[name]
   const current = edited ? revision : initial
-  for (const button of picker) {
-    button.setAttribute("aria-pressed", String(button.dataset.key === name))
-  }
-
   el("heading").textContent = current.title
-  el("phase").textContent = edited ? "02 / Follow-up prompt" : "01 / Initial prompt"
+  el("initial").setAttribute("aria-pressed", String(!edited))
+  el("next").setAttribute("aria-pressed", String(edited))
+  el("initial").onclick = () => (location.hash = name)
+  el("next").onclick = () => (location.hash = name + "/edit")
+  updatePreview(name, edited, current)
+  const number = (n) => String(n).padStart(2, "0")
+  el("phase").textContent =
+    "Skill demo   /   Example " + number(picker.selectedIndex + 1) + " of " + number(picker.length)
   el("prompt").textContent = current.prompt
   if (current.prompt.includes("$relay")) {
     const token = document.createElement("span")
@@ -61,36 +69,20 @@ function show() {
   el("use").textContent = el("use").dataset.label
   el("use").onclick = () =>
     copyPrompt(el("use"), edited ? initial.prompt + "\n\n" + revision.prompt : initial.prompt)
-  el("direction").textContent = edited ? "Original request" : "Try a follow-up"
-  el("change").textContent = edited ? initial.title : revision.title
-  el("next").querySelector("svg").style.transform = edited ? "rotate(180deg)" : "none"
-  el("next").onclick = () => (location.hash = name + (edited ? "" : "/edit"))
-  updatePreview(name, edited, current)
 }
 
-function preview(map) {
-  const item = document.createElement(map ? "iframe" : "img")
-  item.src = el(map ? "html" : "svg").href
-  item.title = el("heading").textContent
-  if (!map) {
-    item.alt = el("image").alt
-  }
-
+function preview() {
+  const item = document.createElement("img")
+  item.src = el("svg").href
+  item.alt = el("image").alt
   el("content").replaceChildren(item)
-  el("info").hidden = !map
-  el("zoom").hidden = map
   el("zoom").textContent = "Zoom in"
   el("zoom").onclick = () =>
     (el("zoom").textContent = item.classList.toggle("zoom") ? "Fit diagram" : "Zoom in")
   view.showModal()
 }
 
-for (const button of picker) {
-  button.onclick = () => (location.hash = button.dataset.key)
-}
-
-el("enlarge").onclick = () => preview(false)
-el("open").onclick = () => preview(true)
+el("enlarge").onclick = preview
 view.onclose = () => {
   // A new preview may open before the previous dialog's close event runs.
   if (!view.open) {

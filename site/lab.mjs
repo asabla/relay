@@ -1,4 +1,4 @@
-import { examples } from "./examples.mjs"
+import { linkProject } from "./projects.mjs"
 import { mount } from "@relay/renderer/browser"
 import { symbols, renderInstrument } from "@relay/renderer"
 import { replay, waterfall } from "@relay/otlp"
@@ -62,6 +62,7 @@ for (const [i, ms] of times.entries()) {
 }
 
 let source, previous, display, data, timer, first, last, marks, model
+let savedProject
 const editor = el("editor"),
   signal = el("signal"),
   seek = el("seek"),
@@ -88,7 +89,20 @@ function save(filename, text, type) {
 // Keep the workspace visible while a project or edit panel is open.
 const panels = document.querySelectorAll(".lab .heading button[aria-controls]")
 
+el("read").onclick = () => showPanel(null)
+el("start-edit").onclick = () => document.querySelector('[aria-controls="edit"]').click()
+el("save-copy").onclick = () => el("save-project").click()
+
 function showPanel(active) {
+  if (active) {
+    stop()
+  }
+
+  el("lab-mode").textContent =
+    active?.textContent ?? (el("record").hasAttribute("data-empty") ? "Project" : "Recording")
+  el("read").setAttribute("aria-pressed", String(!active))
+  el("record").hidden = !!active
+  el("empty-guide").hidden = !!active || !el("record").hasAttribute("data-empty")
   for (const button of panels) {
     button.setAttribute("aria-expanded", String(active === button))
     el(button.getAttribute("aria-controls")).hidden = active !== button
@@ -172,11 +186,32 @@ function refreshSignals() {
   }
 }
 
+// Gallery links reopen the published version. Protect local changes when leaving the Lab.
+function warnBeforeLeaving(event) {
+  event.preventDefault()
+  event.returnValue = true
+}
+
+function trackChanges() {
+  const changed = savedProject !== source
+  el("unsaved").hidden = !changed
+  if (changed) {
+    window.addEventListener("beforeunload", warnBeforeLeaving)
+  } else {
+    window.removeEventListener("beforeunload", warnBeforeLeaving)
+  }
+}
+
+function saved() {
+  savedProject = source
+  trackChanges()
+}
+
 function draw(next, remember = true) {
   const { project, issues } = readProject(next)
   const old = source
   const mounted = mount(el("drawing"), project, {
-    theme: project.theme,
+    theme: next.theme ?? "manual",
     explorer: true,
     showNavigator: true,
     layer: project.edges.some((edge) => edge.annotation) ? "notes" : "map",
@@ -186,7 +221,9 @@ function draw(next, remember = true) {
   })
   display = mounted
   source = next
+  trackChanges()
   model = project
+  el("lab-title").textContent = next === sample ? "Inspect latency" : "Edit a diagram"
   refreshSignals()
   if (remember) {
     previous = old
@@ -279,7 +316,13 @@ function load(dataSet, demo = false) {
   last = marks.at(-1)
   stop()
   data = dataSet
+  if (!demo) {
+    el("lab-title").textContent = "Inspect a recording"
+  }
+
   el("record").removeAttribute("data-empty")
+  el("read").textContent = "Replay"
+  showPanel(null)
   el("playback").disabled = seek.disabled = first === last
   signal.replaceChildren(
     ...Array.from(units, ([key, unit]) => {
@@ -334,6 +377,7 @@ function meters() {
     max = Math.max(data === fixture ? 500 : 1, ...points)
   const kind = el("instrument").value
   box.innerHTML = renderInstrument({
+    theme: "manual",
     kind,
     label:
       data === fixture
@@ -503,7 +547,10 @@ function detach() {
   request.replaceChildren()
   el("timestamp").textContent = ""
   el("meters").replaceChildren()
+  el("lab-title").textContent = "Edit a diagram"
   el("record").dataset.empty = ""
+  el("read").textContent = "Overview"
+  showPanel(null)
   el("origin").textContent = "Choose Project and Load history to replay a recording."
   el("origin").title = ""
   el("lab-help").textContent = "Choose Edit to change the diagram. Save a copy from Project."
@@ -513,6 +560,8 @@ function detach() {
 
 file("open-project", "project-file", (p) => {
   draw(p)
+  saved()
+  clearExample()
   detach()
 })
 file("open-data", "data-file", (p) => load(p))
@@ -571,10 +620,21 @@ el("undo").onclick = () =>
     previous = undefined
     el("undo").disabled = true
   })
-el("save-project").onclick = () =>
+el("save-project").onclick = () => {
   save("system.relay.json", JSON.stringify(source, null, 2), "application/json")
+  saved()
+}
+
+function clearExample() {
+  linkProject(null)
+  el("lab-return").hidden = true
+  history.replaceState(null, "", location.pathname)
+}
+
 el("sample").onclick = () => {
+  clearExample()
   draw(sample)
+  saved()
   load(fixture, true)
 }
 
@@ -719,12 +779,13 @@ function updateConnection(view) {
 async function startLab() {
   const slug = new URLSearchParams(location.search).get("example")
   if (!slug) {
+    linkProject(null)
     draw(sample)
     load(fixture, true)
     return
   }
 
-  const allowed = Object.keys(examples).some((name) => slug === name || slug === name + "-edited")
+  const allowed = linkProject(slug)
   if (!allowed) {
     throw new Error("Unknown example. Choose a project from the skill demo.")
   }
@@ -735,6 +796,8 @@ async function startLab() {
   }
 
   draw(await response.json())
+  el("lab-return").href = allowed.promptLink
+  el("lab-return").hidden = false
   if (slug === "traces" || slug === "traces-edited") {
     const recording = await fetch("./examples/recording.json")
     if (!recording.ok) {
@@ -744,6 +807,8 @@ async function startLab() {
     display.select("payments")
     load(await recording.json())
     el("origin").textContent = "Synthetic trace"
+    el("waterfall").querySelector("button[data-warning]")?.click()
+    el("lab-title").textContent = "Payment retry"
     el("lab-help").textContent =
       "Select each payment span to compare HTTP status and duration. The trace has no logs."
     return
@@ -759,11 +824,13 @@ lab.setAttribute("aria-busy", "true")
 el("lab-help").textContent = "Loading project…"
 startLab()
   .catch((error) => {
+    clearExample()
     draw(sample)
     load(fixture, true)
     message(error.message)
   })
   .finally(() => {
+    saved()
     lab.inert = false
     lab.removeAttribute("aria-busy")
   })

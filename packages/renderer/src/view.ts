@@ -73,7 +73,7 @@ export function createView(doc: Document, diagram: Diagram, options: ViewOptions
 
   const telemetry = createTelemetry(
     diagram,
-    theme === "manual" ? [] : (options.bindings ?? []),
+    options.bindings ?? [],
     (reading) => {
       const id = reading.binding.target
       if (telemetry.byTarget.get(id)?.[0] === reading) {

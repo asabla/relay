@@ -134,7 +134,10 @@ export async function generateExamples(output) {
     await exportExample(directory, name, initial)
     const source = fileURLToPath(new URL(name + ".relay.json", directory))
     gallery.push([name, JSON.parse(run("layout", source))])
-    await exportExample(directory, name + "-edited", edited)
+    const revision = name + "-edited"
+    await exportExample(directory, revision, edited)
+    const updated = fileURLToPath(new URL(revision + ".relay.json", directory))
+    gallery.push([revision, JSON.parse(run("layout", updated))])
   }
 
   return gallery

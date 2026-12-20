@@ -51,6 +51,8 @@ function choose(id) {
 function mountMap() {
   painted.clear()
   display = mount(host, network, {
+    theme: host.dataset.theme ?? "mission-control",
+    manualTelemetry: true,
     bindings: bindings(network),
     details: diagrams.slice(1).map((diagram) => ({ diagram, bindings: bindings(diagram) })),
     showNavigator: true,

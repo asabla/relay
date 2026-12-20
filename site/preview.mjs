@@ -25,7 +25,7 @@ export function preview() {
     }
 
     const match =
-      /^\/relay\/((?:[a-z-]+\/)?[a-z0-9-]+\.(?:html|css|m?js|svg|zip|woff2|txt|json|relay\.json))?$/.exec(
+      /^\/relay\/((?:[a-z-]+\/)?[a-zA-Z0-9-]+\.(?:html|css|m?js|svg|zip|woff2|txt|json|relay\.json))?$/.exec(
         path,
       )
     const name = match && (match[1] || "index.html")
