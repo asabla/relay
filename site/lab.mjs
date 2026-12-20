@@ -1,4 +1,5 @@
-import { linkProject } from "./projects.mjs"
+import { linkProject, checkoutDiagram } from "./projects.mjs"
+import { setupTools, tools } from "./tools.mjs"
 import { mount } from "@relay/renderer/browser"
 import { symbols, renderInstrument } from "@relay/renderer"
 import { replay, waterfall } from "@relay/otlp"
@@ -7,16 +8,8 @@ import checkout from "../packages/cli/skill/assets/checkout.relay.json" with { t
 
 const el = (id) => document.getElementById(id)
 const option = (text, id) => new Option(text, id)
-const sample = structuredClone(checkout)
+const sample = checkoutDiagram(checkout)
 for (const [i, n] of sample.nodes.entries()) {
-  n.at = [
-    [0, 0],
-    [1, 0],
-    [2, 0],
-    [2, 1],
-    [1, 1],
-  ][i]
-  n.zone = i < 3 ? "Checkout" : "Storage"
   n.description = [
     "Submit the order.",
     "Authenticate the request.",
@@ -217,13 +210,19 @@ function draw(next, remember = true) {
     layer: project.edges.some((edge) => edge.annotation) ? "notes" : "map",
     details: project.details.map((diagram) => ({ diagram })),
     onSelect: select,
-    onNavigate: (id) => select(display.selected, id),
+    onNavigate(id) {
+      if (id !== project.id) {
+        tools(true)
+      }
+
+      select(display.selected, id)
+    },
   })
   display = mounted
   source = next
   trackChanges()
   model = project
-  el("lab-title").textContent = next === sample ? "Inspect latency" : "Edit a diagram"
+  el("lab-title").textContent = next === sample ? "Inspect latency" : project.title
   refreshSignals()
   if (remember) {
     previous = old
@@ -547,7 +546,6 @@ function detach() {
   request.replaceChildren()
   el("timestamp").textContent = ""
   el("meters").replaceChildren()
-  el("lab-title").textContent = "Edit a diagram"
   el("record").dataset.empty = ""
   el("read").textContent = "Overview"
   showPanel(null)
@@ -819,6 +817,7 @@ async function startLab() {
 
 // Do not let a delayed response overwrite a visitor's project or edits.
 const lab = document.querySelector("main")
+setupTools()
 lab.inert = true
 lab.setAttribute("aria-busy", "true")
 el("lab-help").textContent = "Loading project…"

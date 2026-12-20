@@ -1,3 +1,4 @@
+import { setupTools, tools } from "./tools.mjs"
 import { startTour } from "./tour.mjs"
 import { mount } from "@relay/renderer/browser"
 import { readProject, findView } from "../packages/cli/src/project.mjs"
@@ -41,14 +42,6 @@ function connections(view, display) {
   )
 }
 
-function tools(show) {
-  const button = el("show-tools")
-  button.hidden = false
-  button.setAttribute("aria-expanded", String(show))
-  button.textContent = show ? "Hide tools" : "Tools"
-  el("drawing").toggleAttribute("data-simple", !show)
-}
-
 const steps = {
   encrypt: "The ground station encrypts the frames before transmission.",
   compress: "The decoder compresses each frame before storage.",
@@ -69,37 +62,6 @@ function markSelection(project, id, viewId) {
   for (const row of el("paths").children) {
     row.setAttribute("aria-pressed", String(row.dataset.path === id))
   }
-}
-
-function setupTools() {
-  tools(false)
-  const button = el("show-tools")
-  button.onclick = () => tools(button.getAttribute("aria-expanded") !== "true")
-  // The explorer focuses these controls synchronously. Reveal them before its handlers run.
-  el("drawing").addEventListener(
-    "keydown",
-    (event) => {
-      if (
-        event.target.closest("[data-viewport]") &&
-        ["?", "/"].includes(event.key) &&
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey
-      ) {
-        tools(true)
-      }
-    },
-    true,
-  )
-  el("drawing").addEventListener(
-    "click",
-    (event) => {
-      if (event.target.closest("[data-summary] button:not([aria-label])")) {
-        tools(true)
-      }
-    },
-    true,
-  )
 }
 
 async function explore(info) {

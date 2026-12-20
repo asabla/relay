@@ -689,6 +689,10 @@ function openReplay() {
     load(name, params)
   } else {
     load("outage")
+    const view = params.get("view")
+    if (network.nodes.some((node) => node.id === view && node.detail)) {
+      display.open(view)
+    }
   }
 }
 

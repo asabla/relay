@@ -44,6 +44,12 @@ main{max-width:1920px;margin:auto;--relay-map-height:max(320px,calc(100dvh - var
 @media (max-width:899px){main:has([data-inspector]:not([hidden])){--relay-map-height:clamp(230px,36dvh,370px)}}
 @media (max-width:720px){main:has([data-views]:not([hidden])){--relay-map-height:clamp(230px,36dvh,370px)}}
 noscript svg{display:block;width:100%;height:auto}
+main [data-relay-theme=manual] [data-header]{border-bottom:2px solid currentColor;padding-block:16px}
+main [data-relay-theme=manual] [data-relay-path]::before{font-style:normal;font-size:26px;letter-spacing:-1.5px}
+main [data-relay-theme=manual] [data-relay-path] strong{letter-spacing:-.03em;overflow:hidden;text-overflow:ellipsis}
+main [data-relay-theme=manual] [data-viewport]{background:linear-gradient(90deg,#607d7414 1px,transparent 1px),linear-gradient(#607d7414 1px,transparent 1px);background-size:20px 20px}
+main [data-relay-theme=manual] :is([data-map-controls],[data-summary],[data-layers]){border-radius:3px;box-shadow:none}
+@media(min-width:1000px){main:has([data-relay-theme]){padding-inline:3.4%;box-sizing:border-box}}
 </style></head>
 <body><main><noscript>${renderSvg(diagram, { theme: project.theme, target, layer })}</noscript></main><script type="application/json" id="project">${data}</script>
 <script>${RELAY_BROWSER}</script></body></html>`

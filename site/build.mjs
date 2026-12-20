@@ -81,11 +81,20 @@ function expandButton() {
   return `<button class="expand" aria-pressed="false">${corners}<span>Expand map</span></button>`
 }
 
+function connectionKey(diagram) {
+  const legend = keys(diagram).map(
+    ({ kind, label }) =>
+      `<span><svg width="35" height="12" viewBox="0 -8 56 16" aria-hidden="true">${sample(kind, themes.manual.trace, themes.manual.background)}</svg>${label}</span>`,
+  )
+  return legend.join("")
+}
+
 function pageBody(mode, body) {
   return body
     .replace("<main>", '<main id="main">')
     .replace("<!-- projects -->", () => projectBar(mode))
     .replace("<!-- expand -->", expandButton)
+    .replace("<!-- connection-key -->", () => connectionKey(mode === "map" ? station : diagrams[0]))
 }
 
 function page(mode, body, source) {
@@ -180,11 +189,7 @@ const legends = []
 for (const [slug, diagram] of projects) {
   const svg = draw(diagram, { theme: "manual", layer: "notes" }, new Set())
   await emit("examples/" + slug + "-preview.svg", svg)
-  const legend = keys(diagram).map(
-    ({ kind, label }) =>
-      `<span><svg width="35" height="12" viewBox="0 -8 56 16" aria-hidden="true">${sample(kind, themes.manual.trace, themes.manual.background)}</svg>${label}</span>`,
-  )
-  legends.push(`<div class="legend" data-for="${slug}" hidden>${legend.join("")}</div>`)
+  legends.push(`<div class="legend" data-for="${slug}" hidden>${connectionKey(diagram)}</div>`)
 }
 
 const home = (await text(new URL("demo.html", site)))
@@ -247,10 +252,7 @@ const options = []
 const links = []
 for (const [slug, diagram] of gallery) {
   for (const theme of ["manual", "mission-control"]) {
-    await emit(
-      `svg/${slug}-${theme}.svg`,
-      renderSvg(diagram, { theme, ...(Object.hasOwn(demos, slug) && { layer: "notes" }) }),
-    )
+    await emit(`svg/${slug}-${theme}.svg`, renderSvg(diagram, { theme, layer: "notes" }))
   }
 
   for (const profile of ["manual", "minimal", "monochrome"]) {

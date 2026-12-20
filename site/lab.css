@@ -127,9 +127,11 @@
  #record #waterfall button {grid-template-columns:minmax(0,1fr) 1fr 55px}
 }
 
-#drawing [data-viewport] {background:var(--grid);background-size:20px 20px}
 #drawing [data-map-controls],#drawing [data-summary] {border-radius:2px;box-shadow:none}
 @media(min-width:911px){
+ .lab #drawing[data-simple] {--relay-map-height:clamp(380px,calc(100vh - 450px),800px)}
+ .lab #drawing[data-simple]:has([data-layered]) {--relay-map-height:clamp(420px,calc(100vh - 411px),815px)}
+ .lab #drawing[data-simple] [data-layered] [data-summary] {left:0;transform:none;width:auto;max-width:calc(100% - 205px);border:0;background:var(--paper)}
  .lab #drawing {--relay-map-height:clamp(320px,calc(100vh - 506px),720px)}
  .lab #drawing:has([data-layered]) {--relay-map-height:clamp(400px,calc(100vh - 439px),740px)}
 }

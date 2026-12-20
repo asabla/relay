@@ -1,3 +1,4 @@
+import { checkoutDiagram } from "./projects.mjs"
 import { repository, paymentHistory } from "./inputs.mjs"
 import { execFileSync } from "node:child_process"
 import { mkdir, readFile, writeFile } from "node:fs/promises"
@@ -55,7 +56,7 @@ function run(...args) {
 async function exportExample(directory, slug, project) {
   const name = fileURLToPath(new URL(slug, directory))
   const source = name + ".relay.json"
-  await writeFile(source, JSON.stringify(project, null, 2) + "\n")
+  await writeFile(source, JSON.stringify({ ...project, theme: "manual" }, null, 2) + "\n")
   run("validate", source)
   const print = ["--profile", "manual", "--width", "1024"]
   const review = JSON.parse(run("review", source, ...print, "--json"))
@@ -64,7 +65,7 @@ async function exportExample(directory, slug, project) {
   }
 
   run("render", source, ...print, "-o", name + ".svg")
-  run("render", source, "--theme", "mission-control", "--layer", "notes", "-o", name + ".html")
+  run("render", source, "--preset", "documentation", "-o", name + ".html")
 }
 
 function discover(path) {
@@ -74,8 +75,12 @@ function discover(path) {
 async function pair(directory, name) {
   if (name === "packages") {
     const projects = await repository(directory, discover)
+    // Keep the packages in place so the new edge is the only change.
+    const position = { web: [0, 0], orders: [1, 0], audit: [2, 1], storage: [2, 0] }
     for (const project of projects) {
       for (const node of project.nodes) {
+        node.at = position[node.id]
+        node.zone = ["Entry point", "Orders", "Dependencies"][node.at[0]]
         node.symbol = "package"
         node.label =
           { orders: "Orders", web: "Web", storage: "Storage", audit: "Audit" }[node.id] + " package"
@@ -93,10 +98,15 @@ async function pair(directory, name) {
     if (name === "traces") {
       original.title = "Payments"
       const roles = {
-        gateway: { symbol: "gateway", label: "API gateway" },
-        checkout: { symbol: "microservice", label: "Checkout service" },
-        payments: { symbol: "payment", label: "Payment service" },
-        ledger: { symbol: "server", label: "Ledger service" },
+        gateway: { symbol: "gateway", label: "API gateway", zone: "Ingress", at: [0, 0] },
+        checkout: {
+          symbol: "microservice",
+          label: "Checkout service",
+          zone: "Checkout",
+          at: [1, 0],
+        },
+        payments: { symbol: "payment", label: "Payment service", zone: "Downstream", at: [2, 0] },
+        ledger: { symbol: "server", label: "Ledger service", zone: "Downstream", at: [2, 1] },
       }
       for (const node of original.nodes) {
         Object.assign(node, roles[node.id])
@@ -105,18 +115,21 @@ async function pair(directory, name) {
       history = paymentHistory(JSON.parse(await readFile(input, "utf8")))
       await writeFile(new URL("recording.json", directory), JSON.stringify(history))
     } else {
-      const labels = {
-        web: "Web server",
-        api: "API service",
-        db: "Database",
-        cache: "Cache service",
+      const roles = {
+        web: { label: "Web server", zone: "Web", at: [0, 0], symbol: "server" },
+        api: { label: "API service", zone: "Application", at: [1, 0], symbol: "api" },
+        db: { label: "Database", zone: "Data services", at: [2, 0] },
+        cache: { label: "Cache service", zone: "Data services", at: [2, 1] },
       }
       for (const node of original.nodes) {
-        node.label = labels[node.id]
+        Object.assign(node, roles[node.id])
       }
     }
   } else {
     original = JSON.parse(await readFile(new URL("assets/" + name + ".relay.json", bundle), "utf8"))
+    if (name === "checkout") {
+      original = checkoutDiagram(original)
+    }
   }
 
   const edited = structuredClone(original)

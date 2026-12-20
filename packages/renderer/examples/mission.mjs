@@ -1,6 +1,6 @@
 import { defineDiagram } from "@relay/core"
 
-function diagram(id, title, nodes, edges) {
+function diagram(id, title, zones, nodes, edges) {
   return defineDiagram({
     id,
     title,
@@ -9,16 +9,24 @@ function diagram(id, title, nodes, edges) {
       label,
       symbol,
       at: [x, y],
+      zone: zones[x],
       description,
       ...(detail ? { detail } : {}),
     })),
-    edges: edges.map(([from, to, label]) => ({ id: from + "-" + to, from, to, label })),
+    edges: edges.map(([from, to, label, kind]) => ({
+      id: from + "-" + to,
+      from,
+      to,
+      label,
+      ...(kind ? { kind } : {}),
+    })),
   })
 }
 
 export const network = diagram(
   "NET 07",
   "Earth observation",
+  ["Downlink", "Ingestion", "Exchange", "Processing", "Delivery"],
   [
     ["rx", "Downlink", "downlink", 0, 1, "Receive an image frame from the spacecraft."],
     [
@@ -93,17 +101,17 @@ export const network = diagram(
     ],
   ],
   [
-    ["rx", "intake", "UDP"],
+    ["rx", "intake", "UDP", "stream"],
     ["intake", "auth", "HTTPS"],
     ["intake", "raw", "S3"],
-    ["intake", "queue", "AMQP"],
-    ["queue", "processor", "AMQP"],
+    ["intake", "queue", "AMQP", "event"],
+    ["queue", "processor", "AMQP", "event"],
     ["processor", "resolver", "gRPC"],
     ["resolver", "orbit", "HTTPS"],
     ["processor", "tiles", "S3"],
     ["tiles", "catalog", "SQL"],
-    ["raw", "bus", "NATS"],
-    ["bus", "notify", "NATS"],
+    ["raw", "bus", "NATS", "event"],
+    ["bus", "notify", "NATS", "event"],
     ["notify", "sms", "HTTPS"],
   ],
 )
@@ -111,6 +119,7 @@ export const network = diagram(
 const intake = diagram(
   "IN 01",
   "Frame intake",
+  ["Read header", "Authenticate", "Persist"],
   [
     ["parse", "Parser", "processor", 0, 0, "Read the frame header."],
     ["verify", "Verifier", "shield", 1, 0, "Check the sender with the external identity provider."],
@@ -125,6 +134,7 @@ const intake = diagram(
 const processor = diagram(
   "PR 02",
   "Image processor",
+  ["Dispatch", "Parallel tiles", "Assembly"],
   [
     ["fetch", "Loader", "fanout", 0, 1, "Wait for the orbit solution before dispatching tiles."],
     ["west", "Worker A", "worker", 1, 0, "Process the western tile."],

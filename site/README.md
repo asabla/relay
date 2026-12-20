@@ -13,6 +13,8 @@ Open [the showcase](http://127.0.0.1:8080/relay/). The preview serves only the g
 
 The first page shows the [satellite telemetry example](http://127.0.0.1:8080/relay/#distribution). Select **Follow-up** to remove the alert subscription and change the archive retention period. Select **Prompt** to restore the original diagram. Use the example menu to switch projects. Each version has its own URL, editable JSON project, standalone SVG and offline HTML map.
 
+Select **Offline HTML** to save an interactive map. Open the file in a browser with no network connection. The map starts in Manual with connection notes visible when available. The theme button switches to Mission control. An explicit theme in a shared link or a saved reader preference takes precedence.
+
 Choose **Get the skill** in the footer for [installation instructions](../packages/cli/README.md#install-in-a-harness). Copy the prompt into an agent that has the skill installed. The site does not send prompts to an agent. The three bundled projects work without an input download.
 
 | Source | What to try | What the input establishes |
@@ -25,7 +27,7 @@ Choose **Get the skill** in the footer for [installation instructions](../packag
 
 Open the [routing follow-up](http://127.0.0.1:8080/relay/#routing/edit). Choose **Explore map**. Choose **Show connection** to locate the path into the archive. Select another path to see its endpoints. Use **Tools** to switch layers, search the map or open the inspector. Press **/** with the map focused to search. **Expand map** hides the page header and increases the drawing area. Press Escape to return.
 
-The **System map**, **Lab** and **SVG exports** links keep the selected example and revision. The **Skill demo** link returns to the prompt that produced it. Local edits stay in the Lab. Use **Save project** to keep a copy or export the edited diagram from **Map tools**.
+The **System map**, **Lab** and **SVG exports** links keep the selected example and revision. The **Skill demo** link returns to the prompt that produced it. Local edits stay in the Lab. Use **Save project** to keep a copy or export the edited diagram from **Tools** → **Map tools**.
 
 ## Edit a connection
 
@@ -33,11 +35,11 @@ Choose **Edit in Lab** from the routing example. Select **Edit**, then **Connect
 
 ## Replay a local recording
 
-Open [Flight lab](http://127.0.0.1:8080/relay/lab.html). Select a component. Open **Edit**, change its label or zone and choose **Apply**. Use **Undo** to reverse the edit. Open **Project** and choose **Save project** to keep the source. Open **Map tools** to save an SVG. If the view has component descriptions, select **Include notes** to print them. Follow the [recording example](../docs/exploration.md#explore-a-recorded-request) to load data from the SDK.
+Open [Flight lab](http://127.0.0.1:8080/relay/lab.html). Select a component. Open **Edit**, change its label or zone and choose **Apply**. Use **Undo** to reverse the edit. Open **Project** and choose **Save project** to keep the source. Select **Tools**, then **Map tools** to save an SVG. If the view has component descriptions, select **Include notes** to print them. Follow the [recording example](../docs/exploration.md#explore-a-recorded-request) to load data from the SDK.
 
 ## Follow a frame
 
-Choose **Play** on the [system map](http://127.0.0.1:8080/relay/map.html). Choose **Inspect** to show the readings and log. Each segment above a stage represents one connection. The taller orange segment marks the current step. The counter shows the step number and the source and destination IDs. Select **Decode** to pause at the first worker, then use **Step** to compare the two workers. **Slow decode** moves the latency reading past the limit marker.
+Choose **Play** on the [system map](http://127.0.0.1:8080/relay/map.html). Choose **Inspect** to show the readings and log. Each segment above a stage represents one connection. The taller orange segment marks the current step. The counter shows the step number and the source and destination IDs. Select **Decode** to pause at the first worker, then use **Step** to compare the two workers. **Slow decode** moves the latency reading past the limit marker. Select **Gateway** or **Decoder**, then **Print settings** to export that service diagram.
 
 ## Compare retries
 
@@ -57,7 +59,7 @@ In the symbol index, select **TypeScript** or **JSON** before copying the proper
 
 `npm run build:pages` replaces `dist/pages` with the browser modules, HTML, styles, standalone SVGs and the [agent skill](../packages/cli) archive. The build runs the packaged CLI against the sample sources, validates all revisions and reviews each diagram at its export width. Edit the prompts in [examples.mjs](examples.mjs) and the corresponding project changes in [generate.mjs](generate.mjs). Make changes to the source templates or example definitions. Keep generated files out of Git.
 
-Run `npx playwright-core install chromium` or set `CHROMIUM_PATH` to a Chromium executable. Run `npm run test:pages` to rebuild and test the artifact. The tests cover the symbol library, navigation, drill-down, replay, mobile layouts, image downloads, Markdown and access without JavaScript.
+Run `npx playwright-core install chromium` or set `CHROMIUM_PATH` to a Chromium executable. Run `npm run test:pages` to rebuild and test the artifact. The tests open all 12 offline maps without a network connection and compare the notes in each SVG with the project. They also cover the symbol library, navigation, drill-down, replay, mobile layouts, image downloads, Markdown and access without JavaScript.
 
 ## Publish from main
 

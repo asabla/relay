@@ -74,6 +74,11 @@ dialog li,.align {margin-bottom:14px}
 dialog pre {background:var(--panel);font:14px/1.65 var(--mono);color:var(--trace);padding:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 dialog details {margin:12px 0 20px;border-block:1px solid var(--line);padding:10px 0}
 dialog details p {padding:10px 0 14px}
+.legend,.legend span {display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.legend span {gap:7px;color:var(--muted);font:12px var(--mono)}
+/* The network key applies to the overview. Service views only contain calls. */
+.map main:not(:has(#host [data-diagram="SYS 01"])) .legend,
+.simulation main:not(:has(#host [data-diagram="NET 07"])) .legend {display:none}
 .board {min-width:0;border-block:1px solid var(--ink)}
 .stage [data-relay-path]::before,.stage [data-relay-path]>i {display:none!important}
 .stage [data-relay-path] strong {font-family:Inter,sans-serif!important;font-size:15px!important}
@@ -88,13 +93,22 @@ dialog details p {padding:10px 0 14px}
 .stage [data-relay] [data-edge][aria-pressed=true]>path:nth-of-type(2) {stroke:var(--orange)}
 /* The standard navigator keeps its own horizontal scroll area on narrow displays. */
 #host,#host>div,#host [data-relay] {display:contents!important}
-#host [data-relay-path] {border-block:1px solid var(--ink)}
+#host [data-relay-path] {border-top:1px solid var(--ink);background:var(--paper)!important;padding-inline:0!important}
+#host [data-identifier] {background:transparent!important;color:var(--muted)!important;font:12px var(--mono)!important;letter-spacing:1px}
+#host [data-zone] text {font-size:16px}
+#host [data-node] > text:last-of-type {font-size:15px}
+#lab-title {overflow-wrap:anywhere}
 #host [data-relay]>div:first-of-type {border-bottom:1px solid var(--ink);min-width:0;background:var(--grid)!important;background-size:20px 20px!important}
 #host [data-relay]>div:first-of-type svg {max-height:var(--height,54vh);margin:auto}
 #host [aria-label="Selection"] {order:4;min-width:0;border:none!important;background:var(--panel)!important;padding:14px!important}
 #drawing {--relay-map-height:clamp(320px,calc(100vh - 425px),800px)}
+/* Keep the expanded explorer available for searches, layer switches and investigations. */
+#drawing[data-simple] :is([data-header],[data-layers],[data-layer-info]) {display:none}
+#drawing[data-simple] [data-stage] {padding-top:0}
+#drawing[data-simple] [data-layered] [data-viewport] {height:calc(var(--relay-map-height) - 58px)}
+#drawing [data-viewport] {background:var(--grid);background-size:20px 20px}
 @media(min-width:911px){
- body:has(.expand[aria-pressed=true]) :is(.mast,.top>div:first-child,.top .row>:not(.expand),.colophon){display:none}
+ body:has(.expand[aria-pressed=true]) :is(.mast,.top>div:first-child,.top .row>:not(.expand,#show-tools),.colophon){display:none}
  main:has(.expand[aria-pressed=true]) {margin:0 1%;--height:calc(100vh - 210px)}
  main:has(.expand[aria-pressed=true]) .top {padding:6px 0;justify-content:end}
  main:has(.expand[aria-pressed=true]) #drawing {--relay-map-height:calc(100vh - 185px)}

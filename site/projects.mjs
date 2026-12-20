@@ -56,3 +56,23 @@ export function linkProject(slug) {
 
   return info
 }
+
+// Give the recorded request and both published revisions the same coordinates.
+// The skill template itself stays unpinned for authors who use automatic layout.
+export function checkoutDiagram(template) {
+  const project = structuredClone(template)
+  const columns = ["Client", "Access", "Checkout", "Destinations"]
+  const positions = { WEB: [0, 0], GW: [1, 0], ORD: [2, 0], DB: [3, 0], BUS: [3, 1] }
+  for (const node of project.nodes) {
+    node.at = positions[node.id]
+    node.zone = columns[node.at[0]]
+  }
+
+  const steps = ["Request", "Validation", "Commit", "Publication"]
+  for (const [index, node] of project.details[0].nodes.entries()) {
+    node.at = [index, 0]
+    node.zone = steps[index]
+  }
+
+  return project
+}

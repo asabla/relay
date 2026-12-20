@@ -1,6 +1,6 @@
-#tour [data-node] > text { font-size:17px }
-#tour [data-node] > text:last-of-type { font-size:13px }
-#tour [data-edge-label] text { font-size:13px }
+#tour [data-node] > text { font-size:18px }
+#tour [data-node] > text:last-of-type { font-size:15px }
+#tour [data-edge-label] text { font-size:15px }
 
 #transport { gap:6px }
 #transport button {
@@ -125,11 +125,6 @@ main:has([data-view="manual"][aria-pressed=true]) #mode::before { background:#7b
  #tour .choices button,#feed {font-size:13px;padding-inline:7px}
 }
 @media(scripting:none){.housing,.top{display:none}}
-/* Keep the expanded explorer available for searches, layer switches and investigations. */
-#drawing[data-simple] :is([data-header],[data-layers],[data-layer-info]) {display:none}
-#drawing[data-simple] [data-stage] {padding-top:0}
-#drawing[data-simple] [data-layered] [data-viewport] {height:calc(var(--relay-map-height) - 58px)}
-#drawing [data-viewport] {background:var(--grid);background-size:20px 20px}
 #drawing [data-faded]:not(:hover,:focus) {opacity:.5}
 #drawing [data-summary] {box-shadow:none;border:0;border-radius:0;background:var(--paper)}
 #drawing [data-summary] span {font:700 16px Inter,sans-serif}

@@ -24,7 +24,8 @@ const templates = {
   telemetry: {
     version: "1.0",
     ...telemetry,
-    nodes: telemetry.nodes.map(({ at, ...node }) => node),
+    // Column headings belong to the fixed drawing. Automatic layout uses zones for rows.
+    nodes: telemetry.nodes.map(({ at, zone, ...node }) => node),
   },
 }
 

@@ -8,7 +8,7 @@ Export the same project as interactive HTML for readers and a static SVG for doc
 
 [Try the agent skill](https://asabla.github.io/relay/) · [Create your first map](#create-your-first-map) · [Use TypeScript](docs/typescript.md) · [Explore the ground station](https://asabla.github.io/relay/map.html) · [Replay a failure](https://asabla.github.io/relay/simulation.html)
 
-[![Ground station map. The gateway sends frames to the decoder and archive. Status events travel through the event bus to the monitor.](https://asabla.github.io/relay/svg/ground-station-mission-control.svg)](https://asabla.github.io/relay/map.html)
+[![Ground station map. The gateway sends frames to the decoder and archive. Status events travel through the event bus to the monitor.](https://asabla.github.io/relay/svg/ground-station-manual.svg)](https://asabla.github.io/relay/map.html)
 
 ## Create your first map
 

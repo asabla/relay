@@ -12,6 +12,7 @@
       <div id="tour-views">
         <div class="choices" role="group" aria-label="View">
           <button data-view="network">Network</button>
+          <button data-view="gateway">Gateway</button>
           <button data-view="decoder">Decoder</button>
           <button data-view="manual">Manual</button>
         </div>
@@ -62,11 +63,12 @@
           </div>
           <button class="plain" id="feed">Pause feed</button>
         </div>
+        <div class="legend" aria-label="Connection types"><!-- connection-key --></div>
         <div class="row">
           <button class="primary" id="inspect" aria-controls="station" aria-expanded="false">
             Inspect
           </button>
-          <a href="./exports.html#diagram=ground-station&theme=manual">Print settings →</a>
+          <a id="station-export" href="./exports.html#diagram=ground-station&theme=manual">Print settings →</a>
         </div>
       </div>
       <div class="readout"><span id="mode"></span><span id="hint"></span></div>
