@@ -1,3 +1,4 @@
+import { linkProject } from "./projects.mjs"
 const diagram = document.querySelector("#diagram")
 const width = document.querySelector("#width")
 const profile = document.querySelector("#profile")
@@ -7,10 +8,74 @@ const copy = document.querySelector("#copy")
 const markdown = document.querySelector("#markdown")
 let timer
 
+const presets = {
+  screen: ["", "manual", "Screen · Original layout"],
+  readme: ["960", "minimal", "README · Compact labels"],
+  manual: ["1440", "manual", "Manual · Full diagram"],
+  runbook: ["1120", "monochrome", "Runbook · Black and white"],
+}
+
+for (const button of document.querySelectorAll("[data-preset]")) {
+  button.onclick = () => {
+    const [size, style] = presets[button.dataset.preset]
+    width.value = size
+    profile.value = style
+    select(document.querySelector("[data-theme][aria-pressed=true]").dataset.theme)
+  }
+}
+
+function publication(params, theme) {
+  let caption = "Custom size"
+  for (const button of document.querySelectorAll("[data-preset]")) {
+    const [size, style, label] = presets[button.dataset.preset]
+    const active = width.value === size && (!size || profile.value === style)
+    if (active) {
+      caption = label
+    }
+
+    button.setAttribute("aria-pressed", String(active))
+  }
+
+  document.querySelector("#format").textContent = caption
+  document.querySelector(".paper").dataset.stock = width.value ? "manual" : theme
+  const info = linkProject(diagram.value)
+  const revision = document.querySelector("#revision")
+  revision.hidden = !info
+  if (info) {
+    params.set("diagram", info.other)
+    revision.href = "#" + params
+    revision.textContent = info.edited ? "← View original" : "View follow-up →"
+  }
+
+  sourceLinks(info)
+}
+
+function sourceLinks(info) {
+  const explore = document.querySelector("#explore")
+  const station = ["ground-station", "gateway", "decoder"].includes(diagram.value)
+  explore.hidden = !(
+    info ||
+    station ||
+    ["processor", "intake", "earth-observation"].includes(diagram.value)
+  )
+  const tour = diagram.value === "decoder" ? "./map.html#decoder" : "./map.html"
+  explore.href = info?.map ?? (station ? tour : "./simulation.html")
+  explore.textContent = info || station ? "Open system map →" : "Open simulation →"
+  document.querySelector("#caption").textContent =
+    info?.prompt ??
+    (station
+      ? "Explore the ground station and its services with simulated telemetry."
+      : diagram.value === "telemetry"
+        ? "Follow traces, metrics and logs through the collector."
+        : "Follow an image from intake to indexing in the Earth observation simulation.")
+}
+
 function show() {
   const params = new URLSearchParams(location.hash.slice(1))
   const match = Array.from(diagram.options).find((option) => option.value === params.get("diagram"))
   diagram.value = match?.value ?? diagram.options[0].value
+  document.querySelector("#export-title").textContent =
+    diagram.selectedOptions[0].text.split(" · ")[0]
   const theme = params.get("theme") === "mission-control" ? "mission-control" : "manual"
   for (const button of themes) {
     button.setAttribute("aria-pressed", button.dataset.theme === theme)
@@ -20,6 +85,7 @@ function show() {
   restore(profile, params.get("profile"))
   document.querySelector("#profile-control").hidden = !width.value
   document.querySelector(".switches").hidden = !!width.value
+  publication(params, theme)
   const style = width.value ? profile.value + "-" + width.value : theme
   const file = diagram.value + "-" + style + ".svg"
   document.querySelector("#file").textContent = file
@@ -73,3 +139,4 @@ copy.onclick = async () => {
 
 window.addEventListener("hashchange", show)
 show()
+document.querySelector("main").dataset.ready = ""

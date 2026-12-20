@@ -1,0 +1,29 @@
+.proof {
+ display:grid;place-items:center;padding:32px;border-block:1px solid var(--muted);
+ background:#d9dacf radial-gradient(#9ba69e .75px, transparent .75px) center/12px 12px;
+}
+.paper {display:block;position:relative;max-width:100%;min-width:0;background:white;box-shadow:0 1px 6px #17323233;cursor:zoom-in}
+.paper img {display:block;width:auto;height:auto;max-height:clamp(340px,calc(100vh - 355px),810px);max-width:100%}
+.paper:before {content:"";position:absolute;inset:-10px;border:1px solid var(--muted);mask:linear-gradient(black,black) 0 0/10px 10px no-repeat,linear-gradient(black,black) 100% 0/10px 10px no-repeat,linear-gradient(black,black) 0 100%/10px 10px no-repeat,linear-gradient(black,black) 100% 100%/10px 10px no-repeat}
+#diagram {max-width:min(290px,100%);text-overflow:ellipsis}
+#file {color:var(--muted);font:13px var(--mono);overflow-wrap:anywhere;margin-right:auto}
+#revision {color:var(--trace)}
+.exports .actions .download {margin-left:0}
+.field,.snippet {display:flex;align-items:center;gap:12px}
+.field {flex-wrap:wrap}
+.snippet {padding:14px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.snippet label {flex:1}
+#markdown {font:13px var(--mono);flex:1}
+.static-list {display:grid;gap:12px}
+.static-list a {padding-left:12px;text-decoration:underline}
+@media(max-width:750px){
+ .proof {padding:16px}
+ .snippet label {flex:1 1 100%}
+ #file {width:100%}
+ .exports .choices button {padding:6px}
+}
+@media(scripting:none){.top .row,.actions,.snippet,.tip {display:none}}
+/* Avoid accepting input until the linked diagram and size have been restored. */
+@media(scripting:enabled) {
+ main:not([data-ready]) :is(.top .row,.proof,.actions,.snippet,.tip) {visibility:hidden}
+}

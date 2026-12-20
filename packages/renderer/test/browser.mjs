@@ -675,3 +675,44 @@ test("the web component releases and restores its source on reconnect", async (t
   })
   assert.deepEqual(result, [1, "SYS 01", 0, 1, 0])
 })
+
+test("manual telemetry is opt-in and readings stay out of exported diagrams", async (t) => {
+  const page = await open(t)
+  const result = await page.evaluate(async () => {
+    const { mount } = await import("@relay/renderer/browser")
+    const { station } = await import("/station.mjs")
+    const host = document.createElement("div")
+    document.body.prepend(host)
+    const options = {
+      theme: "manual",
+      bindings: [
+        {
+          key: "latency",
+          target: "DC-01",
+          label: "P95",
+          unit: "ms",
+          staleAfterMs: 60000,
+          warningAbove: 200,
+        },
+      ],
+    }
+    const sample = { key: "latency", unit: "ms", observedAt: Date.now(), value: 478 }
+    const paper = mount(host, station, options)
+    const ignored = paper.update(sample)
+    paper.destroy()
+    const live = mount(host, station, { ...options, manualTelemetry: true })
+    live.select("DC-01")
+    const accepted = live.update(sample)
+    const status = host.querySelector('[data-node="DC-01"]').dataset.state
+    const text = host.querySelector('[aria-label="Selection"]').innerText
+    const svg = live.exportSvg()
+    live.destroy()
+    return { ignored, accepted, status, text, svg }
+  })
+  assert.equal(result.ignored, false)
+  assert.equal(result.accepted, true)
+  assert.equal(result.status, "warning")
+  assert.match(result.text, /478 ms/)
+  assert.match(result.svg, /#f5f2e7/)
+  assert.doesNotMatch(result.svg, /478 ms/)
+})

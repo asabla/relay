@@ -54,7 +54,7 @@ test("the artifact contains browser assets, standalone exports and the skill arc
   const files = await readdir(new URL("../dist/pages/", import.meta.url), { recursive: true })
   assert.equal(
     files.filter((name) => name.startsWith("svg/") && name.endsWith(".svg")).length,
-    13 * 11,
+    19 * 11,
   )
   const icons = Object.keys(symbols).flatMap((id) =>
     ["manual", "mission-control"].map((theme) => `symbols/${id}-${theme}.svg`),
@@ -145,7 +145,7 @@ test("SVG selection, share links and the download use the same rendered image", 
   const slugs = await page
     .locator("#diagram option")
     .evaluateAll((options) => options.map((o) => o.value))
-  assert.equal(slugs.length, 13)
+  assert.equal(slugs.length, 19)
   for (const slug of slugs) {
     await page.selectOption("#diagram", slug)
     for (const theme of ["manual", "mission-control"]) {
@@ -181,7 +181,7 @@ test("SVG selection, share links and the download use the same rendered image", 
 test("all original sizes are available without JavaScript", async (t) => {
   const page = await open(t, "exports.html", { javaScriptEnabled: false })
   const links = page.locator(".static-list a")
-  assert.equal(await links.count(), 26)
+  assert.equal(await links.count(), 38)
   assert.ok(await links.first().isVisible())
   await links.last().click()
   assert.equal(page.url(), base + "svg/processor-mission-control.svg")
@@ -194,7 +194,7 @@ test("mobile navigation keeps overflow inside the diagrams", async (t) => {
     reducedMotion: "reduce",
   })
   for (const section of ["Simulation", "Symbols", "SVG exports", "System map"]) {
-    await page.getByRole("link", { name: section }).click()
+    await page.getByRole("link", { name: section, exact: true }).click()
     await page
       .locator(
         section === "SVG exports"
@@ -586,7 +586,7 @@ test("continuous playback clears the previous cycle, resumes, and switches scena
 
 test("the library serves both themes for each symbol with and without scripts", async (t) => {
   const page = await open(t, "symbols.html", { javaScriptEnabled: false })
-  const links = page.locator("#symbols a")
+  const links = page.locator("#symbols [data-symbol]")
   assert.equal(await links.count(), Object.keys(symbols).length)
   for (const name of Object.keys(symbols)) {
     for (const theme of ["manual", "mission-control"]) {
@@ -596,13 +596,13 @@ test("the library serves both themes for each symbol with and without scripts", 
   }
 
   await links.first().click()
-  assert.equal(page.url(), base + "symbols/antenna-mission-control.svg")
+  assert.equal(page.url(), base + "symbols/antenna-manual.svg")
 })
 
 test("each symbol explains its role in the catalog and selected preview", async (t) => {
   const page = await open(t, "symbols.html#group=Patterns&symbol=fanout")
   const descriptions = await page
-    .locator("#symbols a")
+    .locator("#symbols [data-symbol]")
     .evaluateAll((links) =>
       Object.fromEntries(
         links.map((link) => [link.dataset.symbol, link.getAttribute("aria-description")]),
@@ -635,7 +635,10 @@ test("symbol search, deep links, copying and downloads use the visible selection
   await filter.fill("unlisted")
   assert.equal(await page.locator("#spec").isVisible(), false)
   await page.locator("#reset").click()
-  assert.equal(await page.locator("#symbols a:visible").count(), Object.keys(symbols).length)
+  assert.equal(
+    await page.locator("#symbols [data-symbol]:visible").count(),
+    Object.keys(symbols).length,
+  )
 })
 
 test("the component picker inspects services without drilling in and fit is reversible", async (t) => {
@@ -672,7 +675,7 @@ test("categories, keywords and keyboard selection work together on narrow screen
   })
   const select = page.getByLabel("Category")
   const filter = page.getByLabel("Find a symbol")
-  const visible = page.locator("#symbols a:visible")
+  const visible = page.locator("#symbols [data-symbol]:visible")
   const preview = page.locator("#spec h2")
   assert.equal(await visible.count(), symbolGroups.Compute.length)
   await filter.fill("K8S")
@@ -721,7 +724,7 @@ test("all symbols have distinct thumbnails and clear the SVG frame in both theme
     canvas.height = 96
     const ctx = canvas.getContext("2d", { willReadFrequently: true })
     const failures = []
-    for (const link of document.querySelectorAll("#symbols a")) {
+    for (const link of document.querySelectorAll("#symbols [data-symbol]")) {
       for (const theme of ["manual", "mission-control"]) {
         const image = new Image()
         image.src = "./symbols/" + link.dataset.symbol + "-" + theme + ".svg"
@@ -766,7 +769,7 @@ test("all symbols have distinct thumbnails and clear the SVG frame in both theme
 
 test("keyboard browsing follows the filtered grid and the selected theme", async (t) => {
   const page = await open(t, "symbols.html#group=Mission&theme=manual")
-  const visible = page.locator("#symbols a:visible")
+  const visible = page.locator("#symbols [data-symbol]:visible")
   const focus = () => page.locator("#symbols :focus").getAttribute("data-symbol")
   await visible.first().focus()
   await page.keyboard.press("ArrowDown")
@@ -829,6 +832,7 @@ test("flight lab edits, searches, navigates, rewinds and separates demo readings
   await p.locator("#apply").click()
   assert.match(await host.locator('[data-node="VAL"]').textContent(), /Inspection/)
   await p.locator("#undo").click()
+  await p.getByRole("button", { name: "Replay", exact: true }).click()
   await p.locator("#filters summary").click()
   await p.locator("#request").selectOption({ index: 20 })
   await p.locator("#filter-log").fill("WARN")
@@ -971,13 +975,13 @@ test("every skill prompt pairs the saved preview with its project, map and downl
   const page = await open(t)
   const names = ["routing", "checkout", "distribution", "traces", "compose", "packages"]
   for (const name of names) {
-    await page.locator('[data-key="' + name + '"]').click()
+    await page.selectOption("#example", name)
     for (const suffix of ["", "-edited"]) {
       const slug = name + suffix
       await page.locator('#json[download="' + slug + '.relay.json"]').waitFor()
       assert.equal(
         await page.locator("#image").getAttribute("src"),
-        base + "examples/" + slug + ".svg",
+        "./examples/" + slug + "-preview.svg",
       )
       await page.locator("#image").evaluate((img) => img.decode())
       assert.equal(await page.locator("#lab").getAttribute("href"), "./lab.html?example=" + slug)
@@ -1005,11 +1009,11 @@ test("every skill prompt pairs the saved preview with its project, map and downl
 
   await page.reload()
   await page.locator("#heading", { hasText: "Review a dependency change" }).waitFor()
-  await page.locator("#next").click()
+  await page.locator("#initial").click()
   await page.locator("#heading", { hasText: "Map a repository" }).waitFor()
 })
 
-test("the setup dialog and full-screen map restore keyboard focus", async (t) => {
+test("the setup and SVG dialogs restore focus and the map opens the same revision", async (t) => {
   const page = await open(t, "#routing/edit")
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
   await skipToContent(page)
@@ -1032,12 +1036,13 @@ test("the setup dialog and full-screen map restore keyboard focus", async (t) =>
   await page.locator("#zoom").click()
   await page.locator("#content .zoom").waitFor()
   await page.keyboard.press("Escape")
+  assert.ok(await page.locator("#enlarge:focus").count())
   await page.locator("#open").press("Enter")
-  const frame = page.frameLocator("#view iframe")
-  await frame.locator('[data-node="SAT"]').first().waitFor()
-  assert.equal(await frame.locator('[data-node="ALM"]').count(), 0)
-  await page.locator("#view .close").click()
-  assert.ok(await page.locator("#open:focus").count())
+  await page.waitForURL(base + "map.html?example=routing-edited")
+  await page.locator('[data-node="SAT"]').first().waitFor()
+  assert.equal(await page.locator('[data-node="ALM"]').count(), 0)
+  await page.getByRole("link", { name: "View prompt →" }).click()
+  await page.waitForURL(base + "#routing/edit")
 })
 
 test("the skill examples remain downloadable without scripts", async (t) => {
@@ -1063,11 +1068,13 @@ test("a skill example can be edited in the Lab without adding demo telemetry", a
   await page.locator('[data-waypoint="transform"]').first().waitFor()
   const source = JSON.parse(await page.locator("#editor").inputValue())
   const edge = source.edges.find((e) => e.id === "RX-DEC")
+  assert.ok(await page.locator("#unsaved").isVisible())
   assert.equal(edge.annotation, "Convert format")
   assert.equal(edge.waypoint, "transform")
   assert.equal(source.nodes.length, 11)
   await page.locator("#undo").click()
   await page.locator('[data-waypoint="encrypt"]').first().waitFor()
+  assert.ok(await page.locator("#unsaved").isHidden())
   await page.locator('[aria-controls="files"]').click()
   const download = page.waitForEvent("download")
   await page.locator("#save-project").click()
@@ -1135,8 +1142,11 @@ test("the skill demo keeps its diagram and file controls together on desktop", a
   assert.ok(image.width > 850)
   const explore = await page.locator("#open").boundingBox()
   const json = await page.locator("#json").boundingBox()
-  assert.ok(explore.y >= image.y + image.height - 1)
-  assert.ok(Math.abs(explore.y - json.y) < 10)
+  assert.ok(explore.y + explore.height <= image.y)
+  assert.ok(json.y >= image.y + image.height - 1)
+  assert.ok(image.width > 1300)
+  const prompt = await page.locator(".request").boundingBox()
+  assert.ok(prompt.y > json.y && prompt.y + prompt.height <= 900)
   assert.ok(json.y + json.height <= 900)
   assert.ok(json.x + json.width <= 1440)
 })
@@ -1149,4 +1159,161 @@ test("an unknown project link opens the Lab with a clear fallback", async (t) =>
     .waitFor()
   assert.ok(await page.locator("#playback").isEnabled())
   assert.equal(await page.locator("#origin").textContent(), "Demo · 30 s")
+})
+
+test("the selected revision follows the reader through the shared navigation", async (t) => {
+  const page = await open(t, "#routing/edit")
+  const nav = page.getByRole("navigation", { name: "Showcase" })
+  const visit = (name) => nav.getByRole("link", { name, exact: true }).click()
+  await visit("System map")
+  await page.locator('#drawing [data-node="SAT"]').waitFor()
+  assert.equal(await page.locator('[data-node="ALM"]').count(), 0)
+  await page.locator("#locate").click()
+  assert.equal(await page.locator("#paths [aria-pressed=true]").getAttribute("data-path"), "DEC-DB")
+  await visit("Lab")
+  await page.locator('#drawing [data-node="SAT"]').waitFor()
+  assert.equal(JSON.parse(await page.locator("#editor").inputValue()).nodes.length, 5)
+  await visit("SVG exports")
+  await page.locator(".paper img[src$='routing-edited-manual.svg']").waitFor()
+  assert.equal(await page.locator("#diagram").inputValue(), "routing-edited")
+  await page.locator("[data-preset=runbook]").click()
+  await page.locator(".paper img[src$='routing-edited-monochrome-1120.svg']").waitFor()
+  await page.locator("#revision").click()
+  await page.locator(".paper img[src$='routing-monochrome-1120.svg']").waitFor()
+  await visit("Skill demo")
+  await page.locator("#heading", { hasText: "Route satellite telemetry" }).waitFor()
+})
+
+test("all project maps show their real connections and support drill-down", async (t) => {
+  const page = await open(t, "map.html")
+  for (const name of ["checkout", "distribution", "routing", "compose", "packages", "traces"]) {
+    for (const suffix of ["", "-edited"]) {
+      const slug = name + suffix
+      await page.goto(base + "map.html?example=" + slug)
+      const model = await (await fetch(base + "examples/" + slug + ".relay.json")).json()
+      await page.locator("#paths button").first().waitFor()
+      assert.equal(await page.locator("#paths button").count(), model.edges.length)
+      await page.locator("#locate").click()
+      if (slug === "checkout") {
+        await page.locator('[data-node="VAL"]').waitFor()
+        continue
+      }
+
+      await page.locator("#drawing [data-edge][aria-pressed=true]").first().waitFor()
+      await page.locator("#paths button").last().click()
+      const current = await page.locator("#paths button").last().getAttribute("data-path")
+      assert.equal(
+        await page
+          .locator("#drawing [data-edge][aria-pressed=true]")
+          .first()
+          .getAttribute("data-edge"),
+        current,
+      )
+    }
+  }
+})
+
+test("the simulation keeps the complete diagram and controls in view on desktop", async (t) => {
+  const page = await open(t, "simulation.html", { viewport: { width: 1440, height: 900 } })
+  await page.evaluate(() => document.fonts.ready)
+  const frame = await page.locator("#host svg").boundingBox()
+  assert.ok(frame.x > 0 && frame.x + frame.width <= 1440)
+  const timeline = await page.locator("#cues").boundingBox()
+  assert.ok(timeline.y + timeline.height <= 900)
+  await page.locator("[data-scenario=slow]").click()
+  await page.locator("#scenario-title", { hasText: "Slow worker" }).waitFor()
+  const time = await page.locator("#seek").inputValue()
+  await page.locator(".jump-trace").click()
+  assert.equal(await page.locator("#seek").inputValue(), time)
+  assert.ok(await page.locator("#operations:focus").count())
+})
+
+test("expanding the workspace preserves the service and selected connection", async (t) => {
+  const page = await open(t, "map.html?example=checkout", {
+    viewport: { width: 1440, height: 900 },
+  })
+  await page.locator("#paths button").first().waitFor()
+  await page.locator("#locate").click()
+  await page.locator('[data-node="VAL"]').waitFor()
+  await page.locator("#paths button").first().click()
+  const edge = page.locator("#drawing [data-edge][aria-pressed=true]").first()
+  const selected = await edge.getAttribute("data-edge")
+  const height = async () => (await page.locator("#drawing").boundingBox()).height
+  const normal = await height()
+  await page.locator(".expand").click()
+  assert.ok((await height()) > normal + 160)
+  assert.equal(await edge.getAttribute("data-edge"), selected)
+  await page.keyboard.press("Escape")
+  assert.equal(await height(), normal)
+  assert.equal(await edge.getAttribute("data-edge"), selected)
+})
+
+test("the project map opens as a drawing and reveals tools on demand", async (t) => {
+  const page = await open(t, "map.html?example=routing", { viewport: { width: 1440, height: 900 } })
+  const frame = page.locator("#drawing svg[data-diagram]")
+  await frame.waitFor()
+  assert.ok((await frame.boundingBox()).width > 900)
+  const search = page.getByRole("combobox", { name: "Search all views" })
+  assert.ok(await page.locator("[data-header]").isHidden())
+  await page.locator('[data-edge="RX-DEC"]').first().press("Enter")
+  await page.locator("#map-hint", { hasText: "encrypts" }).waitFor()
+  await page.locator("[data-viewport]").press("/")
+  assert.ok(await search.evaluate((element) => element === document.activeElement))
+  await page.locator("#show-tools").click()
+  assert.ok(await search.isHidden())
+  await page.locator("[data-summary]").getByRole("button", { name: "Inspect" }).click()
+  assert.ok(await search.isVisible())
+  await page.selectOption("#example", "")
+  await page.locator("#tour #host svg").waitFor()
+})
+
+test("all views put the main drawing or symbol grid below the heading", async (t) => {
+  const page = await open(t, "", { viewport: { width: 1440, height: 900 } })
+  for (const [path, selector] of [
+    ["", "#enlarge"],
+    ["map.html?example=distribution", "#drawing"],
+    ["simulation.html", "#host svg[data-diagram]"],
+    ["lab.html?example=traces", "#drawing"],
+    ["symbols.html", "[data-group]"],
+    ["exports.html", ".proof"],
+  ]) {
+    await page.goto(base + path)
+    const area = page.locator(selector).first()
+    await area.waitFor()
+    await page.evaluate(() => document.fonts.ready)
+    const box = await area.boundingBox()
+    const heading = await page.locator("main h1").boundingBox()
+    assert.ok(
+      box.width >= 1300 && box.x < 65 && box.y > heading.y + heading.height && box.y < 285,
+      path,
+    )
+    assert.equal(
+      await page.locator("html").evaluate((el) => getComputedStyle(el).backgroundColor),
+      "rgb(245, 242, 231)",
+    )
+  }
+})
+
+test("linked exports restore their settings before accepting size changes", async (t) => {
+  const page = await open(t, "#distribution")
+  const { promise, resolve } = Promise.withResolvers()
+  await page.route(/exports-[^/]+\.js$/, async (route) => {
+    await promise
+    await route.continue()
+  })
+  const load = page.goto(
+    base + "exports.html#diagram=routing&theme=manual&width=1440&profile=manual",
+  )
+  try {
+    await page.locator("#width").waitFor({ state: "attached" })
+    assert.ok(await page.locator("#width").isHidden())
+  } finally {
+    resolve()
+    await load
+  }
+
+  assert.equal(await page.locator("#width").inputValue(), "1440")
+  await page.selectOption("#width", "1120")
+  await page.selectOption("#profile", "monochrome")
+  await page.locator(".paper img[src$='routing-monochrome-1120.svg']").waitFor()
 })

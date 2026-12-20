@@ -1,3 +1,5 @@
+import "../packages/renderer/examples/console.mjs"
+
 // The same cues are available in the event menu and on the timeline.
 const tasks = {
   nominal: "Compare the two tile spans at Parallel tiles. Check when the index updates.",
@@ -11,14 +13,25 @@ const tasks = {
 
 function guide() {
   const scenario = document.querySelector("[data-scenario][aria-pressed=true]")
-  document.querySelector(".brand span").textContent =
-    tasks[scenario?.dataset.scenario] ?? tasks.outage
+  document.getElementById("scenario-title").textContent = scenario?.textContent ?? "API outage"
+  document.querySelector("#task").textContent = tasks[scenario?.dataset.scenario] ?? tasks.outage
 }
 
 const observer = new MutationObserver(guide)
-observer.observe(document.querySelector(".switches"), {
+observer.observe(document.querySelector("[aria-label=Scenario]"), {
   subtree: true,
   attributes: true,
   attributeFilter: ["aria-pressed"],
 })
 guide()
+
+// Scrolling to a trace must not replace the simulator's replay fragment.
+for (const link of document.querySelectorAll('a[href^="#"]:not(.skip)')) {
+  link.onclick = (event) => {
+    event.preventDefault()
+    const section = document.querySelector(link.hash)
+    section.tabIndex = -1
+    section.focus({ preventScroll: true })
+    section.scrollIntoView()
+  }
+}

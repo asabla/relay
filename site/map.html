@@ -1,67 +1,108 @@
 <main>
-  <div class="heading">
+  <div class="top">
     <div>
-      <h1>Ground station</h1>
-      <p>Play a frame, open the decoder or select Slow decode to investigate a delay.</p>
+      <div class="meta">System map &nbsp; / &nbsp; <span id="version">Guided tour</span></div>
+      <h1 id="map-title">Follow a frame</h1>
     </div>
-    <button id="inspect" aria-controls="station" aria-expanded="false">Inspect</button>
+    <div class="row">
+      <!-- projects -->
+      <div id="revisions" class="choices" hidden>
+        <a id="original">Original</a><a id="follow">Follow-up</a>
+      </div>
+      <div id="tour-views">
+        <div class="choices" role="group" aria-label="View">
+          <button data-view="network">Network</button>
+          <button data-view="decoder">Decoder</button>
+          <button data-view="manual">Manual</button>
+        </div>
+      </div>
+      <button hidden id="show-tools" class="plain" aria-expanded="false" aria-controls="drawing">
+        Tools
+      </button>
+      <!-- expand -->
+    </div>
   </div>
-  <div class="housing">
-    <div class="controls">
-      <div class="views" role="group" aria-label="View">
-        <button data-view="network">Network</button>
-        <button data-view="decoder">Decoder</button>
-        <button data-view="manual">Manual</button>
-      </div>
-      <div id="scenarios">
-        <div class="switches" role="group" aria-label="Scenario">
-          <button data-scenario="nominal">Nominal</button>
-          <button data-scenario="slow">Slow decode</button>
-        </div>
-        <div role="group" aria-label="Telemetry">
-          <button id="feed">Pause feed</button>
-        </div>
-      </div>
-    </div>
-    <div class="route" id="route">
-      <div id="transport" role="group" aria-label="Flow">
-        <button id="play">Play</button>
-        <button id="pause" disabled>Pause</button>
-        <button id="next">Step</button>
-      </div>
-      <div id="legs" role="group" aria-label="Jump to flow stage"></div>
-      <span id="step"></span>
-    </div>
-    <div class="console" id="station">
-      <div id="host"></div>
-      <div class="map-key">
-        <span><b>→</b> Data flow</span>
-        <span class="detail-key"><b>↗︎</b> Service detail</span>
-        <span class="warning-key"><b>!</b> Outside limits</span>
-      </div>
-      <div class="inspector">
-        <div id="evidence" hidden>
-          <div>
-            <span>Trace / Span</span>
-            <code id="span"></code>
-            <code id="trace" aria-label="Trace ID"></code>
-            <code id="span-id"></code>
+  <section id="tour" class="housing">
+    <div class="stage">
+      <div class="console" id="station">
+        <div id="host" data-theme="manual"></div>
+        <div class="inspector">
+          <div id="evidence" hidden>
+            <div>
+              <span>Trace / Span</span>
+              <code id="span"></code>
+              <code id="trace" aria-label="Trace ID"></code>
+              <code id="span-id"></code>
+            </div>
+            <div><span>Log</span><code id="log"></code></div>
           </div>
-          <div><span>Log</span><code id="log"></code></div>
-        </div>
-        <p class="empty">Select a component or connection to inspect its telemetry.</p>
-        <div class="manual-note">
-          <span>Connections</span>
-          <ul id="connections"></ul>
-          <a href="./exports.html">Download an SVG</a>
+          <p class="empty">Select a component or connection to inspect its telemetry.</p>
+          <div class="manual-note">
+            <span>Connections</span>
+            <ul id="connections"></ul>
+            <a href="./exports.html">Download an SVG</a>
+          </div>
         </div>
       </div>
+
+      <div class="route" id="route">
+        <div id="transport" role="group" aria-label="Flow">
+          <button id="play">Play</button>
+          <button id="pause" disabled>Pause</button>
+          <button id="next">Step</button>
+        </div>
+        <span id="step"></span>
+        <div id="legs" role="group" aria-label="Jump to flow stage"></div>
+      </div>
+      <div class="controls">
+        <div id="scenarios" class="row">
+          <div class="choices" role="group" aria-label="Scenario">
+            <button data-scenario="nominal">Nominal</button>
+            <button data-scenario="slow">Slow decode</button>
+          </div>
+          <button class="plain" id="feed">Pause feed</button>
+        </div>
+        <div class="row">
+          <button class="primary" id="inspect" aria-controls="station" aria-expanded="false">
+            Inspect
+          </button>
+          <a href="./exports.html#diagram=ground-station&theme=manual">Print settings →</a>
+        </div>
+      </div>
+      <div class="readout"><span id="mode"></span><span id="hint"></span></div>
     </div>
-    <div class="readout"><span id="mode"></span><span id="hint"></span></div>
-  </div>
-  <noscript>Enable JavaScript for the interactive map, or <a href="./exports.html">open the SVG diagrams</a>.</noscript>
+    <div class="tip">
+      <span class="tag">Try it</span>
+      <p>
+        Select Slow decode and open Decoder. Compare the two worker times with the 200 ms limit.
+      </p>
+      <a href="./simulation.html">Replay an outage →</a>
+    </div>
+  </section>
+  <section id="project-map" hidden>
+    <div class="stage">
+      <div id="drawing" class="board"></div>
+      <div class="actions">
+        <button class="plain" id="locate">Show connection</button>
+        <p id="map-hint"></p>
+        <a id="open-lab" data-destination="lab">Edit in Lab →</a>
+      </div>
+    </div>
+    <div class="actions">
+      <h2>Connections</h2>
+      <a data-destination="svg">Print settings →</a>
+      <a id="offline" download>Offline HTML ↓</a>
+    </div>
+    <div id="paths" aria-label="Connections in this view" role="group"></div>
+    <div class="tip">
+      <span class="tag">Source</span>
+      <p id="project-prompt"></p>
+      <a data-destination="promptLink">View prompt →</a>
+    </div>
+  </section>
+  <p id="map-error" role="alert"></p>
+  <noscript
+    >Enable JavaScript for the interactive map, or
+    <a href="./exports.html">open the SVG diagrams</a>.</noscript
+  >
 </main>
-<script type="importmap">
-  {"imports":{"@relay/core":"./core/index.js","@relay/renderer/browser":"./renderer/browser.js"}}
-</script>
-<script type="module" src="./map.mjs"></script>

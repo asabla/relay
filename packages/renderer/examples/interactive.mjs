@@ -331,7 +331,8 @@ function show() {
 
   live?.controls(manual)
   display = mount(host, diagram, {
-    theme: manual ? "manual" : "mission-control",
+    theme: manual ? "manual" : (host.dataset.theme ?? "mission-control"),
+    manualTelemetry: !manual,
     bindings: bindings(diagram),
     details:
       view === "network"

@@ -16,6 +16,8 @@ export interface Detail {
 }
 
 export interface MountOptions extends RenderOptions {
+  /** Keep live readings on a light background. The manual theme otherwise omits them. */
+  readonly manualTelemetry?: boolean
   readonly bindings?: readonly Binding[]
   readonly details?: readonly Detail[]
   readonly source?: Source
@@ -258,7 +260,8 @@ function createDisplay(
   }
 
   function createViews() {
-    for (const { diagram, bindings = [] } of definitions.values()) {
+    for (const { diagram, bindings: supplied = [] } of definitions.values()) {
+      const bindings = theme === "manual" && !options.manualTelemetry ? [] : supplied
       const linked = new Set(
         diagram.nodes
           .filter(
@@ -292,10 +295,6 @@ function createDisplay(
       views.set(diagram.id, view)
       if (options.explorer) {
         measureLabelRoom(view)
-      }
-
-      if (theme === "manual") {
-        continue
       }
 
       bindings.forEach(({ key, unit }, i) => {
