@@ -1,12 +1,13 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { unzipSync } from "fflate"
 import { renderSvg, symbols } from "@relay/renderer"
+import pkg from "../package.json" with { type: "json" }
 
 const entry = fileURLToPath(new URL("../bin/relay.mjs", import.meta.url))
 const fixture = readFileSync(
@@ -136,6 +137,39 @@ test("the archive runs in isolation with only Node and its data files", (t) => {
     JSON.parse(Buffer.from(files["relay/assets/relay.schema.json"]).toString()),
   )
   assert.equal(run(["render", "-"], source, 0, dir, cli), run(["render", "-"]))
+})
+
+test("the marketplace plugin renders from an isolated install with the ZIP's runtime", (t) => {
+  const dir = temp(t)
+  const install = join(dir, "installed plugin")
+  cpSync(new URL("../../../dist/plugin/", import.meta.url), install, { recursive: true })
+  const read = (name) => readFileSync(join(install, name), "utf8")
+  const codex = JSON.parse(read("plugin.json"))
+  const claude = JSON.parse(read(".claude-plugin/plugin.json"))
+  for (const manifest of [codex, claude]) {
+    assert.equal(manifest.name, "relay")
+    assert.equal(manifest.version, pkg.version)
+    assert.equal(manifest.repository, "https://github.com/asabla/relay")
+  }
+
+  const onboarding = codex.extensions["com.openai"].onboardingSkill
+  assert.equal(onboarding, "./skills/diagram/SKILL.md")
+  assert.match(read(onboarding), /^---\nname: diagram\n/)
+  assert.match(read("skills/diagram/agents/openai.yaml"), /\$relay:diagram\b/)
+  const files = unzipSync(readFileSync(new URL("../../../dist/relay-skill.zip", import.meta.url)))
+  for (const [name, content] of Object.entries(files)) {
+    if (name !== "relay/SKILL.md" && name !== "relay/agents/openai.yaml") {
+      assert.equal(read(name.replace("relay/", "skills/diagram/")), Buffer.from(content).toString())
+    }
+  }
+
+  const cli = join(install, "skills/diagram/scripts/relay.mjs")
+  const source = join(install, "skills/diagram/assets/checkout.relay.json")
+  for (const format of ["html", "svg"]) {
+    const output = "checkout." + format
+    run(["render", source, "-o", output], "", 0, dir, cli)
+    assert.match(readFileSync(join(dir, output), "utf8"), /Checkout platform/)
+  }
 })
 
 test("inspect reports labels with no free space", () => {

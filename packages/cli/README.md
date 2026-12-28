@@ -159,6 +159,10 @@ Add `"$schema": "./relay.schema.json",` immediately after the opening brace in t
 
 ## Install in a harness
 
+For Codex and Claude Code, [install the marketplace plugin](../../README.md#install-the-agent-plugin). It provides `$relay:diagram` or `/relay:diagram`. Use one installation method to avoid duplicate skills.
+
+### Standalone ZIP
+
 Choose **Get the skill** in the [Relay showcase](https://asabla.github.io/relay/) and download the ZIP or run `npm run build:skill` in the Relay checkout after `npm ci`. The build creates `dist/relay-skill.zip` and the unpacked `dist/skill/relay/`. Build from the same revision as these docs if the deployed site has an older version.
 
 For a Codex project, put the archive in the root of the target repository and run the following commands there.
@@ -226,4 +230,10 @@ Use `--json` for structured output. Avoid `--interactive` in automation. On succ
 
 ## Maintain the package
 
-Edit the skill instructions and resources under `packages/cli/skill/`. The build adds the generated schema and JavaScript. The source folder alone cannot run as an installed skill. Keep generated files out of Git. Run `npm test`, `npm run test:browser` and `npm run test:pages` before distributing a new archive.
+Edit the skill instructions and resources under `packages/cli/skill/`. Keep generated files off `main`. Run `npm test`, `npm run test:browser` and `npm run test:pages` before distributing a new archive.
+
+### Building the plugin
+
+Run `npm ci` and `npm run build:skill` at the repository root. The build packages the same CLI, examples, schema and authoring guide in the standalone ZIP and `dist/plugin/`. The plugin names the skill `diagram` under the `relay` namespace. The source folder `packages/cli/skill/` alone lacks the compiled renderer and generated schema.
+
+Both plugin manifests take their version from [the CLI package](package.json). Run `npm test` to check the packaged skill in isolation. After the [showcase workflow](../../.github/workflows/pages.yml) verifies a build on `main`, it publishes changed plugin files to the [plugin branch](https://github.com/asabla/relay/tree/plugin). Edit the source on `main`. Clients can cache a plugin version, so update the package versions together when cutting a new release.

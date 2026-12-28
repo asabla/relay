@@ -10,6 +10,32 @@ Export the same project as interactive HTML for readers and a static SVG for doc
 
 [![Ground station map. The gateway sends frames to the decoder and archive. Status events travel through the event bus to the monitor.](https://asabla.github.io/relay/svg/ground-station-manual.svg)](https://asabla.github.io/relay/map.html)
 
+## Install the agent plugin
+
+The [asabla marketplace](https://github.com/asabla/marketplace) distributes Relay with its renderer, examples and schema. Your agent needs Node.js 24 to run the renderer. You can skip the source build below.
+
+If you already use this marketplace for Baseline, replace the first line with `codex plugin marketplace upgrade asabla` or `claude plugin marketplace update asabla` to refresh your catalogue.
+
+### Codex CLI
+
+```sh
+codex plugin marketplace add asabla/marketplace
+codex plugin add relay@asabla
+```
+
+### Claude Code
+
+```sh
+claude plugin marketplace add asabla/marketplace
+claude plugin install relay@asabla
+```
+
+Start a new session in your project. Invoke `$relay:diagram` in Codex or `/relay:diagram` in Claude Code and try this request.
+
+> Trace one request from the public endpoint to storage. Mark uncertain connections and return editable JSON, an SVG for the README and an offline HTML map.
+
+For the standalone `$relay` skill, see [ZIP installation](packages/cli/README.md#install-in-a-harness).
+
 ## Create your first map
 
 Trace the path from a web browser to the checkout database. You do not need a telemetry source.

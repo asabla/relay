@@ -27,10 +27,55 @@ jobs:
       - run: npm run test:browser
       - run: npm run test:pages
       - run: npm run pack:release
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: relay-plugin
+          path: dist/plugin/
+          include-hidden-files: true
+          if-no-files-found: error
       - uses: actions/upload-pages-artifact@v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist/pages
+
+  publish-plugin:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: relay-plugin
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: plugin
+      - uses: actions/download-artifact@v5
+        with:
+          name: relay-plugin
+          path: ${{ runner.temp }}/relay-plugin
+      - name: Publish the tested plugin if main is still current
+        run: |
+          current=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [ "$current" != "$GITHUB_SHA" ]; then
+            echo "Skipping an older build"
+            exit 0
+          fi
+          cd "$RUNNER_TEMP/relay-plugin"
+          test -s plugin.json
+          test -s .claude-plugin/plugin.json
+          test -s skills/diagram/scripts/relay.mjs
+          cd "$GITHUB_WORKSPACE"
+          git rm -r --ignore-unmatch -- plugin.json .claude-plugin skills
+          cp -R "$RUNNER_TEMP/relay-plugin/." .
+          git add -- plugin.json .claude-plugin skills
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build: publish Relay plugin from ${GITHUB_SHA:0:12}"
+          git push origin HEAD:plugin
 
   deploy:
     needs: build
