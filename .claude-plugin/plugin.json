@@ -1,0 +1,9 @@
+{
+  "name": "relay",
+  "version": "0.1.0",
+  "description": "Map a system and export editable Relay projects, SVGs and interactive offline HTML.",
+  "author": {
+    "name": "asabla"
+  },
+  "repository": "https://github.com/asabla/relay"
+}

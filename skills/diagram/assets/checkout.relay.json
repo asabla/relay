@@ -1,0 +1,35 @@
+{
+  "version": "1.0",
+  "id": "checkout",
+  "title": "Checkout platform",
+  "nodes": [
+    { "id": "WEB", "label": "Browser", "symbol": "browser" },
+    { "id": "GW", "label": "Gateway", "symbol": "gateway" },
+    { "id": "ORD", "label": "Order service", "symbol": "microservice", "detail": "order-internals" },
+    { "id": "DB", "label": "PostgreSQL", "symbol": "database" },
+    { "id": "BUS", "label": "Kafka", "symbol": "broker" }
+  ],
+  "edges": [
+    { "from": "WEB", "to": "GW", "label": "HTTPS" },
+    { "from": "GW", "to": "ORD", "label": "gRPC" },
+    { "from": "ORD", "to": "DB", "label": "SQL" },
+    { "from": "ORD", "to": "BUS", "label": "Publish" }
+  ],
+  "details": [
+    {
+      "id": "order-internals",
+      "title": "Order service",
+      "nodes": [
+        { "id": "API", "label": "Order API", "symbol": "api" },
+        { "id": "VAL", "label": "Validator", "symbol": "function" },
+        { "id": "TX", "label": "Transaction", "symbol": "worker" },
+        { "id": "OUT", "label": "Outbox", "symbol": "outbox" }
+      ],
+      "edges": [
+        { "from": "API", "to": "VAL" },
+        { "from": "VAL", "to": "TX" },
+        { "from": "TX", "to": "OUT", "label": "Append" }
+      ]
+    }
+  ]
+}
